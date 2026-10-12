@@ -1,0 +1,7 @@
+# 禁区命令 —— 每行一个片段，PreToolUse(Bash) hook 命中即 deny（阶段 2 字节级兜底）。
+# 也请同步维护 .claude/settings.json 的 permissions.deny（第一道防线）。
+rm -rf
+git push --force
+git reset --hard
+DROP TABLE
+DELETE FROM
