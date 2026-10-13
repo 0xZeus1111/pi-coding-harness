@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# harness deliver —— 一条命令收尾（对标 wiki 的 finish-cycle.py）
+# harness deliver —— 一条命令收尾
 #
 # 顺序：verify 全绿 → baseline check 无新增失败 → Human Confirmation 机械校验 → 变更摘要 → 退出码
 #   0 = 可交付；1 = 阻塞（不声称完成）

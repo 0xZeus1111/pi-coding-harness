@@ -76,4 +76,4 @@ bash tests/harness_test.sh     # 临时工程里跑通 verify/baseline/memory/co
 
 ## 设计渊源
 
-本套件是把本仓库知识库里的 Harness Engineering 方法论（四层防线 / 三段式 / 三层不信任 / 工程记忆）落成 Claude Code 原生机制。参考：wiki 概念页 [[harness工程]]、[[ai写代码防翻车-harness工程]]、[[harness工程落地]]。
+本套件把工程实践经验落成 Claude Code 原生机制：**四层防线**（Rules → Skills → Agents → Scripts）+ **三段式流程**（propose → apply → archive，两道人工审批）+ **三层不信任**（软规则 / 字节级硬判 / 时序级 hook），核心命题是"**能力上限取决于模型，质量下限取决于流程**"。
