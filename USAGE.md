@@ -1,0 +1,295 @@
+# 使用手册：怎么用这套 harness 开发代码
+
+> 写给第一次用的人。先读懂"它是什么"，再照着命令流走一遍，你就能跑起来了。
+
+---
+
+## 0. 一句话：这套 harness 是什么
+
+**它是你的"代码考场"。** 你（或 Claude Code）写完代码，它负责**自动判定：这代码能不能算"完成"**。
+
+判定标准很硬：`bash scripts/verify.sh` 退出码是 0，才叫完成；你说"我完成了"不算。
+
+> 为什么不相信"我说完成了"？因为 AI 会**虚报完成**——没跑测试就说测试通过。harness 就是把"完成"从口头判断变成机器判断。
+
+### 用考驾照来类比
+
+| harness 组件 | 类比 | 作用 |
+|---|---|---|
+| `CLAUDE.md` | 教练教的规矩 | 告诉 Agent 该守什么纪律 |
+| `verify.sh` | 考场自动判分 | 不合格不许出考场（交付） |
+| `baseline.sh` | 考前拍照 + 考后对比 | 防止"改 A 弄坏 B" |
+| `memory.sh` | 错题本 | 踩过的坑记下来，下次自动拦 |
+| PreToolUse hook | 教练的副刹车 | 危险动作（rm -rf）直接拦下 |
+| Stop hook | 监考员 | 你准备交卷时，帮你复查一遍 |
+
+---
+
+## 1. 安装（一次性，3 步）
+
+把 `claude-code-harness` 目录里的**所有内容**拷到你的项目根目录：
+
+```bash
+cd <你的项目>
+cp -r ~/Downloads/claude-code-harness/. .
+```
+
+然后**重启 Claude Code 会话**（关掉重开）——CLAUDE.md 和 hooks 才会加载。
+
+> ⚠️ 如果项目里已经有 `CLAUDE.md` 或 `.claude/`，先备份再合并，别覆盖掉你自己的配置。
+
+---
+
+## 2. 第一次配置（5 分钟，一次性）
+
+harness 拷进去后，有 **4 个文件**需要按你的项目改一下。
+
+### 2.1 `.harness/checks.tsv`（最重要！）
+
+这是**验证矩阵**——你的"考卷"。每行一条：`检查名<TAB>命令`。
+
+打开它，把示例注释换成你项目的真实验证命令。**Go 项目**的典型配置：
+
+```text
+go-test	go test ./...
+go-vet	go vet ./...
+gofmt	gofmt -l .
+```
+
+**Node 项目**：
+
+```text
+unit	npm test
+lint	npx eslint .
+type	npx tsc --noEmit
+```
+
+> ⚠️ 注意中间是 **Tab**（制表符），不是空格。且**不要用 `#` 开头**的检查名（`#` 是注释）。
+
+> 🔑 **这条文件是你的核心投资**：harness 能保证"你配置的检查不会出事"。配置得越贴你的项目，保护越强。
+
+### 2.2 `.harness/required-files.txt`（可选，但强烈建议）
+
+放"**必须先存在**的文件"，每行一个路径。典型用法——**验收测试强制先写**：
+
+```text
+e2e/
+```
+
+这样如果项目里没有 `e2e/` 目录，`verify` 直接失败——**逼你先把测试写了再写代码**（TDD）。
+
+### 2.3 `.harness/forbidden.txt`（一般不用改）
+
+禁区命令，PreToolUse hook 命中就拦截。默认已含 `rm -rf`、`git push --force` 等。想加就每行一条。
+
+### 2.4 `.harness/architecture.md`（可选，但值得填）
+
+项目架构规约——"代码应该长什么样"。里面已预置 zhu327 的整洁架构参考骨架，按你的项目裁剪。
+
+### 2.5 验证安装成功
+
+```bash
+bash tests/harness_test.sh
+```
+
+看到 `== 全部测试通过 ==` 就说明 harness 本体是好的。
+
+---
+
+## 3. 日常开发：完整流程走一遍
+
+下面以"给一个 Go 项目加一个登录接口"为例。**每一步该做什么、会看到什么**都写出来了。
+
+### 第 1 步：想清楚需求（propose）
+
+**让 AI 起草，你审核**——直接对 Claude 说 **"propose"**（或"写方案/规划一下"），它会自动用 `propose` skill 起草任务规格，写到 `.harness/tasks/current.md`，并停在 propose 段等你审批。
+
+**你审核时不用通读全文**，只盯规格末尾的 **Human Confirmation（待人工确认）** 区 + Scope 的"不允许改什么"：
+
+- [ ] 需求我理解为：……（AI 复述，你看对不对）
+- [ ] 假设 1 / 假设 2：……（AI 不确定但按此继续写的，你逐条确认）
+- [ ] 不确定项：……（需要你拍板的）
+
+> 🔑 为什么不是人写？AI 起草快、格式不会漏；人只确认"假设"就等于确认了需求——**审核从通读降维成确认清单**。
+
+### 第 2 步：拍基线快照（改代码前！）
+
+```bash
+bash scripts/baseline.sh snap
+```
+
+**作用**：给当前代码"拍一张照"，记录每个检查项现在的通过状态。之后改坏了它能对比出来。
+
+> 输出类似：`==> baseline 快照已保存：3 项检查（HEAD: abc1234）`
+
+### 第 3 步：让 Claude 写代码
+
+让 Claude 按任务规格开发。**关键要求**（CLAUDE.md 会约束它）：
+
+- 先写测试（TDD：先红 → 实现 → 绿）
+- 改完跑验证，报**真实执行结果**，不报口头总结
+- 遵守 `.harness/architecture.md` 的架构规约
+
+### 第 4 步：跑验证闸门
+
+```bash
+bash scripts/verify.sh
+```
+
+**这是"完成"的判定**。看到这个就是过了：
+
+```
+✅ go-test
+✅ go-vet
+✅ gofmt
+==> verify：3 通过 / 0 失败
+```
+
+看到 `❌` 就是没过，输出会告诉你哪项挂了、为什么。**修到全绿为止。**
+
+> 新手最容易犯的错：看到 `❌` 就想直接说"完成了"。**不行**——全绿（exit 0）才算完成。
+
+### 第 5 步：检查有没有把东西改坏
+
+```bash
+bash scripts/baseline.sh check
+```
+
+对比第 2 步的快照。看到：
+
+```
+==> 无新增回归，交付放行（exit 0）
+```
+
+就安全。如果看到 `==> 新增 FAIL 项，阻塞交付`——说明你把之前能过的检查弄挂了，回去修。
+
+### 第 6 步：一条命令收尾
+
+```bash
+bash scripts/deliver.sh
+```
+
+它会依次做 1/3 验证、2/3 回归对比、3/3 列出变更文件。全过就是真的可以交付了。
+
+### 第 7 步：提交
+
+```bash
+git add -A
+git commit -m "feat: 实现登录接口"
+```
+
+> 纪律：**同一批变更一次 commit**（代码 + 文档 + 配置一起），别让变更悬空。
+
+### 第 8 步（踩了坑才做）：记错题本
+
+如果开发中踩了坑（尤其**同一个坑第二次**踩到），记一笔：
+
+```bash
+bash scripts/memory.sh add \
+  --symptom "登录接口错误密码返回 500" \
+  --root-cause "错误密码路径没处理" \
+  --fix "加 401 分支" \
+  --guardrail "错误密码必须返回 401" \
+  --detection "go test ./internal/auth"
+```
+
+**关键**：`--detection` 写一条能检查这个坑有没有复发的命令。之后每次 `verify`，这条命令会自动变成一道闸门（`guardrail:...`）——**坑变成自动防线**。
+
+看所有坑：
+
+```bash
+bash scripts/memory.sh list
+```
+
+---
+
+## 4. 高频命令速查
+
+### 对 Claude 说的（触发 skill，固定步骤）
+
+| 你说 | Skill | 干什么 |
+|---|---|---|
+| `propose` / "写方案" | propose | AI 起草规格 + 待人工确认清单，停等审批 1 |
+| "拷问我的方案" / "这有个大决策" | grill-me | 设计访谈（设计树 + 前沿裁剪），产出 Handover Artifact 喂给 plan |
+| `review` / "审查" | review → code-review-expert | Iron Law（Symptom→Consequence→Remedy）/ P0–P3 / code-judo，只 REJECT 不改码 |
+| "修 bug" / "测试挂了" | fix-bug | 先复现 → 先写回归测试 → 修 → 验证 |
+| "实现" / "加个功能" | implement-feature | 方案已批后走 TDD 红绿重构；High-risk 自动加 code-reviewer 评审 |
+| 并行 / 高风险 / 跨会话 | plan-execute | 纵向切片 + wave 纪律（写集不重叠 / 检查实际 diff，不信任代理报告） |
+| 架构深化评估 | improve-codebase-architecture | **仅人触发**（disable-model-invocation），产出评估不实施 |
+
+### 你跑的（shell 命令）
+
+| 命令 | 什么时候用 | 做什么 |
+|---|---|---|
+| `bash scripts/verify.sh` | 每次改完代码 | 全部检查项判定，exit 0 才叫完成 |
+| `bash scripts/baseline.sh snap` | **改代码前** | 拍快照 |
+| `bash scripts/baseline.sh check` | 改完代码 | 对比快照，新增失败 = 阻塞 |
+| `bash scripts/deliver.sh` | 准备交付 | verify + 回归 + 变更摘要，一条命令 |
+| `bash scripts/memory.sh add ...` | 踩了坑 | 记五段式踩坑记录 |
+| `bash scripts/memory.sh list` | 随时 | 看坑 |
+| `bash scripts/compliance.sh <文件>` | 声明"只追加不改"的更新 | 校验没被整页重写 |
+| `bash tests/harness_test.sh` | 怀疑 harness 坏了 | 自测 |
+
+---
+
+## 5. 你会自动获得的安全网（不用你做任何事）
+
+装好之后，**这几个保护是自动的**：
+
+1. **禁区拦截**：Claude 执行 `rm -rf`、`git push --force` → PreToolUse hook 直接拒绝，并告诉你"harness 禁区命令"
+2. **权限确认**：DB 操作、`git push` 等高危操作 → settings 会先问你
+3. **停下自动复查**：Claude 每次停下，Stop hook 检查——如果有未提交改动且 verify 非全绿，会往对话里注入警告："⚠️ harness 验证未全绿：不要声称任务完成"
+4. **开工状态提示**：每次新会话开始，SessionStart hook 打印一行状态（有几项检查、几条记忆、基线建没建）
+
+---
+
+## 6. 新手常见问题
+
+**Q: 我忘了拍 baseline snap 就改了代码？**
+→ `baseline check` 会提示 `先运行 baseline snap`。但这时拍的快照包含你已改的代码，对比意义就弱了。**下次记得改前先 snap。**
+
+**Q: verify 红了，但我觉得我的代码没错？**
+→ 看具体是哪个 `❌`：
+- `go-test` 红了 → 有测试挂了，去看失败详情
+- `gofmt` 红了 → 运行 `gofmt -w .` 格式化
+- `required:xxx` 红了 → 缺验收测试文件，先写
+
+**Q: memory 的 --detection 填什么？**
+→ 一条命令，能检查这个坑有没有复发。例如坑是"少了 401 分支"，detection 就填 `go test ./internal/auth`（这条测试会验证 401）。填 `true` 也能用（永远通过），但没意义——要填能真正抓住坑的检查。
+
+**Q: 我没配置 checks.tsv，verify 会怎样？**
+→ 它会**拒绝放行**（空矩阵防空转），提示你去配置。不会"0 通过 0 失败"虚绿放行。
+
+**Q: hooks 没生效怎么办？**
+→ 确认 `.claude/settings.json` 在项目根、且重启了 Claude Code。若 PreToolUse deny 不生效，可能是 Claude Code 版本字段名不同——但 **settings 权限 deny 是第一道防线**，仍然有效。
+
+**Q: 这套东西能用于非 Go 项目吗？**
+→ 能。harness 本体是纯 shell + 通用规则，语言无关。只需把 `checks.tsv` 换成你项目的验证命令。
+
+---
+
+## 7. 新手行动清单（照着打勾）
+
+**一次性**：
+- [ ] `cp -r ~/Downloads/claude-code-harness/. <你的项目>`
+- [ ] 配置 `.harness/checks.tsv`（换成你的真实验证命令）
+- [ ] `bash tests/harness_test.sh` 看到全部通过
+- [ ] 重启 Claude Code
+
+**每次开发**：
+- [ ] 对 Claude 说 `propose` 起草任务规格 → 确认 Human Confirmation → 审批 1
+- [ ] `bash scripts/baseline.sh snap`
+- [ ] 让 Claude 写代码（TDD：先测试）
+- [ ] `bash scripts/verify.sh` → 全绿
+- [ ] `bash scripts/baseline.sh check` → 无新增回归
+- [ ] `bash scripts/deliver.sh` → 可交付
+- [ ] `git commit`
+- [ ] 踩了坑 → `memory.sh add`
+
+---
+
+## 8. 记住这三句话
+
+1. **完成 = verify 全绿（exit 0）**，不是"我说完成了"
+2. **改代码前先 snap，改完必须 check**——防"改 A 弄坏 B"
+3. **踩过才记坑，记了坑就是防线**——`memory.sh add` 的 detection 命令会自动变成 verify 闸门

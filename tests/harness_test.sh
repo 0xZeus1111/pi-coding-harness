@@ -8,6 +8,10 @@ trap 'rm -rf "$T"' EXIT
 
 cp -r "$ROOT/scripts" "$ROOT/.harness" "$T/"
 cd "$T"
+# 封闭性：清掉项目真配置（required-files/memory/current.md 是部署时填的，测试不依赖它们）
+: > .harness/required-files.txt
+: > .harness/memory.tsv
+rm -f .harness/tasks/current.md
 
 echo "== T1: verify 全绿 =="
 printf 'smoke\ttrue\n' > .harness/checks.tsv
@@ -83,6 +87,69 @@ if bash scripts/deliver.sh >/dev/null 2>&1; then
 else
   echo "  ✅ PASS deliver-blocks-on-failure"
 fi
+
+echo "== T9: 空命令假绿防护（空格分隔 / 空命令应 FAIL 而非假绿）=="
+printf 'smoke false\n' > .harness/checks.tsv
+if bash scripts/verify.sh --quiet >/dev/null 2>&1; then
+  echo "  ❌ FAIL 空格分隔应阻塞（bash -c \"\" 恒 0 假绿，验证从未真跑）"; exit 1
+else
+  echo "  ✅ PASS space-separated-blocks"
+fi
+printf 'smoke\t\n' > .harness/checks.tsv
+if bash scripts/verify.sh --quiet >/dev/null 2>&1; then
+  echo "  ❌ FAIL 空命令应阻塞"; exit 1
+else
+  echo "  ✅ PASS empty-command-blocks"
+fi
+printf 'smoke\ttrue\n' > .harness/checks.tsv
+bash scripts/verify.sh --quiet >/dev/null 2>&1 || { echo "  ❌ FAIL 正常 TAB 行应放行"; exit 1; }
+echo "  ✅ PASS valid-tab-passes"
+printf 'M000\tsym\troot\tfix\tgr\t\n' > .harness/memory.tsv
+if bash scripts/verify.sh --quiet >/dev/null 2>&1; then
+  echo "  ❌ FAIL memory Detection 为空应阻塞"; exit 1
+else
+  echo "  ✅ PASS memory-empty-detection-blocks"
+fi
+
+echo "== T10: silent 模式（退出 0 但有输出 = 假绿，应阻塞）=="
+: > .harness/memory.tsv
+printf 'noisy\techo issue\tsilent\n' > .harness/checks.tsv
+if bash scripts/verify.sh --quiet >/dev/null 2>&1; then
+  echo "  ❌ FAIL silent 模式有输出应阻塞"; exit 1
+else
+  echo "  ✅ PASS silent-output-blocks"
+fi
+printf 'clean\ttrue\tsilent\n' > .harness/checks.tsv
+bash scripts/verify.sh --quiet >/dev/null 2>&1 || { echo "  ❌ FAIL silent 模式无输出应放行"; exit 1; }
+echo "  ✅ PASS silent-clean-passes"
+printf 'gofmt-style\tprintf "bad.go"\tsilent\n' > .harness/checks.tsv
+if bash scripts/verify.sh --quiet >/dev/null 2>&1; then
+  echo "  ❌ FAIL 模拟 gofmt -l 输出应阻塞"; exit 1
+else
+  echo "  ✅ PASS silent-gofmt-style-blocks"
+fi
+
+echo "== T11: Human Confirmation 机械校验（deliver 硬闸门）=="
+: > .harness/memory.tsv
+printf 'smoke\ttrue\n' > .harness/checks.tsv
+bash scripts/baseline.sh snap >/dev/null
+mkdir -p .harness/tasks
+printf '# Human Confirmation\n- [ ] 假设 1 未确认\n' > .harness/tasks/current.md
+if bash scripts/deliver.sh >/dev/null 2>&1; then
+  echo "  ❌ FAIL 未勾选 HC 应阻塞 deliver"; exit 1
+else
+  echo "  ✅ PASS deliver-blocks-unchecked-hc"
+fi
+printf '# Human Confirmation\n- [x] 假设 1 已确认\n' > .harness/tasks/current.md
+if bash scripts/deliver.sh >/dev/null 2>&1; then
+  echo "  ❌ FAIL 空壳 current.md 应阻塞（已勾选但无任务规格正文，弱点③）"; exit 1
+else
+  echo "  ✅ PASS deliver-blocks-empty-shell-hc"
+fi
+printf '# Task\nGET user by id\n# Scope\n只改 handler\n# Human Confirmation\n- [x] 假设 1 已确认\n' > .harness/tasks/current.md
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 完整审批应放行 deliver"; exit 1; }
+echo "  ✅ PASS deliver-passes-complete-hc"
+rm -f .harness/tasks/current.md
 
 echo
 echo "== 全部测试通过 =="
