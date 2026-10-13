@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# harness compliance —— 纯追加合规门禁（对标 wiki 的 check-append-compliance.py）
+# harness compliance —— 纯追加合规门禁
 #
 # 校验 Agent 声明为"纯追加更新"的文件，相对 git HEAD 只增不改：
 #   删除行数超过阈值 = 整页重写信号，报违规（中止交付）。
