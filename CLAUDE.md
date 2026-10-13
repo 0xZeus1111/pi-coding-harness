@@ -19,7 +19,7 @@
 
 | 说 | Skill | 阶段 |
 |---|---|---|
-| `propose` / 写方案 / 规划 | 起草规格 + 待人工确认清单，停等审批 1 | propose |
+| `propose` / 写方案 / 规划 / 任务分解 | 起草规格 + 待确认清单，停等审批 1；复杂方案走**任务分解模式**（design → ROADMAP） | propose |
 | 后果性/不可逆决策 / 想被拷问 | `grill-me`：设计访谈（设计树 + 前沿裁剪），产出 Handover Artifact 喂给 plan | propose |
 | `review` / 审查 | `code-review-expert`：Iron Law（Symptom→Consequence→Remedy）/ P0–P3 / code-judo，只 REJECT 不改码 | apply |
 | 修 bug / 测试挂了 | 先复现 → 先写回归测试 → 修 → 验证 | apply |
