@@ -34,9 +34,8 @@ data = json.loads(sys.argv[1])
 msg = sys.argv[2]
 print(json.dumps({
   "hookSpecificOutput": {
-    "hook_event_name": "Stop",
-    "stop_hook_active": True,
-    "partial_message": msg
+    "hookEventName": "Stop",
+    "additionalContext": msg
   }
 }))
 ' "$input" "$warnings"
