@@ -31,9 +31,9 @@ data = json.loads(sys.argv[2])
 pat = sys.argv[1]
 print(json.dumps({
   "hookSpecificOutput": {
-    "hook_event_name": "PreToolUse",
-    "permission_decision": "deny",
-    "permission_decision_reason": "harness 禁区命令：%s。高风险操作需人工确认（见 CLAUDE.md 硬规则 4）" % pat
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "harness 禁区命令：%s。高风险操作需人工确认（见 CLAUDE.md 硬规则 4）" % pat
   }
 }))
 ' "$pat" "$input"
