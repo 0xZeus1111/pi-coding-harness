@@ -41,14 +41,7 @@ bash scripts/memory.sh list
 bash scripts/compliance.sh <files...>   # 校验声明的纯追加文件只增不改
 ```
 
-对 Claude 说这些词，自动触发对应 skill（固定步骤，不靠自觉）：
-
-| 你说 | Skill | 它做什么 |
-|---|---|---|
-| `propose` / "写方案" / "规划" | propose | AI 起草任务规格 + 待人工确认清单，停等人工审批 1，不碰源码 |
-| `review` / "审查一下" | review | 代码评审：只 REJECT 不改码，结构化输出（CR 角色） |
-| "修 bug" / "测试挂了" | fix-bug | 先复现 → 先写回归测试 → 修 → 验证（Dev 角色） |
-| "实现" / "加个功能" | implement-feature | 方案已批 → 读规约 → TDD 红绿重构 → verify（Dev 角色） |
+对 Claude 说这些词触发对应 skill（固定步骤，不靠自觉）——完整触发表与 shell 命令速查见 [`USAGE.md`](USAGE.md) 第 4 节。
 
 ## 四阶段 → 落点映射
 
