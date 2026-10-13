@@ -21,12 +21,20 @@ done
 
 pass=0; fail=0; total=0; failed_names=""
 
-# run_check name cmd —— 执行命令，记录状态，按模式输出
+# run_check name cmd mode —— 执行命令，记录状态，按模式输出。
+#   mode 缺省/"exit"：退出码 0 = 通过（原语义）
+#   mode = "silent"：退出码 0 且 无任何输出 = 通过——治"退出 0 但没做判断"的假绿
+#     （gofmt -l . 恒 exit 0、只打印待格式化文件名；这类检查应声明 silent：有输出即失败）
 run_check() {
-  local name="$1"; shift
-  local ok=0
+  local name="$1" cmd="$2" mode="${3:-}"
+  local ok=0 out=""
   total=$((total+1))
-  if bash -c "$*" >/dev/null 2>&1; then ok=1; fi
+  if [ "$mode" = "silent" ]; then
+    out=$(bash -c "$cmd" 2>&1)
+    if [ $? -eq 0 ] && [ -z "$out" ]; then ok=1; fi
+  else
+    bash -c "$cmd" >/dev/null 2>&1 && ok=1
+  fi
   if [ "$STATE" -eq 1 ]; then
     [ "$ok" -eq 1 ] && printf '%s\tPASS\n' "$name" || printf '%s\tFAIL\n' "$name"
     return
@@ -37,8 +45,26 @@ run_check() {
     fail=$((fail+1)); failed_names="$failed_names $name"
     if [ "$QUIET" -eq 0 ]; then
       echo "❌ $name"
-      bash -c "$*" 2>&1 | sed 's/^/   /' | head -3
+      if [ "$mode" = "silent" ]; then
+        printf '%s\n' "$out" | sed 's/^/   /' | head -3
+      else
+        bash -c "$cmd" 2>&1 | sed 's/^/   /' | head -3
+      fi
     fi
+  fi
+}
+
+# guard_empty name —— 结构性假绿防护：检查名存在但命令为空 = FAIL
+# 原因：bash -c "" 恒 exit 0。空格/TAB 错位（要求 name<TAB>cmd，手写常写成空格分隔）会把整行读进 name、
+#       命令为空 → 每项都"通过"，验证从未真正执行（假绿）。空命令必须显式 FAIL，不能静默放行。
+guard_empty() {
+  local name="$1"
+  total=$((total+1))
+  if [ "$STATE" -eq 1 ]; then
+    printf '%s\tFAIL\n' "$name"
+  else
+    fail=$((fail+1)); failed_names="$failed_names $name"
+    echo "❌ $name（命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
   fi
 }
 
@@ -59,12 +85,13 @@ if [ -f .harness/required-files.txt ]; then
   done < .harness/required-files.txt
 fi
 
-# 2) 验证矩阵
+# 2) 验证矩阵（第三列 mode 可选：silent = 退出码 0 且无输出才通过）
 if [ -f .harness/checks.tsv ]; then
-  while IFS=$'\t' read -r name cmd; do
+  while IFS=$'\t' read -r name cmd mode; do
     [ -z "$name" ] && continue
     case "$name" in \#*) continue ;; esac
-    run_check "$name" "$cmd"
+    [ -z "$cmd" ] && { guard_empty "$name"; continue; }
+    run_check "$name" "$cmd" "$mode"
   done < .harness/checks.tsv
 fi
 
@@ -73,7 +100,8 @@ if [ -f .harness/memory.tsv ]; then
   while IFS=$'\t' read -r id sym rc fx gr det; do
     [ -z "$id" ] && continue
     case "$id" in \#*) continue ;; esac
-    run_check "guardrail:$det" "$det"
+    [ -z "$det" ] && { guard_empty "guardrail:$id"; continue; }
+    run_check "guardrail:$det" "$det" ""
   done < .harness/memory.tsv
 fi
 
