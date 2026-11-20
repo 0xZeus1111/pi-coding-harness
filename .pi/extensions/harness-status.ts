@@ -1,14 +1,14 @@
-// .pi/extensions/harness-status.ts — session-start hook 的 pi native 等价
+// .pi/extensions/harness-status.ts — harness 状态注入
 //
-// 原 Claude Code SessionStart hook（scripts/hooks/session-start.sh，已迁出）每会话打印
-// harness 状态；pi 版在每轮 agent 循环前把状态注入 system prompt 的 `harness-status` 节。
-// 用 sections 原地 diff（pi-llmwiki 校准实证：保缓存），比整段替换 system prompt 更优。
+// 每轮 agent 循环前把 harness 状态注入 system prompt 的 `harness-status` 节：
+// 验证矩阵 / 必选文件 / 踩坑记忆 / 基线快照 / 最近提交 / 交付判据。
+// 用 sections 原地 diff（保缓存），比整段替换 system prompt 更优。
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 
-// tsv 非注释非空行数（与原 hook 的 grep -cvE '^#|^$' 一致）
+// tsv 非注释非空行数
 function tsvCount(file: string): number {
   try {
     return readFileSync(file, "utf8")

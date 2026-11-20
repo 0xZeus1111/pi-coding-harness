@@ -1,10 +1,9 @@
-// .pi/extensions/harness-stop.ts — Stop hook 的 pi native 等价
+// .pi/extensions/harness-stop.ts — 停下前自动校验（时序级兜底：防"忘了跑验证/虚报完成"）
 //
-// 原 Claude Code Stop hook（scripts/hooks/stop.sh，已迁出）在停下前校验：
+// agent_before_settle 是 final actionable boundary——
 //   1. 工作区有未提交变更 且 verify.sh 非全绿 → 注入"不要声称完成"警告
 //   2. .harness/tasks/current.md 有未勾选的 Human Confirmation → 注入提醒
-// pi 语义：agent_before_settle 是 final actionable boundary——返回 custom_message
-// （进 LLM 上下文）+ continue: true 请求一轮续跑，模型据此继续修复而非虚报完成。
+// 返回 custom_message（进 LLM 上下文）+ continue: true 请求一轮续跑，模型据此继续修复而非虚报完成。
 //
 // 防死循环：verify 长期不绿时无限续跑会烧 token——每会话最多自动续跑 MAX_REMINDERS
 // 次，超限只注入警告不再 continue（模块级计数器，/reload 重置）。
@@ -31,7 +30,7 @@ export default function (pi: ExtensionAPI) {
 
     const warnings: string[] = [];
 
-    // verify 硬判（--quiet 供 hook 使用；非零退出 = 未全绿）
+    // verify 硬判（--quiet 静默模式；非零退出 = 未全绿）
     try {
       execFileSync("bash", ["scripts/verify.sh", "--quiet"], { stdio: "pipe" });
     } catch {
