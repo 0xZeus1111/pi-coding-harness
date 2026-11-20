@@ -106,6 +106,16 @@
 
 **与硬闸门的关系**：`verify.sh` 的 checks.tsv 是**必选全量**（compile/lint/unit/回归）的确定性兜底；验证阶梯是**按本次变更类型**选聚焦验证。两者叠加 = "闸门保证不坏 + 阶梯保证针对性"；变更类型声明无法硬判，靠 baseline 快照 diff 做半确定代理。checks.tsv 第三列 mode 可选：`silent` = 退出码 0 且**无输出**才通过——治"退出 0 但没做判断"的假绿（如 `gofmt -l .`），有输出即 FAIL。
 
+## 代码探索（codegraph，优先于内置搜索）
+
+项目存在 `.codegraph/` 索引时，代码探索优先用 `codegraph_explore` 工具（MCP，全局注册）：
+
+- 「这个函数/类有什么字段方法」「符号在哪被调用」「这个模块的架构」——先用一次 `codegraph_explore`，结果不完整再按缺失符号补查
+- `.md` / `.yml` / `.json` 等非代码文件直接 read，不强行 codegraph
+- 不要 find 批量列文件后逐个读
+- 无索引或工具不可用 → 回退内置 grep/read，不要为凑合强行用
+- 索引维护：`codegraph init` 建索引 / `codegraph sync` 同步变更 / `codegraph status` 看统计（`.codegraph/` 是本地产物，不入库）
+
 ## 输出卫生（省 token、保 diff 干净）
 
 - 直接执行，不重述计划
