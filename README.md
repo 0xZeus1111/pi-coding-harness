@@ -56,8 +56,10 @@ bash scripts/compliance.sh <files...>   # 校验声明的纯追加文件只增�
 
 `.pi/extensions/` 三个扩展：
 - **harness-status.ts**：每轮把 harness 状态注入系统提示（验证项数 / 记忆条数 / 基线 / 最近提交，sections diff 保缓存）
-- **harness-guard.ts**：tool_call 拦截——deny 矩阵 + `.harness/forbidden.txt` 命中即拒；ask 类（psql/mysql/terraform apply/git push）要求先获用户批准
-- **Stop**：有未提交变更且 verify 非全绿时，向最终消息注入警告
+- **harness-guard.ts**：tool_call 拦截——deny 矩阵 + `.harness/forbidden.txt` 命中即拒；ask 类（psql/mysql/terraform apply/git push）用 **pi 原生确认弹窗**（`ctx.ui.confirm`），批准放行、拒绝/超时/无界面 = 拦截
+- **harness-stop.ts**：有未提交变更且 verify 非全绿时，向最终消息注入警告（agent_before_settle）
+
+> `.pi/agents/qa.md` / `code-reviewer.md` 是**只读独立验收 agent**，由 **pi-subagents** 扩展以子代理形式调用（pi 原生机制）：`pi install npm:pi-subagents` 后，对 pi 说"用 code-reviewer 评审这次变更 / 用 qa 交叉验证"即可。未安装时它们只是文档，"用 qa/code-reviewer agent"的指令无法执行。
 
 > ⚠️ 扩展拦截依赖 pi ≥1.5.2 的 `tool_call` / `agent_before_settle` 事件契约；行为不符时参考官方 extensions 文档。**第一道防线始终是 `AGENTS.md` 规则 + harness-guard 的 deny 矩阵**——扩展是字节/时序级的补强。
 
