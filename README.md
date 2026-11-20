@@ -10,7 +10,7 @@ Agent 写代码的四个结构性缺陷：**规则遗忘 / 约束规避 / 自审
 
 | 缺陷 | 兜底层 | 本套件里的载体 |
 |---|---|---|
-| 规则遗忘 | Rules + Skills | `AGENTS.md` + `.pi/skills/`（propose / review / fix-bug / implement-feature） |
+| 规则遗忘 | Rules + Skills | `AGENTS.md` + `.pi/skills/`（8 个 skill，触发表见 USAGE.md 第 4 节） |
 | 约束规避 | 扩展拦截 | `.pi/extensions/harness-guard.ts`（deny 矩阵 + forbidden.txt + ask 类需人工批准） |
 | 自审失效 | 独立验收 | `.pi/agents/qa.md` + `review` skill + 测试 |
 | 虚报完成 | 退出码硬判 + 时序兜底 | `scripts/verify.sh` + `harness-stop.ts`（agent_before_settle 自动续跑） |
@@ -46,7 +46,7 @@ bash scripts/compliance.sh <files...>   # 校验声明的纯追加文件只增�
 ## 四阶段 → 落点映射
 
 - **阶段 0 基线**：`AGENTS.md` + `.harness/checks.tsv`（验证矩阵）+ 交付格式章节
-- **阶段 1 模板**：`.pi/skills/`（**Skills 层**——propose 起草方案 / review 评审 / fix-bug / implement-feature，说关键词即触发）+ `.harness/tasks/task-template.md`（格式权威）
+- **阶段 1 模板**：`.pi/skills/`（**Skills 层**——8 个：propose 起草方案 / grill-me 设计访谈 / review + code-review-expert 评审 / fix-bug / implement-feature / plan-execute / improve-codebase-architecture，说关键词即触发，触发表见 USAGE.md 第 4 节）+ `.harness/tasks/task-template.md`（格式权威）
 - **阶段 2 闸门**：`verify.sh`（退出码硬判，含 required-files 的 **TDD 闸门** + 空矩阵防空转）/ `baseline.sh`（快照对比）/ `compliance.sh` / `deliver.sh`（一条命令收尾，含 **append-only 合规** + HC 机械校验）/ 扩展（harness-guard 禁区拦截 + harness-stop 自动验证） / `.harness/architecture.md` 架构规约
 - **阶段 3 记忆**：`memory.sh` 五段式踩坑记录，Detection 命令自动注册进 verify
 

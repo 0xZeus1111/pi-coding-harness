@@ -80,7 +80,7 @@ e2e/
 
 ### 2.3 `.harness/forbidden.txt`（一般不用改）
 
-禁区命令，harness-guard 扩展命中就拦截。默认已含 `rm -rf`、`git push --force` 等。想加就每行一条。
+用户自定义禁区，harness-guard 扩展命中就拦截。**内置禁区**（`rm -rf`、`git push --force`、`git reset --hard`）在 `harness-guard.ts` 的 DENY 矩阵（代码层，删不掉）；本文件只用于**追加你自己的禁区**，想加就每行一条。
 
 ### 2.4 `.harness/architecture.md`（可选，但值得填）
 
