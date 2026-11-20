@@ -1,25 +1,24 @@
-// .pi/extensions/harness-guard.ts — PreToolUse hook + settings.json permissions 的 pi native 等价
+// .pi/extensions/harness-guard.ts — 副作用边界护栏（tool_call 拦截）
 //
-// 原 Claude Code 机制（均已迁出）：
-//   1. settings.json permissions.deny —— rm -rf / git push --force / git reset --hard
-//   2. permissions.ask —— psql / mysql / terraform apply / git push（执行前需用户批准）
-//   3. scripts/hooks/pretool.sh —— .harness/forbidden.txt 逐行命中即 deny
-// pi 无权限弹窗系统，三道防线统一为 tool_call 事件拦截：
-//   deny 类直接 block；ask 类 block 并要求模型先向用户展示命令、获明确同意后再执行。
-// forbidden.txt 保留为用户可编辑矩阵（加行即生效，无需改代码）。
+// 三道防线：
+//   1. DENY 矩阵 —— rm -rf / git push --force / git reset --hard
+//   2. ASK 矩阵 —— psql / mysql / terraform apply / git push（要求先获用户批准）
+//   3. .harness/forbidden.txt —— 用户可编辑禁区矩阵，逐行命中即拒
+// pi 无权限弹窗系统：deny 类直接 block；ask 类 block 并要求模型先向用户展示命令、
+// 获明确同意后再执行。forbidden.txt 加行即生效，无需改代码。
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { readFileSync } from "node:fs";
 
-// 原 settings.json deny（词边界匹配，防 echo psql-doc 之类误伤）
+// DENY 矩阵（词边界匹配，防 echo psql-doc 之类误伤）
 const DENY: RegExp[] = [
   /\brm -rf\b/,
   /\bgit push --force\b/,
   /\bgit reset --hard\b/,
 ];
 
-// 原 settings.json ask（deny 优先；git push --force 已被上面拦走）
+// ASK 矩阵（deny 优先；git push --force 已被上面拦走）
 const ASK: RegExp[] = [/\bpsql\b/, /\bmysql\b/, /\bterraform apply\b/, /\bgit push\b/];
 
 function forbiddenPatterns(): string[] {

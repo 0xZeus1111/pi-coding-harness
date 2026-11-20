@@ -27,11 +27,11 @@
 
 ## 1. 安装（一次性，3 步）
 
-把 `claude-code-harness` 目录里的**所有内容**拷到你的项目根目录：
+把 `pi-harness` 目录里的**所有内容**拷到你的项目根目录：
 
 ```bash
 cd <你的项目>
-cp -r ~/Downloads/claude-code-harness/. .
+cp -r ~/Downloads/pi-harness/. .
 ```
 
 然后**重启 pi 会话**（关掉重开）——AGENTS.md 和扩展才会加载。
@@ -271,7 +271,7 @@ bash scripts/memory.sh list
 ## 7. 新手行动清单（照着打勾）
 
 **一次性**：
-- [ ] `cp -r ~/Downloads/claude-code-harness/. <你的项目>`
+- [ ] `cp -r ~/Downloads/pi-harness/. <你的项目>`
 - [ ] 配置 `.harness/checks.tsv`（换成你的真实验证命令）
 - [ ] `bash tests/harness_test.sh` 看到全部通过
 - [ ] 重启 pi
