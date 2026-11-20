@@ -11,11 +11,11 @@
 
 # ── 本仓库自检闸门（harness 模板仓库自身，check-in 前跑）──
 harness-test	bash tests/harness_test.sh
-syntax-bash	sh -c 'for f in scripts/*.sh scripts/hooks/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'	silent
-skill-dir-layout	sh -c 'test -z "$(ls .claude/skills/*.md 2>/dev/null)"'	silent
-skill-has-skillmd	sh -c 'for d in .claude/skills/*/; do [ -f "$d/SKILL.md" ] || { echo "缺 $d/SKILL.md"; exit 1; }; done'	silent
-agents-nonempty	sh -c 'for f in .claude/agents/*.md; do [ -s "$f" ] || { echo "空文件 $f"; exit 1; }; done'	silent
-settings-json-valid	python3 -c "import json; json.load(open('.claude/settings.json'))"
+syntax-bash	sh -c 'for f in scripts/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'	silent
+skill-dir-layout	sh -c 'test -z "$(ls .pi/skills/*.md 2>/dev/null)"'	silent
+skill-has-skillmd	sh -c 'for d in .pi/skills/*/; do [ -f "$d/SKILL.md" ] || { echo "缺 $d/SKILL.md"; exit 1; }; done'	silent
+agents-nonempty	sh -c 'for f in .pi/agents/*.md; do [ -s "$f" ] || { echo "空文件 $f"; exit 1; }; done'	silent
+extensions-present	sh -c 'for f in .pi/extensions/harness-status.ts .pi/extensions/harness-guard.ts .pi/extensions/harness-stop.ts; do [ -s "$f" ] || { echo "缺 $f"; exit 1; }; done'	silent
 
 # ── 消费者项目按变更类型启用（Go 示例，导出后按项目替换）──
 # go-test	go test ./...

@@ -1,5 +1,5 @@
-# 禁区命令 —— 每行一个片段，PreToolUse(Bash) hook 命中即 deny（阶段 2 字节级兜底）。
-# 也请同步维护 .claude/settings.json 的 permissions.deny（第一道防线）。
+# 禁区命令 —— 每行一个片段，harness-guard 扩展命中即 deny（阶段 2 字节级兜底）。
+# 第一道防线在 .pi/extensions/harness-guard.ts 的 DENY 矩阵；本文件是第二道（用户可编辑）。
 rm -rf
 git push --force
 git reset --hard
