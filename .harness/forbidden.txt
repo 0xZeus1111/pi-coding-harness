@@ -1,7 +1,8 @@
 # 禁区命令 —— 每行一个片段，harness-guard 扩展命中即 deny（阶段 2 字节级兜底）。
+# 词边界匹配（rm -rf 形式），注释/文档里提到禁区词不会误伤。
 # 第一道防线在 .pi/extensions/harness-guard.ts 的 DENY 矩阵；本文件是第二道（用户可编辑）。
+# DB 高危（DROP TABLE / DELETE FROM）在 ASK 矩阵（先问后做），不在本文件——硬规则 4 语义是"未经用户确认禁止"，
+# 确认后应可执行；若你的项目要求绝对禁止，可加回本文件（deny）。
 rm -rf
 git push --force
 git reset --hard
-DROP TABLE
-DELETE FROM
