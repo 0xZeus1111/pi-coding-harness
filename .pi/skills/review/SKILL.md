@@ -19,21 +19,9 @@ description: 代码评审（CR 角色）。当用户说"review / 审查 / 评审
    - **gates 边界**：对照 `.harness/checks.tsv`——闸门已抓的诊断不重报，判断闸门是否覆盖变更行为
 3. 用 `code-review-expert` 的分级输出结构化评审
 
-## 输出格式（Iron Law：每个发现 = Symptom → Consequence → Remedy）
+## 输出格式
 
-```markdown
-## 总体结论：✅ 通过 / ⚠️ 需修改 / ❌ REJECT
-### P0（安全/数据丢失/正确性）
-- [文件:行] Symptom → Consequence → Remedy
-### P1（逻辑/结构回归）
-- …
-### P2（可维护性）
-- …
-### P3（风格，可选）
-- …
-### code-judo 建议（删除复杂度的重构）
-- …
-```
+见 **`code-review-expert`** skill（Iron Law：每个发现 = Symptom → Consequence → Remedy；P0–P3 分级 + code-judo + 聚焦复检）——本页不重复。
 
 ## 纪律
 
