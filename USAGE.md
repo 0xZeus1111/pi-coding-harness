@@ -247,9 +247,19 @@ bash scripts/memory.sh list
 装好之后，**这几个保护是自动的**：
 
 1. **禁区拦截**：pi 执行 `rm -rf`、`git push --force` → harness-guard 扩展直接拒绝，并告诉你"harness 禁区命令"
-2. **权限确认**：DB 操作、`git push` 等高危操作 → settings 会先问你
+2. **权限确认**：DB 操作、`git push` 等高危操作 → harness-guard 扩展**弹确认框**问你（批准放行，拒绝拦截；print/json 等无界面模式直接拦截）
 3. **停下自动复查**：pi 每次停下，harness-stop 扩展检查（未过则自动续跑提醒）——如果有未提交改动且 verify 非全绿，会往对话里注入警告："⚠️ harness 验证未全绿：不要声称任务完成"
 4. **开工状态提示**：每次新会话开始，harness-status 扩展把状态注入系统提示（有几项检查、几条记忆、基线建没建）
+
+### 5.5 独立验收 Agent（qa / code-reviewer）
+
+`.pi/agents/` 预置了两个**只读独立验收** agent：`qa`（交叉验证交付自述与闸门）与 `code-reviewer`（独立代码评审）。它们由 **pi-subagents** 扩展调用（pi 原生子代理机制）：
+
+```bash
+pi install npm:pi-subagents
+```
+
+装好后对 pi 说 "用 code-reviewer 评审这次变更" / "用 qa 交叉验证我的交付"，pi 会通过 `subagent` 工具拉起独立子会话执行。**未安装时这些 agent 文件只是文档**——AGENTS.md 里"用 qa/code-reviewer agent"的指令无法执行。
 
 ---
 
