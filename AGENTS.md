@@ -70,10 +70,11 @@
 8. **调用纪律**：小步修改，先读相关文件再动手；同一文件不重复全文读。
 9. **TDD 强制（红→绿→重构）**：行为/接口变更必须**先写失败的测试**（红）→ 实现（绿）→ 重构；验收测试路径加入 `.harness/required-files.txt`，缺测试直接阻塞交付（required 闸门是 TDD 的确定性兜底）。
 10. **架构规约优先**：见「架构规约」节。
-11. **交付纪律**：收尾用 `bash scripts/deliver.sh`（verify + baseline check + **Human Confirmation 机械校验** 一条命令）；deliver 会检查 `.harness/tasks/current.md` 存在未勾选的 `[ ]` 项即阻塞（堵审批漂移）；同一批变更一次 commit（代码 + rules + 脚本 + 文档一起，不悬空）。
+11. **交付纪律**：收尾用 `bash scripts/deliver.sh`（verify + baseline check + **Human Confirmation 机械校验** + **append-only 合规** 一条命令）；deliver 会检查 `.harness/tasks/current.md` 存在未勾选的 `[ ]` 项即阻塞（堵审批漂移）；同一批变更一次 commit（代码 + rules + 脚本 + 文档一起，不悬空）。
 12. **高风险交付强制独立验收**：涉及钱/权限/生产/迁移/并发/公开契约的高风险变更，交付前用 `code-reviewer` agent 做一次只读评审（Iron Law / P0–P3，见 code-review-expert skill）+ `qa` agent 交叉验证。
 13. **单源无漂移**：同一事实只允许一处规范来源——流程在 `.pi/skills/`、角色在 `.pi/agents/`、不变式在本文件。新增/修改流程先查 skills 是否已有，发现重复先合并再改，**不另建副本**。
 14. **冲突以代码为准并上报**：本文件与代码或工具链行为冲突时，以代码为准并上报不一致，**不得静默改代码/文档来迎合规则**。
+15. **harness 配置防自改（绕闸门动作）**：`.harness/checks.tsv` / `required-files.txt` / `forbidden.txt` / `append-only.txt` / `memory.tsv` 的增删改，是把验证矩阵/禁区/TDD 闸门/防复发防线调成看不见违规的动作——**必须经用户确认**，不得静默修改。改 checks.tsv 让闸门放行 = 改证据链，等同作弊。
 
 ## 规则分层（入口索引原则）
 
@@ -132,6 +133,8 @@
 **生成物铁律**：生成文件（mock / wire_gen / swagger / codegen 产物）**绝不手编**——改源后重新生成，手编生成物 = 评审 REJECT（按项目填入具体生成命令）。
 
 ## 交付格式模板
+
+> **单源无漂移**：本模板是交付格式的唯一权威，task-template 的 Final Response 引用此处，不另立格式（硬规则 13）。
 
 ```markdown
 已完成：

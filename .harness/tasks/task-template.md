@@ -49,11 +49,8 @@
 - bash scripts/verify.sh
 - bash scripts/baseline.sh check（无新增失败）
 
-# Final Response Format
-1. 完成了什么
-2. 修改了哪些文件
-3. 如何验证
-4. 测试结果
+# Final Response Format（单源无漂移：四段正文见 AGENTS.md「交付格式模板」，此处不另立）
+按 AGENTS.md 交付格式模板输出（已完成 / 修改文件 / 验证（真实执行）/ 未能完成验证），并附：
 5. 已知限制
 6. 建议下一步
 ```

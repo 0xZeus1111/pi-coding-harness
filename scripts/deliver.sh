@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 # harness deliver —— 一条命令收尾
 #
-# 顺序：verify 全绿 → baseline check 无新增失败 → Human Confirmation 机械校验 → 变更摘要 → 退出码
+# 顺序：verify 全绿 → baseline check 无新增失败 → Human Confirmation 机械校验
+#      → append-only 合规（.harness/append-only.txt 声明文件只增不改）→ 变更摘要 → 退出码
 #   0 = 可交付；1 = 阻塞（不声称完成）
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-echo "== 1/4 验证闸门 =="
+echo "== 1/5 验证闸门 =="
 bash "$ROOT/scripts/verify.sh" || exit 1
 echo
 
-echo "== 2/4 回归对比（baseline check）=="
+echo "== 2/5 回归对比（baseline check）=="
 bash "$ROOT/scripts/baseline.sh" check || exit 1
 echo
 
-echo "== 3/4 Human Confirmation 机械校验 =="
+echo "== 3/5 Human Confirmation 机械校验 =="
 HC_FILE=".harness/tasks/current.md"
 if [ -f "$HC_FILE" ]; then
   # ① 未勾选确认项 → 阻塞（审批未完成）
@@ -36,7 +37,27 @@ else
 fi
 echo
 
-echo "== 4/4 变更摘要 =="
+echo "== 4/5 纯追加合规（append-only 声明）=="
+APPEND_ONLY=".harness/append-only.txt"
+if [ -f "$APPEND_ONLY" ]; then
+  files=""
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    case "$f" in \#*) continue ;; esac
+    files="$files $f"
+  done < "$APPEND_ONLY"
+  if [ -n "$files" ]; then
+    # shellcheck disable=SC2086 —— 有意分词：append-only.txt 每行一个文件路径
+    bash "$ROOT/scripts/compliance.sh" $files || exit 1
+  else
+    echo "  ✅ 无 append-only 声明（.harness/append-only.txt 空或全注释）"
+  fi
+else
+  echo "  ✅ 无 append-only.txt（未声明纯追加文件）"
+fi
+echo
+
+echo "== 5/5 变更摘要 =="
 git status --porcelain 2>/dev/null | head -20 || true
 echo
 

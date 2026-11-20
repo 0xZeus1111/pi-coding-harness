@@ -86,7 +86,17 @@ e2e/
 
 项目架构规约——"代码应该长什么样"。里面已预置一套整洁架构参考骨架，按你的项目裁剪。
 
-### 2.5 验证安装成功
+### 2.5 `.harness/append-only.txt`（可选）
+
+声明"只增不改"的文件列表（历史日志、changelog、append-only 记录）。每行一个路径：
+
+```text
+log/audit.md
+```
+
+`deliver.sh` 会自动对这里列的文件跑 `compliance.sh`——删除行数超过阈值（默认 3）= 整页重写信号，**阻塞交付**。防 Agent 把"追加更新"静默做成整页重写。
+
+### 2.6 验证安装成功
 
 ```bash
 bash tests/harness_test.sh
@@ -169,7 +179,7 @@ bash scripts/baseline.sh check
 bash scripts/deliver.sh
 ```
 
-它会依次做 1/3 验证、2/3 回归对比、3/3 列出变更文件。全过就是真的可以交付了。
+它会依次做 1/5 验证闸门、2/5 回归对比、3/5 Human Confirmation 机械校验、4/5 append-only 合规、5/5 列出变更文件。全过就是真的可以交付了。
 
 ### 第 7 步：提交
 
@@ -224,7 +234,7 @@ bash scripts/memory.sh list
 | `bash scripts/verify.sh` | 每次改完代码 | 全部检查项判定，exit 0 才叫完成 |
 | `bash scripts/baseline.sh snap` | **改代码前** | 拍快照 |
 | `bash scripts/baseline.sh check` | 改完代码 | 对比快照，新增失败 = 阻塞 |
-| `bash scripts/deliver.sh` | 准备交付 | verify + 回归 + 变更摘要，一条命令 |
+| `bash scripts/deliver.sh` | 准备交付 | verify + 回归 + append-only 合规 + 变更摘要，一条命令 |
 | `bash scripts/memory.sh add ...` | 踩了坑 | 记五段式踩坑记录 |
 | `bash scripts/memory.sh list` | 随时 | 看坑 |
 | `bash scripts/compliance.sh <文件>` | 声明"只追加不改"的更新 | 校验没被整页重写 |

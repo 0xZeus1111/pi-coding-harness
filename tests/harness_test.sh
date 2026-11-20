@@ -151,5 +151,20 @@ bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 完整审批应放
 echo "  ✅ PASS deliver-passes-complete-hc"
 rm -f .harness/tasks/current.md
 
+echo "== T12: deliver 集成 append-only 合规 =="
+printf 'smoke\ttrue\n' > .harness/checks.tsv
+bash scripts/baseline.sh snap >/dev/null
+seq 1 6 > app2.md && git add app2.md && git commit -qm add-app2
+printf 'app2.md\n' > .harness/append-only.txt
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 合规声明（无删除）下 deliver 应通过"; exit 1; }
+echo "  ✅ PASS deliver-with-append-ok"
+tail -n 2 app2.md > app3.md && mv app3.md app2.md   # 删除 4 行 = 整页重写信号
+if bash scripts/deliver.sh >/dev/null 2>&1; then
+  echo "  ❌ FAIL 声明文件被重写应阻塞 deliver"; exit 1
+else
+  echo "  ✅ PASS deliver-blocks-append-violation"
+fi
+rm -f .harness/append-only.txt
+
 echo
 echo "== 全部测试通过 =="
