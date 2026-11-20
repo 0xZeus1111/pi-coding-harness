@@ -8,7 +8,7 @@
 #
 # 用法：
 #   bash scripts/verify.sh           正常输出 + 退出码（0=全绿可交付 / 1=阻塞）
-#   bash scripts/verify.sh --quiet   静默（供 hook 使用）
+#   bash scripts/verify.sh --quiet   静默（供扩展调用）
 #   bash scripts/verify.sh --state   只输出 name<TAB>PASS|FAIL（供 baseline 消费）
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
