@@ -13,7 +13,7 @@ description: 实现功能（Dev + TDD 角色）。当用户说"实现 / 加个�
 - [ ] Human Confirmation 已逐条确认（人工审批 1 已通过）
 - 没有？→ 先走 **propose** skill，别跳过——"需求级缺陷不得在 apply 里偷偷修掉"
 
-## 工作流档位判定（见 CLAUDE.md 工作流四档）
+## 工作流档位判定（见 AGENTS.md 工作流四档）
 
 - **High-risk**（钱/权限/密钥/DB/生产/迁移/并发/公开契约）：完成前必须一次独立 `code-reviewer` 评审；高风险交接要明确确认、含回滚计划
 - **Parallel**（独立切片、写集不重叠）：走 `plan-execute` skill 分波执行
@@ -28,7 +28,7 @@ description: 实现功能（Dev + TDD 角色）。当用户说"实现 / 加个�
    - 先写失败测试（红）——行为变更把验收测试路径加入 `.harness/required-files.txt`
    - 实现（绿）
    - 重构（保持测试绿）
-5. 聚焦验证（**验证阶梯**：按变更类型选最窄可信验证，见 CLAUDE.md）→ `bash scripts/verify.sh` → `bash scripts/baseline.sh check`
+5. 聚焦验证（**验证阶梯**：按变更类型选最窄可信验证，见 AGENTS.md）→ `bash scripts/verify.sh` → `bash scripts/baseline.sh check`
 6. High-risk：一次独立 `code-reviewer` 评审（只读、不改码）
 7. 输出最终总结（交付格式：完成了什么/改了哪些文件/怎么验证/测试结果/已知限制/建议下一步）
 

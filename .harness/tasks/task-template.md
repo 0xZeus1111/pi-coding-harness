@@ -42,7 +42,7 @@
 4. 小步修改
 5. 运行验证命令（见下）
 6. 修复失败项；发现需求级缺陷时**停下来打回 propose**，不在 apply 内偷偷修
-7. 输出最终总结（交付格式，见 CLAUDE.md）
+7. 输出最终总结（交付格式，见 AGENTS.md）
 
 # Verification
 必须实际执行并报告真实结果（bash scripts/verify.sh 全绿 = exit 0）：

@@ -13,8 +13,8 @@ description: 修复 bug（Dev 角色）。当用户说"修 bug / 测试挂了 / 
 2. **先添加回归测试**（红）——这是可维护性的骨架，不是可选项
 3. **复现问题**：确认测试确实失败（如果测试没失败，说明还没真正复现，继续挖）
 4. **找根因 → 修实现**（绿）
-5. **验证阶梯**：可复现 bug → 先写失败回归测试再修（本 skill 核心）；修复后跑聚焦测试（验证阶梯，见 CLAUDE.md）→ `bash scripts/verify.sh` + `bash scripts/baseline.sh check`（如果没拍过 snap 先拍）
-6. 输出：**根因 + 改动文件 + 测试结果**（交付格式，见 CLAUDE.md）
+5. **验证阶梯**：可复现 bug → 先写失败回归测试再修（本 skill 核心）；修复后跑聚焦测试（验证阶梯，见 AGENTS.md）→ `bash scripts/verify.sh` + `bash scripts/baseline.sh check`（如果没拍过 snap 先拍）
+6. 输出：**根因 + 改动文件 + 测试结果**（交付格式，见 AGENTS.md）
 7. 踩了坑（尤其同坑第二次）→ 建议 `bash scripts/memory.sh add` 五段式
 
 ## 验证

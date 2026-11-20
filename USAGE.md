@@ -6,7 +6,7 @@
 
 ## 0. 一句话：这套 harness 是什么
 
-**它是你的"代码考场"。** 你（或 Claude Code）写完代码，它负责**自动判定：这代码能不能算"完成"**。
+**它是你的"代码考场"。** 你（或 pi）写完代码，它负责**自动判定：这代码能不能算"完成"**。
 
 判定标准很硬：`bash scripts/verify.sh` 退出码是 0，才叫完成；你说"我完成了"不算。
 
@@ -16,12 +16,12 @@
 
 | harness 组件 | 类比 | 作用 |
 |---|---|---|
-| `CLAUDE.md` | 教练教的规矩 | 告诉 Agent 该守什么纪律 |
+| `AGENTS.md` | 教练教的规矩 | 告诉 Agent 该守什么纪律 |
 | `verify.sh` | 考场自动判分 | 不合格不许出考场（交付） |
 | `baseline.sh` | 考前拍照 + 考后对比 | 防止"改 A 弄坏 B" |
 | `memory.sh` | 错题本 | 踩过的坑记下来，下次自动拦 |
-| PreToolUse hook | 教练的副刹车 | 危险动作（rm -rf）直接拦下 |
-| Stop hook | 监考员 | 你准备交卷时，帮你复查一遍 |
+| harness-guard 扩展 | 教练的副刹车 | 危险动作（rm -rf）直接拦下 |
+| harness-stop 扩展 | 监考员 | 你准备交卷时，帮你复查一遍 |
 
 ---
 
@@ -34,9 +34,9 @@ cd <你的项目>
 cp -r ~/Downloads/claude-code-harness/. .
 ```
 
-然后**重启 Claude Code 会话**（关掉重开）——CLAUDE.md 和 hooks 才会加载。
+然后**重启 pi 会话**（关掉重开）——AGENTS.md 和扩展才会加载。
 
-> ⚠️ 如果项目里已经有 `CLAUDE.md` 或 `.claude/`，先备份再合并，别覆盖掉你自己的配置。
+> ⚠️ 如果项目里已经有 `AGENTS.md` 或 `.pi/`，先备份再合并，别覆盖掉你自己的配置。
 
 ---
 
@@ -80,7 +80,7 @@ e2e/
 
 ### 2.3 `.harness/forbidden.txt`（一般不用改）
 
-禁区命令，PreToolUse hook 命中就拦截。默认已含 `rm -rf`、`git push --force` 等。想加就每行一条。
+禁区命令，harness-guard 扩展命中就拦截。默认已含 `rm -rf`、`git push --force` 等。想加就每行一条。
 
 ### 2.4 `.harness/architecture.md`（可选，但值得填）
 
@@ -102,7 +102,7 @@ bash tests/harness_test.sh
 
 ### 第 1 步：想清楚需求（propose）
 
-**让 AI 起草，你审核**——直接对 Claude 说 **"propose"**（或"写方案/规划一下"），它会自动用 `propose` skill 起草任务规格，写到 `.harness/tasks/current.md`，并停在 propose 段等你审批。
+**让 AI 起草，你审核**——直接对 pi 说 **"propose"**（或"写方案/规划一下"），它会自动用 `propose` skill 起草任务规格，写到 `.harness/tasks/current.md`，并停在 propose 段等你审批。
 
 **你审核时不用通读全文**，只盯规格末尾的 **Human Confirmation（待人工确认）** 区 + Scope 的"不允许改什么"：
 
@@ -122,9 +122,9 @@ bash scripts/baseline.sh snap
 
 > 输出类似：`==> baseline 快照已保存：3 项检查（HEAD: abc1234）`
 
-### 第 3 步：让 Claude 写代码
+### 第 3 步：让 pi 写代码
 
-让 Claude 按任务规格开发。**关键要求**（CLAUDE.md 会约束它）：
+让 pi 按任务规格开发。**关键要求**（AGENTS.md 会约束它）：
 
 - 先写测试（TDD：先红 → 实现 → 绿）
 - 改完跑验证，报**真实执行结果**，不报口头总结
@@ -205,7 +205,7 @@ bash scripts/memory.sh list
 
 ## 4. 高频命令速查
 
-### 对 Claude 说的（触发 skill，固定步骤）
+### 对 pi 说的（触发 skill，固定步骤）
 
 | 你说 | Skill | 干什么 |
 |---|---|---|
@@ -236,10 +236,10 @@ bash scripts/memory.sh list
 
 装好之后，**这几个保护是自动的**：
 
-1. **禁区拦截**：Claude 执行 `rm -rf`、`git push --force` → PreToolUse hook 直接拒绝，并告诉你"harness 禁区命令"
+1. **禁区拦截**：pi 执行 `rm -rf`、`git push --force` → harness-guard 扩展直接拒绝，并告诉你"harness 禁区命令"
 2. **权限确认**：DB 操作、`git push` 等高危操作 → settings 会先问你
-3. **停下自动复查**：Claude 每次停下，Stop hook 检查——如果有未提交改动且 verify 非全绿，会往对话里注入警告："⚠️ harness 验证未全绿：不要声称任务完成"
-4. **开工状态提示**：每次新会话开始，SessionStart hook 打印一行状态（有几项检查、几条记忆、基线建没建）
+3. **停下自动复查**：pi 每次停下，harness-stop 扩展检查（未过则自动续跑提醒）——如果有未提交改动且 verify 非全绿，会往对话里注入警告："⚠️ harness 验证未全绿：不要声称任务完成"
+4. **开工状态提示**：每次新会话开始，harness-status 扩展把状态注入系统提示（有几项检查、几条记忆、基线建没建）
 
 ---
 
@@ -260,8 +260,8 @@ bash scripts/memory.sh list
 **Q: 我没配置 checks.tsv，verify 会怎样？**
 → 它会**拒绝放行**（空矩阵防空转），提示你去配置。不会"0 通过 0 失败"虚绿放行。
 
-**Q: hooks 没生效怎么办？**
-→ 确认 `.claude/settings.json` 在项目根、且重启了 Claude Code。若 PreToolUse deny 不生效，可能是 Claude Code 版本字段名不同——但 **settings 权限 deny 是第一道防线**，仍然有效。
+**Q: 扩展没生效怎么办？**
+→ 确认 `.pi/extensions/` 在项目根、且重启了 pi（或 /reload）。若拦截不生效，检查 pi 版本 ≥1.5.2 与扩展加载日志——deny 矩阵同时硬编码在 harness-guard.ts，不依赖单独配置文件。
 
 **Q: 这套东西能用于非 Go 项目吗？**
 → 能。harness 本体是纯 shell + 通用规则，语言无关。只需把 `checks.tsv` 换成你项目的验证命令。
@@ -274,12 +274,12 @@ bash scripts/memory.sh list
 - [ ] `cp -r ~/Downloads/claude-code-harness/. <你的项目>`
 - [ ] 配置 `.harness/checks.tsv`（换成你的真实验证命令）
 - [ ] `bash tests/harness_test.sh` 看到全部通过
-- [ ] 重启 Claude Code
+- [ ] 重启 pi
 
 **每次开发**：
-- [ ] 对 Claude 说 `propose` 起草任务规格 → 确认 Human Confirmation → 审批 1
+- [ ] 对 pi 说 `propose` 起草任务规格 → 确认 Human Confirmation → 审批 1
 - [ ] `bash scripts/baseline.sh snap`
-- [ ] 让 Claude 写代码（TDD：先测试）
+- [ ] 让 pi 写代码（TDD：先测试）
 - [ ] `bash scripts/verify.sh` → 全绿
 - [ ] `bash scripts/baseline.sh check` → 无新增回归
 - [ ] `bash scripts/deliver.sh` → 可交付

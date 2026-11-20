@@ -1,7 +1,6 @@
 ---
 name: improve-codebase-architecture
-description: 架构深化评估（有倾向性的架构改进建议）。仅人触发（disable-model-invocation: true）——防模型自发启动大改。
-disable-model-invocation: true
+description: 架构深化评估（有倾向性的架构改进建议）。仅人触发（仅人触发，勿自发启动）——防模型自发启动大改。
 ---
 
 # Skill: improve-codebase-architecture（架构深化评估）
