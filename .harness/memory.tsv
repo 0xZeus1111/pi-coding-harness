@@ -1,1 +1,2 @@
 
+M000	架构规约写成文档就停：architecture.md 自写'判据→闸门'，checks.tsv 却零架构闸门，架构约束靠 prompt 自觉（规则遗忘缺陷）	判据未升级成 lint：写文档比配闸门省事，AI 上下文一长就忘判据	激活 arch-* 闸门进 checks.tsv（arch-domain-pure / arch-domain-blacklist / arch-no-global-mutable / arch-no-side-effect-in-tx 等）	架构判据必须有对应 checks.tsv 闸门，不允许只写文档不写闸门	sh -c 'test "$(grep -cE "^arch-" .harness/checks.tsv)" -ge 1'
