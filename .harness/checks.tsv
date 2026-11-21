@@ -26,11 +26,21 @@ arch-doc-refs-exist	sh -c 'for f in $(grep -hoE "\.(pi|harness)/[A-Za-z0-9_./-]+
 # gofmt	gofmt -l .	silent
 # regen-mock	make mock          # Ports/DI/Swagger 输入变更后必须 regen
 # e2e		make e2e             # 公开 HTTP 行为变更，harness 覆盖时
+# dep-audit	govulncheck ./...	silent  # 版本锁定 §5 的机器化（Node 用 npm audit）
 
-# ── 架构闸门（阶段 2 ④ 架构规约零自动化的修复，按项目裁剪）──
-# 依赖方向：domain 不得 import 除标准库外的任何层/包；命中 = FAIL（silent：输出即失败）
-# arch-domain-pure	sh -c '! grep -rE "internal/.*/adapter|internal/.*/usecase" internal/domain/'	silent
-# 生成文件不手编：检查 wire_gen.go / mock/ / swagger 未被手工改（比对生成器产物）
+# ── 架构闸门最小集（阶段 2 ④：判据→闸门。每完成一层解锁一条，渐进开启，别一次全开）──
+# 判据 1.1 依赖方向：domain 不得 import 任何层/包（除标准库）；命中 = FAIL（silent：输出即失败）
+#   模式要点：`internal/(adapter|usecase)(/|$)` 匹配 `example/internal/adapter`（无中间层）与 `internal/usecase/repo` 两种路径——不要用 `internal/.*/adapter`（要求中间必有 /，会漏掉单层路径）
+# arch-domain-pure	sh -c '! grep -rE "internal/(adapter|usecase)(/|$)" internal/domain/'	silent
+# 判据 1.1b usecase 不依赖 adapter（Go：`|| exit 0` 不可省——grep 未命中时管道退出码是 1，缺了干净代码也 FAIL）
+# no-import-adapter-from-usecase	sh -c 'go list -deps ./internal/usecase/... | grep -q internal/adapter && exit 1 || exit 0'	silent
+# 判据 1.3 技术隔离：domain import 黑名单（redis/kafka/http/sql 不进内层）
+# arch-domain-blacklist	sh -c '! grep -rE "redis|kafka|http|sql" internal/domain/'	silent
+# 禁止模式 3：全局可变状态（package-level var 做跨模块缓存 = 禁）
+# arch-no-global-mutable	sh -c '! grep -rnE "^var [a-zA-Z_][a-zA-Z0-9_]* = " internal/domain/ internal/usecase/'	silent
+# 判据 1.4 事务内网络调用（AI 典型翻车点：Publish/HTTP 进事务；按项目的事务标记裁剪）
+# arch-no-side-effect-in-tx	sh -c '! grep -rE "uow\.Run|BEGIN|\.Publish|http\." internal/usecase/'	silent
+# 生成文件不手编：wire_gen.go / mock/ / swagger 未被手工改（比对生成器产物）
 # arch-no-handgen	git diff --name-only | grep -qE "wire_gen|mock/|swagger" && exit 1 || exit 0	silent
 
 # ── 踩坑记忆（阶段 3：memory.sh add 后，Detection 自动注册为 guardrail 闸门）──

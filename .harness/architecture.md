@@ -74,7 +74,7 @@ CA 分层是**形状**，不是普适模板。先判定，再谈分层：
 
 - **违规样本**：`BEGIN` 里 `publisher.Publish` / `http.Post`
 - **自查问句**：这个调用是本地状态变更还是跨进程副作用？副作用出现在事务里→打回
-- **机器闸门**：code review 关注点（可按项目加事务块内 grep 网络调用检查）
+- **机器闸门**：`arch-no-side-effect-in-tx`（grep usecase 事务块内 `.Publish`/`http.` 调用，命中即 FAIL，命令见 checks.tsv 架构闸门最小集）；无事务标记的项目走 code review 关注点
 
 ### 1.5 划线是决策，机制是实现
 
@@ -132,6 +132,7 @@ internal/
 2. **禁止分层混乱**——不得"为分层而分层"（先过第 0 节适用性判据）；新增层必须说得出职责，否则打回
 3. **禁止依赖离散**——DB/缓存/外部 API 调用必须有统一规范入口，禁止"百宝箱"式随处封装
 4. **禁止全局可变状态**——package-level var 做跨模块缓存
+   - **机器闸门**：`arch-no-global-mutable`（grep 业务层 `^var ... = ` 声明，命中即 FAIL，命令见 checks.tsv 架构闸门最小集）
 
 （domain 掺杂基础设施 / usecase new 基础设施 / 事务内副作用 已由判据 1.3 / 1.1 / 1.4 覆盖，不在此重复。）
 

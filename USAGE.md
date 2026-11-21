@@ -86,6 +86,18 @@ e2e/
 
 项目架构规约——"代码应该长什么样"。里面已预置一套整洁架构参考骨架，按你的项目裁剪。
 
+#### 2.4.1 把架构判据变成 lint（最高价值）
+
+`architecture.md` 的五条判据是"软约束"——AI 上下文一长就会忘记（规则遗忘缺陷）。把它变成**机器闸门**才管用："判据写成 lint 后，AI 想违规都违规不了"。按技术栈选一个工具，把命令加进 `checks.tsv`：
+
+| 技术栈 | 工具 | 用途 |
+|---|---|---|
+| Go | `depguard`（或手写 grep） | 禁 domain import adapter/usecase |
+| JS/TS | `dependency-cruiser` / `importlinter` | 禁内层依赖外层 |
+| 通用 | 手写 grep（见 checks.tsv「架构闸门最小集」） | 黑名单/白名单模式 |
+
+做法：把 checks.tsv 注释区的「架构闸门最小集」去掉 `#` 激活，**每完成一层解锁一条**（渐进开启，别一次全开）。
+
 ### 2.5 `.harness/append-only.txt`（可选）
 
 声明"只增不改"的文件列表（历史日志、changelog、append-only 记录）。每行一个路径：
