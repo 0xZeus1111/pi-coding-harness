@@ -26,7 +26,7 @@ arch-doc-refs-exist	sh -c 'for f in $(grep -hoE "\.(pi|harness)/[A-Za-z0-9_./-]+
 # gofmt	gofmt -l .	silent
 # regen-mock	make mock          # Ports/DI/Swagger 输入变更后必须 regen
 # e2e		make e2e             # 公开 HTTP 行为变更，harness 覆盖时
-# dep-audit	govulncheck ./...	silent  # 版本锁定 §5 的机器化（Node 用 npm audit）
+# dep-audit	govulncheck ./...	silent  # 版本锁定 §4 的机器化（Node 用 npm audit）
 
 # ── 架构闸门最小集（阶段 2 ④：判据→闸门。每完成一层解锁一条，渐进开启，别一次全开）──
 # 判据 1.1 依赖方向：domain 不得 import 任何层/包（除标准库）；命中 = FAIL（silent：输出即失败）
