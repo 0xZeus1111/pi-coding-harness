@@ -101,7 +101,7 @@ if [ -f .harness/memory.tsv ]; then
     [ -z "$id" ] && continue
     case "$id" in \#*) continue ;; esac
     [ -z "$det" ] && { guard_empty "guardrail:$id"; continue; }
-    run_check "guardrail:$det" "$det" ""
+    run_check "guardrail:$id" "$det" ""
   done < .harness/memory.tsv
 fi
 

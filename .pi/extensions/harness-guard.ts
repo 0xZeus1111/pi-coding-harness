@@ -16,8 +16,14 @@ import { readFileSync } from "node:fs";
 const CONFIRM_TIMEOUT_MS = 120_000;
 
 // DENY 矩阵（词边界匹配，防 echo psql-doc 之类误伤）
+// 覆盖绕过变体：空格拆分（rm -r -f）、附加 flag（rm -rfv）、顺序反转（rm -fr / rm -f -r）、GNU 长选项（rm --recursive）
 const DENY: RegExp[] = [
   /\brm -rf\b/,
+  /\brm -r -f\b/,
+  /\brm -rf[a-z]*\b/,
+  /\brm -fr\b/,
+  /\brm -f -r\b/,
+  /\brm --recursive\b/,
   /\bgit push --force\b/,
   /\bgit reset --hard\b/,
 ];

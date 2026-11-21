@@ -30,7 +30,7 @@ echo "== T3: 踩坑记忆 → Guardrail 自动进 verify =="
 printf 'smoke\ttrue\n' > .harness/checks.tsv
 bash scripts/memory.sh add --symptom 症状 --root-cause 根因 --fix 修复 --guardrail 防复发 --detection true >/dev/null
 out=$(bash scripts/verify.sh)
-echo "$out" | grep -q "guardrail:true" || { echo "  ❌ FAIL guardrail 未注册"; exit 1; }
+echo "$out" | grep -q "guardrail:M000" || { echo "  ❌ FAIL guardrail 未注册（应为 guardrail:M000）"; exit 1; }
 echo "$out" | grep -q "通过 / 0 失败" || { echo "  ❌ FAIL verify 未全绿"; exit 1; }
 echo "  ✅ PASS memory-guardrail-registered"
 

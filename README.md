@@ -31,17 +31,14 @@ Agent 写代码的四个结构性缺陷：**规则遗忘 / 约束规避 / 自审
 
 ## 日常用法
 
+命令速查与 skill 触发表见 [`USAGE.md`](USAGE.md) 第 4 节。核心闭环：
+
 ```bash
-bash scripts/verify.sh          # 交付闸门：全绿 exit 0，任一失败 exit 1
+bash scripts/verify.sh          # 交付闸门：全绿 exit 0
 bash scripts/baseline.sh snap   # 改代码前拍快照
 bash scripts/baseline.sh check  # 改完后对比：新增 FAIL 阻塞交付
-bash scripts/deliver.sh         # 一条命令收尾：verify + baseline + HC 校验 + append-only 合规 + 变更摘要
-bash scripts/memory.sh add --symptom .. --root-cause .. --fix .. --guardrail .. --detection ..
-bash scripts/memory.sh list
-bash scripts/compliance.sh <files...>   # 校验声明的纯追加文件只增不改（deliver 会自动对 .harness/append-only.txt 跑）
+bash scripts/deliver.sh         # 一条命令收尾：verify + 回归 + HC 校验 + append-only 合规
 ```
-
-对 pi 说这些词触发对应 skill（固定步骤，不靠自觉）——完整触发表与 shell 命令速查见 [`USAGE.md`](USAGE.md) 第 4 节。
 
 ## 四阶段 → 落点映射
 

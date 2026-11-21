@@ -23,7 +23,10 @@ function harnessStatus(): string {
   let baseline = "未建立（建议先 bash scripts/baseline.sh snap）";
   if (existsSync(".harness/baseline/state.tsv")) {
     const mtime = statSync(".harness/baseline/state.tsv").mtime;
-    baseline = `${mtime.toISOString().slice(0, 16).replace("T", " ")}（${tsvCount(".harness/baseline/state.tsv")} 项检查）`;
+    // 本地时间（toISOString 是 UTC，中国时区会差 8 小时误导）
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const local = `${mtime.getFullYear()}-${pad(mtime.getMonth() + 1)}-${pad(mtime.getDate())} ${pad(mtime.getHours())}:${pad(mtime.getMinutes())}`;
+    baseline = `${local}（${tsvCount(".harness/baseline/state.tsv")} 项检查）`;
   }
   let lastCommit = "无 git";
   try {
