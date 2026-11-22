@@ -20,10 +20,8 @@ description: AI 开发任务方案起草（BA+SA+RR 三合一）。当用户说"
 ## 流程
 
 0. **旧任务归档（防覆盖 = 防审批丢失 / 绕过 HC 闸门）**：
-   - 若 `.harness/tasks/current.md` 已存在：
-     - **有未勾选的 `- [ ]`** → **先停下来问用户**：旧任务审批未完成，是放弃（归档）还是继续旧任务？**绝不静默覆盖**——覆盖会绕过 deliver 的 HC 机械校验，等于"开新任务清掉未完成的审批"（与 required-files 可被自改同类）。
-     - **无未勾选** → 归档到 `.harness/tasks/archive/YYYY-MM-DD-<任务slug>.md`，再写新规格。
-   - 归档后旧审批状态可追溯（评审/复盘可引用："这和 PATCH 任务的假设 2 一样"）。
+   - `.harness/tasks/current.md` 已存在且**有未勾选的 `- [ ]`** → **先停下来问用户**（放弃归档 or 继续旧任务）；**绝不静默覆盖**——覆盖绕过 deliver 的 HC 机械校验，等于清掉未完成审批。
+   - **无未勾选** → 归档到 `.harness/tasks/archive/YYYY-MM-DD-<任务slug>.md`，再写新规格（归档后旧审批状态可追溯）。
 1. 需求没说清 → 先问关键问题（目标/边界/验收），不要猜
 2. 读 `.harness/architecture.md`（架构规约）+ `.harness/checks.tsv`（验证矩阵）——方案必须符合项目约束
 3. 写规格到 `.harness/tasks/current.md`
