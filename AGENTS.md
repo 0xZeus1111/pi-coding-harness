@@ -106,9 +106,9 @@
 
 **与硬闸门的关系**：`verify.sh` 的 checks.tsv 是**必选全量**兜底，验证阶梯是**本次聚焦**验证——"闸门保证不坏 + 阶梯保证针对性"。checks.tsv 第三列 `silent` mode（退出 0 且无输出才通过）治"恒 0 假绿"，细节见 checks.tsv 注释。
 
-## 代码探索（codegraph，优先于内置搜索）
+## 代码探索（codegraph，全局原生工具）
 
-项目有 `.codegraph/` 索引时，符号/调用链/架构类问题先 `codegraph_explore`，结果不完整再补查；非代码文件直接 read。无索引或不可用 → 回退 grep/read。索引维护命令见 codegraph-explore skill（`.codegraph/` 本地产物不入库）。
+codegraph 为全局注册的原生工具（`codegraph_explore` 等），使用纪律见全局 AGENTS.md「代码探索」与全局 `codegraph-explore` skill，本文件不重复。项目侧仅一条：`.codegraph/` 本地产物不入库（.gitignore 已排除）。
 
 ## 输出卫生（省 token、保 diff 干净）
 
