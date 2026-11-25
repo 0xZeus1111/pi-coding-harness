@@ -19,7 +19,7 @@ Review-only 直到用户确认。猎 **code judo**——保留行为、删除复
 ## 流程
 
 1. 确定评审对象：分支 / 未提交 diff / 指定文件
-2. 逐项：意图 vs 需求 / 结构回归 / 安全 / 并发 / API 兼容 / 测试覆盖 / 错误处理 / 不必要依赖 / 架构规约（`.harness/architecture.md`）
+2. 逐项：意图 vs 需求 / 结构回归 / 安全 / 并发 / API 兼容 / 测试覆盖 / 错误处理 / 不必要依赖 / **编码质量规约（`.harness/architecture.md` §5：追求简单 5.1——最简单设计？/ 注释原则 5.2——为什么 or 是什么？）** / 架构规约（`.harness/architecture.md`）
 3. 对照 `.harness/checks.tsv` 的 gates 边界，跳过闸门已抓项
 4. 输出结构化评审（总体结论 + P0/P1/P2/P3 + code-judo 建议）
 
