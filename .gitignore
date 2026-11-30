@@ -1,3 +1,5 @@
 # 生成产物，不入库（baseline.sh snap 每次重新生成，含机器本地态）
 .harness/baseline/
 .codegraph/
+# 验证指纹缓存（deliver 全绿后写，harness-stop 消费；本地态不入库）
+.harness/verify-cache

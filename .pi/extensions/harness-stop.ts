@@ -10,10 +10,47 @@
 //   - 需人工（确认项未勾选）→ **只提醒一次、不续跑**——模型无法勾选，续跑只会重复摆清单。
 // 超限（verify 长期不绿）只注入警告不再 continue（模块级计数器，/reload 重置）。
 // verify 全绿或工作区干净时不打扰，自然收敛。
+//
+// VERIFY-CACHE（2026-11-30 复盘提速）：deliver/上次 verify 全绿后记录工作区内容指纹
+//   （单一实现 scripts/fingerprint.sh，本扩展同调该脚本——双实现靠人肉纪律对齐 = 漂移源）。
+//   settle 时指纹命中缓存 = 工作区未变且上次全绿，跳过重复全量 verify（T3b 教训：同一套测试
+//   一个下午跑 3 遍，~20% 时间耗在重复全量）。缓存只在真实全绿时写入/刷新；失败不写，不会假绿。
+//   前提（评审 P2-2）：verify 只依赖 git 可见文件；若某闸门读 gitignored 产物（dist/、生成物），
+//   先重新生成（生成使指纹变→缓存自然失效），否则该项目不适用本缓存。
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+const CACHE_FILE = ".harness/verify-cache";
+
+// 工作区内容指纹：委托 scripts/fingerprint.sh（非 git 仓库/算不出 → null → 不走缓存，老实跑全量）
+function worktreeFingerprint(): string | null {
+  try {
+    const fp = execFileSync("bash", ["scripts/fingerprint.sh"], { encoding: "utf8" }).trim();
+    return /^[0-9a-f]{64}$/.test(fp) ? fp : null;
+  } catch {
+    return null;
+  }
+}
+
+function cacheValid(fp: string | null): boolean {
+  if (!fp) return false;
+  try {
+    return readFileSync(CACHE_FILE, "utf8").trim() === fp;
+  } catch {
+    return false;
+  }
+}
+
+function cacheStore(fp: string | null): void {
+  if (!fp) return;
+  try {
+    writeFileSync(CACHE_FILE, fp + "\n");
+  } catch {
+    /* 写不了就算了，下次多跑一次全量 */
+  }
+}
 
 const MAX_REMINDERS = 3;
 let reminders = 0;
@@ -34,11 +71,15 @@ export default function (pi: ExtensionAPI) {
     let verify_unclean = false; // 模型可修（续跑）
     let human_pending = false; // 需人工（只提醒）
 
-    // verify 硬判（--quiet 静默模式；非零退出 = 未全绿）
-    try {
-      execFileSync("bash", ["scripts/verify.sh", "--quiet"], { stdio: "pipe" });
-    } catch {
-      verify_unclean = true;
+    // verify 硬判（--quiet 静默模式；非零退出 = 未全绿）。VERIFY-CACHE：指纹命中 = 工作区未变且上次全绿，跳过重跑。
+    const fp = worktreeFingerprint();
+    if (!cacheValid(fp)) {
+      try {
+        execFileSync("bash", ["scripts/verify.sh", "--quiet"], { stdio: "pipe" });
+        cacheStore(fp); // 真实全绿才写缓存
+      } catch {
+        verify_unclean = true;
+      }
     }
 
     if (existsSync(".harness/tasks/current.md")) {

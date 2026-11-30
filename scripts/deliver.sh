@@ -25,13 +25,21 @@ if [ -f "$HC_FILE" ]; then
     echo "   请与用户逐条确认后勾选，或明确删除该任务文件。"
     exit 1
   fi
-  # ② 只有勾选框、无任务规格正文 → 阻塞（审批查内容，不只查勾选）
+  # ② HC 节内已勾选但无「用户回复：」证据 → 阻塞（防“按建议值无痕自勾”；harness-guard HC-GATE 同步）
+  #    仅限 Human Confirmation 节内：Verification 等其它节的 [x] 是执行自勾，不需回复证据
+  NO_REPLY=$(awk '/^#{1,3}[[:space:]]*Human Confirmation/{hc=1; next} /^#/{hc=0} hc && /^- \[[xX]\]/ && !/用户回复[:：][[:space:]]*[^[:space:]]/' "$HC_FILE")
+  if [ -n "$NO_REPLY" ]; then
+    echo "❌ 存在无用户回复证据的勾选项（- [x] 行需含「用户回复：<摘要>」）——自勾不算审批。"
+    printf '%s\n' "$NO_REPLY" | sed 's/^/   /'
+    exit 1
+  fi
+  # ③ 只有勾选框、无任务规格正文 → 阻塞（审批查内容，不只查勾选）
   if ! grep -qiE '^#{1,3} *(Task|Scope|Acceptance|Verification)' "$HC_FILE"; then
     echo "❌ .harness/tasks/current.md 无任务规格正文（缺 Task/Scope/Acceptance Criteria 段）——只有勾选框不算审批。"
     echo "   请用 task-template 六段式写清规格（两个不同任务不应共用同一组勾选框）。"
     exit 1
   fi
-  echo "  ✅ 审批完整（无未勾选项 + 有规格正文）"
+  echo "  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + 有规格正文）"
 else
   echo "  ✅ 无 current.md（Direct 模式或无需审批）"
 fi
@@ -59,9 +67,19 @@ echo
 
 echo "== 5/5 变更摘要 =="
 git status --porcelain 2>/dev/null | head -20 || true
+
+# VERIFY-CACHE：全绿后记录工作区内容指纹（单一实现 scripts/fingerprint.sh，harness-stop.ts 同调此脚本，
+# 双实现 = 漂移源），供 settle 闸门复用、跳过未变更工作区的重复全量 verify（T3b：同一套 47 套件跑 3 遍）。
+# 只写成功结果；失败不刷新，缓存永不绕闸门。FP 在 verify 之后计算——pi 工具调用串行，并发写盘属理论窗口。
+FP=$(bash "$ROOT/scripts/fingerprint.sh" 2>/dev/null || true)
+if [ -n "$FP" ]; then
+  echo "$FP" > .harness/verify-cache
+  echo "  ✅ 验证指纹已缓存（.harness/verify-cache，harness-stop 据此去重）"
+fi
 echo
 
 echo "==> deliver 通过：可交付（exit 0）"
+echo "    收口纪律：不要为「保险」再手跑 verify/全量测试——deliver 内部已含全量闸门"
 echo "    提交纪律：同一批变更一次 commit（代码 + rules + 脚本 + 文档一起，不悬空）"
 echo "    高风险变更建议先用 code-reviewer / qa agent 独立验收（产出者 ≠ 验收者）"
 exit 0
