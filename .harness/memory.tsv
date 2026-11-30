@@ -1,2 +1,4 @@
 
 M000	架构规约写成文档就停：architecture.md 自写'判据→闸门'，checks.tsv 却零架构闸门，架构约束靠 prompt 自觉（规则遗忘缺陷）	判据未升级成 lint：写文档比配闸门省事，AI 上下文一长就忘判据	激活 arch-* 闸门进 checks.tsv（arch-domain-pure / arch-domain-blacklist / arch-no-global-mutable / arch-no-side-effect-in-tx 等）	架构判据必须有对应 checks.tsv 闸门，不允许只写文档不写闸门	sh -c 'test "$(grep -cE "^arch-" .harness/checks.tsv)" -ge 1'
+M001	HC未逐项获用户回复即按建议值自勾开工→中途推翻→回滚重建25文件,~40min	审批1被理解为'我列清单你默认同意',deliver只拦交付不拦开工,规则靠自觉	AGENTS三段式/四档+propose/implement-feature写死硬序:HC逐项获回复前禁进apply	harness-guard HC-GATE:current.md有未勾选- [ ]时edit/write源码文件即拦截(文档/.harness/.pi放行)	sh -c 'grep -q HC-GATE .pi/extensions/harness-guard.ts'
+M002	收口期重复全量:同一套检查一个下午verify×6+全量test×3+deliver×3,~20%时间	旧skill流程'聚焦→verify→baseline'与deliver内置全量叠加;settle闸门每次重跑verify	AGENTS不变式7+skill改为:开发期只跑最窄验证,收口只一条deliver.sh,失败单项窄重跑	deliver全绿写内容指纹verify-cache,harness-stop指纹命中即跳过重复全量(T13/T14测防退化)	sh -c 'grep -q VERIFY-CACHE scripts/deliver.sh && grep -q VERIFY-CACHE .pi/extensions/harness-stop.ts'

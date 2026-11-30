@@ -32,9 +32,16 @@
 - 验收标准**必须可验证**，倾向 GWT（Given-When-Then），可直接转测试，零翻译成本
 
 # Required Workflow（三段式：propose → apply → archive；流程见 implement-feature skill / AGENTS.md，此处不重复细节）
-- **propose**：本规格经用户确认（人工审批 1 通过前禁止碰源码）
-- **apply**：改前 `baseline.sh snap` → TDD 红→绿 → `verify.sh` 全绿 + `baseline.sh check`；发现需求级缺陷**打回 propose**，不在 apply 内偷偷修
+- **propose**：本规格经用户确认（人工审批 1 通过前禁止碰源码；HC 逐项获用户回复才勾选）
+- **apply**：改前 `baseline.sh snap` → TDD 红→绿（开发期只跑最窄聚焦验证）→ `deliver.sh` 全绿（内含 verify + baseline check，不手工叠加全量）；发现需求级缺陷**打回 propose**，不在 apply 内偷偷修
 - **archive**：`deliver.sh` 通过 → 一次 commit → current.md 归档
+
+# Human Confirmation（待人工确认，必填；不确定项暴露给人，不假装全懂）
+- [ ] 需求我理解为：<一句话复述用户需求>
+- [ ] 假设 1：<按此假设继续写的>
+- [ ] 不确定项：<无证据支持、需用户确认的>
+
+勾选格式（HC-GATE / deliver 机械校验）：`- [x] 假设 1 | 用户回复：<摘要>`；无「用户回复：」的勾选视同未确认。
 
 # Verification
 必须实际执行并报告真实结果（bash scripts/verify.sh 全绿 = exit 0）：
