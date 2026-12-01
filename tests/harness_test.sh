@@ -104,6 +104,9 @@ fi
 printf 'smoke\ttrue\n' > .harness/checks.tsv
 bash scripts/verify.sh --quiet >/dev/null 2>&1 || { echo "  ❌ FAIL 正常 TAB 行应放行"; exit 1; }
 echo "  ✅ PASS valid-tab-passes"
+printf 'a\ttrue\nbroken\t\nc\ttrue\n' > .harness/checks.tsv
+out=$(bash scripts/verify.sh) || true
+printf '%s\n' "$out" | grep -qx '✅ c' || { echo "  ❌ FAIL 空命令行后续检查仍须被执行（旧版 set -u 崩溃中断路径回归钉）"; exit 1; }
 printf 'M000\tsym\troot\tfix\tgr\t\n' > .harness/memory.tsv
 if bash scripts/verify.sh --quiet >/dev/null 2>&1; then
   echo "  ❌ FAIL memory Detection 为空应阻塞"; exit 1
@@ -204,6 +207,11 @@ echo x >> app2.md   # tracked 文件（git diff 半边，基线已干净→check
 git checkout -- app2.md
 [ "$(bash scripts/fingerprint.sh)" = "$FPA" ] || { echo "  ❌ FAIL 还原 tracked 变更后指纹应复原"; exit 1; }
 echo "  ✅ PASS fingerprint-sensitive-to-existence-and-tracked-diff"
+# F1 根治（裁决 B）：指纹域含 HEAD 自身——提交新内容后工作区仍干净，指纹必须变（缓存不得假命中）
+FP_BEFORE=$(bash scripts/fingerprint.sh)
+echo new_content > fresh_committed.rs && git add fresh_committed.rs && git commit -qm t13-head-domain >/dev/null 2>&1
+[ "$(bash scripts/fingerprint.sh)" != "$FP_BEFORE" ] || { echo "  ❌ FAIL commit 后干净树指纹未变（HEAD 不在键内 → 提交内容绕过验证假命中）"; exit 1; }
+echo "  ✅ PASS fingerprint-includes-head-domain"
 
 echo "== T14: HC 机械闸门与收口去重防线存在性（防被静默移除）=="
 grep -q 'HC-GATE' "$ROOT/.pi/extensions/harness-guard.ts" || { echo "  ❌ FAIL harness-guard 缺 HC-GATE（未确认禁止改源码）"; exit 1; }
@@ -213,6 +221,62 @@ grep -q 'deliver.sh' "$ROOT/.pi/skills/implement-feature/SKILL.md" || { echo "  
 grep -q 'fingerprint.sh' "$ROOT/scripts/deliver.sh" && grep -q 'fingerprint.sh' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL deliver/stop 未共用 fingerprint.sh（双实现=漂移源）"; exit 1; }
 grep -q '用户回复' "$ROOT/.pi/extensions/harness-guard.ts" || { echo "  ❌ FAIL HC-GATE 缺勾选回复证据校验（无痕自勾可绕）"; exit 1; }
 echo "  ✅ PASS hc-gate-and-cache-defense-present"
+
+echo "== T15: mode=cache 逐项内容指纹缓存（命中/FAIL不缓存/失效/绕过）=="
+printf '.harness/verify-cache*\n.runs\n.harness/baseline/\n' > .gitignore   # 缓存产物/哨兵文件不进指纹域（真实项目同理，模板 .gitignore 已带）
+git rm -r --cached --quiet .harness/verify-cache .harness/baseline >/dev/null 2>&1 || true   # 前序用例 git add -A 曾把缓存产物提交成 tracked：tracked 文件改写必进指纹，隔离回 ignore 域
+rm -f .runs
+printf 'slow\tprintf x >> .runs\tcache\n' > .harness/checks.tsv
+bash scripts/verify.sh --quiet || { echo "  ❌ FAIL cache 首跑应通过"; exit 1; }
+[ "$(wc -c < .runs | tr -d ' ')" = 1 ] || { echo "  ❌ FAIL 首跑应执行命令一次"; exit 1; }
+out=$(bash scripts/verify.sh)
+case "$out" in *♻️*) ;; *) echo "  ❌ FAIL 内容未变再跑应命中缓存并标注"; exit 1;; esac
+[ "$(wc -c < .runs | tr -d ' ')" = 1 ] || { echo "  ❌ FAIL 命中时不得重复执行命令"; exit 1; }
+echo x > scratch.txt
+bash scripts/verify.sh --quiet || true
+[ "$(wc -c < .runs | tr -d ' ')" = 2 ] || { echo "  ❌ FAIL 工作区内容变化应使缓存失效重跑"; exit 1; }
+rm -f scratch.txt
+printf 'slow\tprintf x >> .runs; false\tcache\n' > .harness/checks.tsv
+bash scripts/verify.sh --quiet >/dev/null 2>&1 && { echo "  ❌ FAIL cache 行 FAIL 应阻塞"; exit 1; }
+n=$(wc -c < .runs | tr -d ' ')
+bash scripts/verify.sh --quiet >/dev/null 2>&1 || true
+[ "$(wc -c < .runs | tr -d ' ')" = "$((n+1))" ] || { echo "  ❌ FAIL FAIL 永不缓存：相同内容必须重跑"; exit 1; }
+printf 'slow\tprintf x >> .runs\tcache\n' > .harness/checks.tsv
+n=$(wc -c < .runs | tr -d ' ')
+bash scripts/verify.sh --quiet --no-cache || true
+[ "$(wc -c < .runs | tr -d ' ')" = "$((n+1))" ] || { echo "  ❌ FAIL --no-cache 应强制重跑"; exit 1; }
+n=$(wc -c < .runs | tr -d ' ')
+bash scripts/verify.sh --quiet --test slow || true
+[ "$(wc -c < .runs | tr -d ' ')" = "$((n+1))" ] || { echo "  ❌ FAIL --test 聚焦模式应绕过缓存重跑"; exit 1; }
+bash scripts/verify.sh --test nosuch --quiet >/dev/null 2>&1 && { echo "  ❌ FAIL --test 无匹配项应 exit 1（防名字打错假绿）"; exit 1; }
+bash scripts/verify.sh --quiet >/dev/null   # 当前内容普通跑：落盘 PASS（为 --state 命中创造真实前提，防恒真断言）
+n=$(wc -c < .runs | tr -d ' ')
+state=$(bash scripts/verify.sh --state)
+printf '%s\n' "$state" | grep -qx $'slow\tPASS' || { echo "  ❌ FAIL --state 下缓存命中应报 PASS"; exit 1; }
+[ "$(wc -c < .runs | tr -d ' ')" = "$n" ] || { echo "  ❌ FAIL --state 命中不得执行命令（baseline 消费路径零副作用）"; exit 1; }
+bash scripts/baseline.sh snap >/dev/null
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 全 cache 行 deliver 应通过"; exit 1; }
+n=$(wc -c < .runs | tr -d ' ')
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 重复 deliver 应通过"; exit 1; }
+[ "$(wc -c < .runs | tr -d ' ')" = "$n" ] || { echo "  ❌ FAIL 工作区未变时 deliver 收口应经 cache 零执行（提速主场景回归钉）"; exit 1; }
+[ -e .harness/verify-cache.checks ] || { echo "  ❌ FAIL deliver 内 verify 应逐项落盘 cache"; exit 1; }
+echo "  ✅ PASS verify-mode-cache"
+
+echo "== T16: VERIFY_TIMING=1 逐项计时不改判定语义 =="
+printf 'a\ttrue\nb\tfalse\n' > .harness/checks.tsv
+rc=0; out=$(VERIFY_TIMING=1 bash scripts/verify.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 计时模式退出码语义不变"; exit 1; }
+printf '%s\n' "$out" | grep -qE '\[a\] [0-9]+s' || { echo "  ❌ FAIL VERIFY_TIMING 应输出每项耗时"; exit 1; }
+out2=$(VERIFY_TIMING=1 bash scripts/verify.sh --quiet 2>&1) || true
+printf '%s\n' "$out2" | grep -qE '\[a\]' && { echo "  ❌ FAIL --quiet 下不应输出计时（静默承诺）"; exit 1; }
+echo "  ✅ PASS verify-timing"
+
+echo "== T17: 语言中立性 + 防线存在性（防被静默移除）=="
+grep -q 'mode=cache' "$ROOT/scripts/verify.sh" || { echo "  ❌ FAIL verify.sh 缺 cache 模式实现"; exit 1; }
+grep -q 'fingerprint.sh' "$ROOT/scripts/verify.sh" || { echo "  ❌ FAIL 逐项缓存未共用 fingerprint.sh 单一实现（双实现=漂移源）"; exit 1; }
+grep -qiE 'cargo|npm |npx|pytest|go test|mvn|gradle' "$ROOT"/scripts/*.sh && { echo "  ❌ FAIL 模板脚本出现语言专属命令字样"; exit 1; } || true
+grep -q 'cache' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv 注释未声明 cache 模式用法"; exit 1; }
+echo "  ✅ PASS lang-neutral-and-defense"
 
 echo
 echo "== 全部测试通过 =="
