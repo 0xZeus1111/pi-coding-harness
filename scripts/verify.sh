@@ -10,16 +10,55 @@
 #   bash scripts/verify.sh           正常输出 + 退出码（0=全绿可交付 / 1=阻塞）
 #   bash scripts/verify.sh --quiet   静默（供扩展调用）
 #   bash scripts/verify.sh --state   只输出 name<TAB>PASS|FAIL（供 baseline 消费）
+#   bash scripts/verify.sh --no-cache  强制重跑所有 mode=cache 项
+#   bash scripts/verify.sh --test NAME 开聚焦：只跑该检查项，绕过缓存；无匹配 = exit 1
+#   VERIFY_TIMING=1 …               逐项计时输出 stderr（慢要先量化，不要猜）
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-QUIET=0; STATE=0
-for a in "$@"; do
-  case "$a" in --quiet) QUIET=1 ;; --state) STATE=1 ;; esac
+QUIET=0; STATE=0; NOCACHE=0; TEST=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --quiet) QUIET=1 ;;
+    --state) STATE=1 ;;
+    --no-cache) NOCACHE=1 ;;
+    --test) shift; case "${1:-}" in ''|-*) echo "❌ --test 需要检查名参数（或写 --test=NAME）" >&2; exit 1 ;; *) TEST="$1" ;; esac ;;
+    --test=*) TEST="${1#--test=}" ;;
+  esac
+  shift
 done
 
-pass=0; fail=0; total=0; failed_names=""
+pass=0; fail=0; total=0; failed_names=""; test_hit=0
+
+# mode=cache —— 确定性检查按内容指纹复用上次 PASS（语言无关，与 silent/exit 正交）：
+#   键 = scripts/fingerprint.sh 单一实现（tracked diff + untracked 内容；checks.tsv 属 tracked，改命令即改键）；
+#   命中须工作区对 git 可见——cache 只能标给不读 gitignored 产物（dist/生成物）的确定性检查，
+#   且 .gitignore 必须排除 .harness/verify-cache*（缓存产物自身不得进指纹域，否则永不命中）。
+#   FAIL 永不缓存；--no-cache / --test 聚焦 / 非 git 仓（指纹空）一律绕过（fail-safe = 重跑，绝不静默放行）。
+#   局限：工具链版本不进键——升级编译器/linter 后应 --no-cache 强制跑一次；
+#   键含 HEAD 哈希（F1 已修，2026-12-02 裁决 B）：提交/切分支后指纹必变 → 首轮设意失效重跑，非缺陷。
+CACHE_F="$ROOT/.harness/verify-cache.checks"
+WS_FP=""; WS_FP_READY=0
+ensure_fp() { # 惰性：仅当真的出现 cache 行才付一次全量指纹（baseline --state 在大仓不该白跑 diff）
+  [ "$WS_FP_READY" -eq 1 ] && return 0
+  WS_FP_READY=1
+  local f; f=$(bash "$ROOT/scripts/fingerprint.sh" 2>/dev/null || true)
+  [ "${#f}" -ge 40 ] && WS_FP="$f"
+  return 0
+}
+fp_cached_state() { # $1=name → 命中的 PASS，否则空（miss）
+  [ -n "$WS_FP" ] && [ -f "$CACHE_F" ] || return 0
+  awk -F'\t' -v fp="$WS_FP" -v n="$1" '$1==fp && $2==n && $3=="PASS"{print "PASS"; exit}' "$CACHE_F" 2>/dev/null
+}
+fp_store() { # $1=name $2=state —— 先清同名旧条目（awk 字段精确匹配，防名含 ./* 误删邻居行）；仅 PASS 落盘
+  [ -n "$WS_FP" ] || return 0
+  touch "$CACHE_F"
+  awk -F'\t' -v n="$1" '$2!=n' "$CACHE_F" > "$CACHE_F.tmp" 2>/dev/null || : > "$CACHE_F.tmp"
+  mv "$CACHE_F.tmp" "$CACHE_F"
+  if [ "$2" = "PASS" ]; then printf '%s\t%s\tPASS\n' "$WS_FP" "$1" >> "$CACHE_F"; fi
+  return 0
+}
 
 # run_check name cmd mode —— 执行命令，记录状态，按模式输出。
 #   mode 缺省/"exit"：退出码 0 = 通过（原语义）
@@ -28,12 +67,24 @@ pass=0; fail=0; total=0; failed_names=""
 run_check() {
   local name="$1" cmd="$2" mode="${3:-}"
   local ok=0 out=""
+  # cache 命中：跳过执行直接复用上次 PASS（--state 下同样报 PASS；键为内容指纹，局限见头部注释）
+  if [ "$mode" = "cache" ] && [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && ensure_fp && [ "$(fp_cached_state "$name")" = "PASS" ]; then
+    total=$((total+1)); pass=$((pass+1))
+    if [ "$STATE" -eq 1 ]; then printf '%s\tPASS\n' "$name"; else [ "$QUIET" -eq 0 ] && echo "♻️ ${name} （cache：内容指纹命中上次 PASS）"; fi
+    return 0
+  fi
   total=$((total+1))
+  local t0=$SECONDS
   if [ "$mode" = "silent" ]; then
     out=$(bash -c "$cmd" 2>&1)
     if [ $? -eq 0 ] && [ -z "$out" ]; then ok=1; fi
   else
     bash -c "$cmd" >/dev/null 2>&1 && ok=1
+  fi
+  [ "${VERIFY_TIMING:-0}" = 1 ] && [ "$QUIET" -eq 0 ] && [ "$STATE" -eq 0 ] && echo "   [$name] $((SECONDS-t0))s" >&2
+  # 结果落盘：仅全量正常跑时写 cache（--state 是 baseline 消费路径，不产生副作用）
+  if [ "$STATE" -eq 0 ] && [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && [ "$mode" = "cache" ]; then
+    if [ "$ok" -eq 1 ]; then fp_store "$name" PASS; else fp_store "$name" FAIL; fi
   fi
   if [ "$STATE" -eq 1 ]; then
     [ "$ok" -eq 1 ] && printf '%s\tPASS\n' "$name" || printf '%s\tFAIL\n' "$name"
@@ -64,12 +115,12 @@ guard_empty() {
     printf '%s\tFAIL\n' "$name"
   else
     fail=$((fail+1)); failed_names="$failed_names $name"
-    echo "❌ $name（命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
+    echo "❌ ${name} （命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
   fi
 }
 
-# 1) 必选文件/目录
-if [ -f .harness/required-files.txt ]; then
+# 1) 必选文件/目录（--test 聚焦时跳过：目标是单项检查）
+if [ -z "$TEST" ] && [ -f .harness/required-files.txt ]; then
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     case "$f" in \#*) continue ;; esac
@@ -85,18 +136,28 @@ if [ -f .harness/required-files.txt ]; then
   done < .harness/required-files.txt
 fi
 
-# 2) 验证矩阵（第三列 mode 可选：silent = 退出码 0 且无输出才通过）
+# 2) 验证矩阵（第三列 mode 可选：silent / cache）
 if [ -f .harness/checks.tsv ]; then
   while IFS=$'\t' read -r name cmd mode; do
     [ -z "$name" ] && continue
     case "$name" in \#*) continue ;; esac
+    if [ -n "$TEST" ]; then
+      [ "$name" = "$TEST" ] || continue
+      test_hit=1
+    fi
     [ -z "$cmd" ] && { guard_empty "$name"; continue; }
     run_check "$name" "$cmd" "$mode"
   done < .harness/checks.tsv
 fi
 
-# 3) 踩坑记忆 Guardrail（Detection 自动注册为闸门）
-if [ -f .harness/memory.tsv ]; then
+# --test 无匹配 = 名字打错，显式失败（防聚焦跑绿造成"已验证"假象）
+if [ -n "$TEST" ] && [ "$test_hit" -eq 0 ]; then
+  [ "$QUIET" -eq 0 ] && echo "❌ --test ${TEST} ：checks.tsv 无匹配检查项（名字打错？）"
+  exit 1
+fi
+
+# 3) 踩坑记忆 Guardrail（Detection 自动注册为闸门；不允许 cache——guardrail 应恒为毫秒级快查）
+if [ -z "$TEST" ] && [ -f .harness/memory.tsv ]; then
   while IFS=$'\t' read -r id sym rc fx gr det; do
     [ -z "$id" ] && continue
     case "$id" in \#*) continue ;; esac
