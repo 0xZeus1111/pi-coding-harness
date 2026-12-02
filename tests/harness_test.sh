@@ -278,5 +278,45 @@ grep -qiE 'cargo|npm |npx|pytest|go test|mvn|gradle' "$ROOT"/scripts/*.sh && { e
 grep -q 'cache' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv 注释未声明 cache 模式用法"; exit 1; }
 echo "  ✅ PASS lang-neutral-and-defense"
 
+echo "== T18: tasklist 未勾项提取 + harness-status 同源注入（T-G2 进度锚点）=="
+mkdir -p .harness/tasks
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo
+# Acceptance Criteria
+- [ ] AC1-未做
+- [x] AC2-非HC节无证据不计数
+# Human Confirmation
+- [ ] 假设A-未确认
+- [x] 假设B | 用户回复：同意
+- [x] 假设C-无痕自勾
+# Verification
+- [x] verify-跑过（非HC节自勾）
+EOF
+out=$(bash scripts/tasklist.sh) || { echo "  ❌ FAIL 有未勾项时 tasklist 应 exit 0"; exit 1; }
+printf '%s\n' "$out" | grep -qx 'pending=3' || { echo "  ❌ FAIL 未勾项计数应为3（2×[ ] + HC节内无证据[x]）实际: $(echo "$out" | head -1)"; exit 1; }
+for want in 'AC1-未做' '假设A-未确认' '假设C-无痕自勾'; do
+  printf '%s\n' "$out" | grep -q "$want" || { echo "  ❌ FAIL 未勾项应显示: $want"; exit 1; }
+done
+for ban in 'AC2-非HC节' '假设B' 'verify-跑过'; do
+  printf '%s\n' "$out" | grep -q "$ban" && { echo "  ❌ FAIL 不应出现（已确认/非HC节勾选）: $ban"; exit 1; } || true
+done
+rm -f .harness/tasks/current.md
+out2=$(bash scripts/tasklist.sh) || { echo "  ❌ FAIL 无 current.md 应 exit 0"; exit 1; }
+[ -z "$out2" ] || { echo "  ❌ FAIL 无 current.md 应零输出（Direct 模式零噪音）"; exit 1; }
+printf '# Human Confirmation\n- [x] 全部已确认 | 用户回复：同意\n' > .harness/tasks/current.md
+printf '%s\n' "$(bash scripts/tasklist.sh)" | grep -qx 'pending=0' || { echo "  ❌ FAIL 无未勾项应报 pending=0（扩展据此注一行）"; exit 1; }
+n=0
+{ for i in 1 2 3 4 5; do printf -- '- [ ] 条目%d\n' "$i"; done; } > .harness/tasks/current.md
+out3=$(TASKLIST_MAX=3 bash scripts/tasklist.sh)
+cnt=$(printf '%s\n' "$out3" | grep -c '^- \[ \]') || true
+[ "$cnt" = 3 ] || { echo "  ❌ FAIL 上限截断应只剩3条，实际 $cnt"; exit 1; }
+printf '%s\n' "$out3" | grep -q 'omitted=2' || { echo "  ❌ FAIL 截断后应标注剩余计数 omitted=2（AC3 长度有界）"; exit 1; }
+printf '%s\n' "$out3" | grep -qx 'pending=5' || { echo "  ❌ FAIL 计数应为截断前全量5"; exit 1; }
+[ -s "$ROOT/scripts/tasklist.sh" ] || { echo "  ❌ FAIL 提取逻辑缺单一实现脚本"; exit 1; }
+grep -q 'tasklist.sh' "$ROOT/.pi/extensions/harness-status.ts" || { echo "  ❌ FAIL harness-status 未引用 tasklist.sh（解析双实现=漂移源，T14 同款）"; exit 1; }
+rm -f .harness/tasks/current.md
+echo "  ✅ PASS tasklist-progress-injection"
+
 echo
 echo "== 全部测试通过 =="
