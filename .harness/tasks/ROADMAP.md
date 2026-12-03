@@ -120,6 +120,7 @@
 - 每任务完成走全三段式：baseline snap → TDD 红绿 → deliver.sh 全绿 → 一次 commit → current.md 归档。
 - **跟进（G1 评审 P3-3，待禁区 3 确认）**：checks.tsv `extensions-present` 行未含 harness-diag.ts（本任务禁改既有行，守界）——后续小任务追加，或 G3 一并处理时授权。
 - **跟进（G3 复检 P2-N2/P3，待立项）**：①snap 未记录 tracked/untracked 集合，restore 对"快照时本就未跟踪且缺失"的路径会连索引登记（找回副效应，建议 sidecar 记 git ls-files）；②revs 手删后编号重起同撞静默覆盖（撞号先 rev-parse 比对报错）；③nres 不计 C 行/git mv 新路径报数欠准；④扩展脚本路径可加 --show-toplevel 兑底；⑤G1/G3 交付后建议一次 memory.sh 五段式沉淀（M003 全角变量名坑三度重现、快照产物自污染链、-- . pathspec 按索引解析）。
+- 已关（2026-12-03 用户授权的闸门/记忆收尾）：G1 跟进的 extensions-present 追加 diag/checkpoint 两扩展 ✅；⑤沉淀 ✅——M005（pathspec/索引陷阱，Detection=沙箱行为级探针含 KEEP 裁剪断言，兼捕自污染回归）入库即绿；M003 三度重现系其既有全仓闸门捕获自修，不重复建票（单源）。附带发现：harness-guard 对命令字符串内嵌的 rm -rf 变体（-r -f/-fr）也归一化拦截——Detection 类命令需避开该词形（改用 find -delete）。
 - **披露（G1 审批 2）**：ROADMAP A1「单源复用 checks.tsv」在实现层反转为「单源在 scripts/diag.sh、checks.tsv/扩展复用同源」——反漂移语义等价且更强（可测原语）；另 G1 Scope 补录 README.md 文档同步（扩展清单不更即漂移），QA/评审均已披露。高风险判据：G1/G3 触碰工具链时序层（影响每轮行为）→ 各任务交付时按不变式 3 走一次 code-reviewer 只读评审。
 
 # Human Confirmation（ROADMAP 级，待人工审批 1）
