@@ -25,21 +25,33 @@ case "${1:-}" in
     ;;
   check)
     [ -f "$B/state.tsv" ] || { echo "❌ 未找到基线，先运行：bash scripts/baseline.sh snap"; exit 1; }
-    TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
-    bash "$ROOT/scripts/verify.sh" --state > "$TMP"
+    # --from <statefile>：复用调用方预计算的 verify --state 输出，不再重跑全量（deliver/qa 传自己的状态文件）。
+    # 信任契约：调用方先自查文件内容（无 FAIL 行）再传入；缺失文件显式报错，不静默回退到重跑。
+    STATE_FILE=""
+    if [ "${2:-}" = "--from" ]; then
+      STATE_FILE="${3:-}"
+      [ -f "$STATE_FILE" ] || { echo "❌ --from 指定文件不存在：$STATE_FILE"; exit 1; }
+      [ -s "$STATE_FILE" ] || { echo "❌ --from 指定文件为空（空状态文件会 fail-open 放行，已拒绝）：$STATE_FILE"; exit 1; }
+    fi
+    if [ -n "$STATE_FILE" ]; then
+      TMP="$STATE_FILE"
+    else
+      TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
+      bash "$ROOT/scripts/verify.sh" --state > "$TMP"
+    fi
 
     echo "当前失败项："
     awk -F'\t' '$2=="FAIL" {print "   ❌ "$1}' "$TMP" | sed 's/^/  /' || true
     [ -s "$TMP" ] || echo "  （无检查项？请先配置 .harness/checks.tsv）"
 
     new=""
-    while IFS=$'\t' read -r name st; do
-      [ -z "$name" ] && continue
-      cur=$(awk -F'\t' -v n="$name" '$1==n {print $2}' "$TMP")
-      if [ "$st" = "PASS" ] && [ "$cur" = "FAIL" ]; then
-        new="$new $name"
-      fi
-    done < "$B/state.tsv"
+    # 单遍对拍（2026-11-27）：旧实现每行 fork 一次 awk（55 项≈55 次进程启动）；
+    # 改一次 awk 同时读基线与当前状态，基线PASS ∩ 当前FAIL = 新增回归（语义与逐行版一致）
+    new=$(awk -F'\t' '
+      NR==FNR { if ($2=="PASS") ok[$1]=1; next }
+      $2=="FAIL" && ($1 in ok) { out = out " " $1 }
+      END { if (out != "") print out }
+    ' "$B/state.tsv" "$TMP")
 
     if [ -n "$new" ]; then
       echo "==> 新增 FAIL 项（之前通过、现在失败），阻塞交付：$new"
@@ -50,5 +62,5 @@ case "${1:-}" in
     exit 0
     ;;
   *)
-    echo "用法: baseline.sh snap|check"; exit 2 ;;
+    echo "用法: baseline.sh snap|check [--from <statefile>]"; exit 2 ;;
 esac
