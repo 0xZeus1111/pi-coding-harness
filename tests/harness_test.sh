@@ -12,6 +12,7 @@ cd "$T"
 : > .harness/required-files.txt
 : > .harness/memory.tsv
 rm -f .harness/tasks/current.md
+rm -rf "$T/.harness/checkpoints"   # 真仓 turn_end 自动快照产物会随 cp 入沙箱并被 T13 git add -A tracked（T15 同坑教训）——套件级隔离，非测试逻辑修改
 
 echo "== T1: verify 全绿 =="
 printf 'smoke\ttrue\n' > .harness/checks.tsv
@@ -223,7 +224,7 @@ grep -q '用户回复' "$ROOT/.pi/extensions/harness-guard.ts" || { echo "  ❌ 
 echo "  ✅ PASS hc-gate-and-cache-defense-present"
 
 echo "== T15: mode=cache 逐项内容指纹缓存（命中/FAIL不缓存/失效/绕过）=="
-printf '.harness/verify-cache*\n.runs\n.harness/baseline/\n' > .gitignore   # 缓存产物/哨兵文件不进指纹域（真实项目同理，模板 .gitignore 已带）
+printf '.harness/verify-cache*\n.runs\n.harness/baseline/\n.harness/checkpoints/\n' > .gitignore   # 缓存产物/哨兵文件不进指纹域（真实项目同理，模板 .gitignore 已带；checkpoints=T-G3 套件级预防）
 git rm -r --cached --quiet .harness/verify-cache .harness/baseline >/dev/null 2>&1 || true   # 前序用例 git add -A 曾把缓存产物提交成 tracked：tracked 文件改写必进指纹，隔离回 ignore 域
 rm -f .runs
 printf 'slow\tprintf x >> .runs\tcache\n' > .harness/checks.tsv
@@ -469,6 +470,125 @@ grep -qE '\(sh\|bash\|ts\)' "$ROOT/.pi/extensions/harness-diag.ts" && { echo "  
 grep -q 'diag.tsv' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE.md 缺表用法节（AC8）"; exit 1; }
 rm -f .harness/diag.tsv ext_probe4.mjs g2_clean.sh g2_broken.sh plain.md v.probex q.okx q.missx q.noisy q.dupx q.goodx .probe-ran
 echo "  ✅ PASS diag-tsv-multilang-table"
+
+echo "== T21: checkpoint 回合快照/恢复（T-G3 大重构保险丝）=="
+mkdir -p .harness/checkpoints
+grep -qx '.harness/checkpoints/' .gitignore 2>/dev/null || echo '.harness/checkpoints/' >> .gitignore   # 快照产物自身不得入树（否则每次 snap 都改树→增量永假；且 tracked 后触发 restore P0 链）
+[ -e .git ] || { echo "  ❌ FAIL T21 依赖测试仓 git（T5 已建）"; exit 1; }
+echo v1 > rfile.txt && echo gone > gone.txt && git add rfile.txt gone.txt && git commit -qm ck-base
+# snap 首次：产生 revs 行 + ref
+out=$(bash scripts/checkpoint.sh snap tA) || { echo "  ❌ FAIL 首 snap 应成功: $out"; exit 1; }
+T1N=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+[ -s .harness/checkpoints/revs.tsv ] || { echo "  ❌ FAIL snap 应写 revs.tsv"; exit 1; }
+git for-each-ref refs/harness-checkpoint | grep -q "checkpoint/$T1N$" || { echo "  ❌ FAIL snap 应建 refs/harness-checkpoint/$T1N（GC 安全）"; exit 1; }
+# AC2 增量：无变化再 snap → 零新行零新 ref
+n0=$(wc -l < .harness/checkpoints/revs.tsv | tr -d ' ')
+bash scripts/checkpoint.sh snap tA2 >/dev/null || { echo "  ❌ FAIL 无变化 snap 应 rc0(skip)"; exit 1; }
+[ "$(wc -l < .harness/checkpoints/revs.tsv | tr -d ' ')" = "$n0" ] || { echo "  ❌ FAIL 无变化不得产生新快照（增量）"; exit 1; }
+# 变化后 snap tB：含新建未跟踪文件
+printf 'v2\n' > rfile.txt && rm gone.txt && echo brand > created_after.txt
+out=$(bash scripts/checkpoint.sh snap tB) || { echo "  ❌ FAIL 第二 snap 应成功"; exit 1; }
+T2N=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+[ "$T2N" != "$T1N" ] || { echo "  ❌ FAIL 变化后应新回合号"; exit 1; }
+SNAP2_TREE=$(git rev-parse "refs/harness-checkpoint/$T2N^{tree}")
+git ls-tree -r --name-only "$SNAP2_TREE" | grep -qx created_after.txt || { echo "  ❌ FAIL 快照必须含未跟踪新建文件（stash create 盲区，机制裁决点）"; exit 1; }
+# AC4 预览：无 --yes 零落改动 + 报影响面（含快照外文件清单）
+printf 'v3\n' > rfile.txt
+out=$(bash scripts/checkpoint.sh restore "$T1N") || { echo "  ❌ FAIL 预览应 rc0: $out"; exit 1; }
+grep -q v3 rfile.txt || { echo "  ❌ FAIL 无 --yes 不得改动工作区"; exit 1; }
+printf '%s' "$out" | grep -q 'created_after.txt' || { echo "  ❌ FAIL 预览应列快照外新建文件（保守裁决）: $out"; exit 1; }
+# AC1 真恢复：tA 内容还原+删失文件找回；快照后新建不删；历史/refs 零变化
+ncommit=$(git rev-list --count HEAD)
+bash scripts/checkpoint.sh restore "$T1N" --yes >/dev/null || { echo "  ❌ FAIL 恢复应成功"; exit 1; }
+grep -qx v1 rfile.txt || { echo "  ❌ FAIL 恢复后 rfile 应为 tA 内容 v1"; exit 1; }
+[ -f gone.txt ] || { echo "  ❌ FAIL 删失文件 gone.txt 应被找回"; exit 1; }
+[ -f created_after.txt ] || { echo "  ❌ FAIL 快照后新建文件应保留（只列不删）"; exit 1; }
+[ "$(git rev-list --count HEAD)" = "$ncommit" ] || { echo "  ❌ FAIL 恢复不得改写 commit 历史"; exit 1; }
+# AC4 错回合：明确报错+列可用回合，零部分恢复
+if out=$(bash scripts/checkpoint.sh restore 999 2>&1); then echo "  ❌ FAIL 不存在回合应 rc1"; exit 1; fi
+printf '%s' "$out" | grep -qE "$T1N|$T2N" || { echo "  ❌ FAIL 报错应列可用回合: $out"; exit 1; }
+# AC3 保留上限：KEEP=3 连造 5 快照→ ref≤3 行≤3（内联 env，不污染后续用例，评审 P3-2）
+for i in 1 2 3 4 5; do echo "k$i" > keepfile.txt; CHECKPOINT_KEEP=3 bash scripts/checkpoint.sh snap "keep$i" >/dev/null || { echo "  ❌ FAIL keep snap 应成功"; exit 1; }; done
+refc=$(git for-each-ref refs/harness-checkpoint | wc -l | tr -d ' ')
+revc=$(wc -l < .harness/checkpoints/revs.tsv | tr -d ' ')
+[ "$refc" -le 3 ] && [ "$revc" -le 3 ] || { echo "  ❌ FAIL 保留上限应裁 refs+索引至≤3，实际 ref=$refc rev=$revc"; exit 1; }
+rm -f .harness/checkpoints/revs.tsv
+# AC6 mark-fail → status fail-visible
+bash scripts/checkpoint.sh mark-fail "boom-probe" >/dev/null
+bash scripts/checkpoint.sh status 2>&1 | grep -q 'boom-probe' || { echo "  ❌ FAIL status 应暴露上次失败（不冒充正常）"; exit 1; }
+bash scripts/checkpoint.sh snap tC >/dev/null && bash scripts/checkpoint.sh status 2>&1 | grep -q '无失败' || { echo "  ❌ FAIL 成功 snap 后应清失败态"; exit 1; }
+rm -f .harness/checkpoints/revs.tsv
+# AC5 非 git 目录明确报错（须仓库外独立目录：$T 内子目录仍属 $T worktree，rev-parse 会命中父仓）
+NG=$(mktemp -d)
+rc=0; (cd "$NG" && bash "$T/scripts/checkpoint.sh" snap >/dev/null 2>&1) || rc=$?
+rmdir "$NG"
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 非 git 仓库 snap 应 rc1 报错，实际 rc=$rc"; exit 1; }
+# QA P2-N1 钉：临时去掉 .gitignore 的 checkpoints 行后 snap，快照树仍不得含 .harness/checkpoints（exclude pathspec 双保险）
+sed -i.bak '\|.harness/checkpoints/|d' .gitignore && printf 'x\n' > selfpollute.txt
+bash scripts/checkpoint.sh snap n1-guard >/dev/null
+git ls-tree -r --name-only "$(git for-each-ref --count=1 --sort=-creatordate --format='%(refname)' refs/harness-checkpoint)" | grep -q '.harness/checkpoints' && { echo "  ❌ FAIL 快照树含自身产物（无 ignore 时自污染→增量永假）"; exit 1; }
+mv .gitignore.bak .gitignore
+rm -f selfpollute.txt
+# QA P0/P2 回归钉：①快照后新建且已 git add 的文件 restore 不得删（含索引保留）；②git rm 双删的文件须连索引找回
+printf 's1\n' > p0.txt && git add p0.txt && git commit -qm p0-base
+out=$(bash scripts/checkpoint.sh snap p0A); P0T=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+printf 'precious\n' > added_after.txt && git add added_after.txt
+printf 'changed\n' > p0.txt
+prev=$(bash scripts/checkpoint.sh restore "$P0T")
+printf '%s' "$prev" | grep -q 'added_after.txt' || { echo "  ❌ FAIL 预览应列已跟踪的快照后新建文件"; exit 1; }
+bash scripts/checkpoint.sh restore "$P0T" --yes >/dev/null || { echo "  ❌ FAIL P0 场景 restore 应成功"; exit 1; }
+grep -qx precious added_after.txt || { echo "  ❌ FAIL P0：快照后新建且已 staged 的文件被 restore 删除（树驱动机制必须杜绝）"; exit 1; }
+git ls-files | grep -qx added_after.txt || { echo "  ❌ FAIL 已 staged 新文件的索引态应保持"; exit 1; }
+grep -qx s1 p0.txt || { echo "  ❌ FAIL P0 场景 p0.txt 应还原 s1"; exit 1; }
+printf 'gem\n' > grrm.txt && git add grrm.txt && git commit -qm grrm-base
+out=$(bash scripts/checkpoint.sh snap gA); GT=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+git rm -q grrm.txt
+bash scripts/checkpoint.sh restore "$GT" --yes >/dev/null || { echo "  ❌ FAIL git rm 场景 restore 应成功"; exit 1; }
+[ -f grrm.txt ] || { echo "  ❌ FAIL P2：git rm 双删的文件未被找回"; exit 1; }
+git ls-files | grep -qx grrm.txt || { echo "  ❌ FAIL P2：找回的文件应重新登记索引（恢复到删除前态）"; exit 1; }
+rm -f .harness/checkpoints/revs.tsv
+# 功能级：真扩展 turn_end → 自动 snap（单源验证，无内联）
+if command -v node >/dev/null 2>&1; then
+  rm -f .harness/checkpoints/revs.tsv
+  git rm -q -r --cached .harness/checkpoints >/dev/null 2>&1 || true
+  cat > ck_probe.mjs <<EOF
+const fs = await import("node:fs")
+const m = await import("file://$ROOT/.pi/extensions/harness-checkpoint.ts")
+let cmd, te
+m.default({
+  on: (ev, fn) => { if (ev === "turn_end") te = fn },
+  registerCommand: (name, def) => { if (name === "restore") cmd = def },
+  exec: async () => ({ stdout: "", code: 0 }),
+})
+if (!te || !cmd) { console.error("FAIL 未接 turn_end/未注册 /restore（B2 双入口）"); process.exit(1) }
+await te({ type: "turn_end", turnIndex: 41, message: {}, toolResults: [], messageEntryId: "e", toolResultEntryIds: [] }, { cwd: "$(pwd)" })
+if (!fs.existsSync(".harness/checkpoints/revs.tsv")) { console.error("FAIL turn_end 应自动 snap"); process.exit(1) }
+const revs1 = fs.readFileSync(".harness/checkpoints/revs.tsv", "utf8")
+revs1.includes("prompt turn 41") || (console.error("FAIL turnIndex 应进 label"), process.exit(1))
+// 评审 P1-1 回归钉：下一 prompt 的 turnIndex 归零/重复不得覆盖既有快照（键=脚本单调序）
+fs.writeFileSync("p1_seed.txt", "next prompt\n")
+await te({ type: "turn_end", turnIndex: 41, message: {}, toolResults: [], messageEntryId: "f", toolResultEntryIds: [] }, { cwd: "$(pwd)" })
+const lines = fs.readFileSync(".harness/checkpoints/revs.tsv", "utf8").trim().split("\n")
+if (lines.length !== 2) { console.error("FAIL 同 turnIndex 新改动应新增快照行而非覆盖，实际行数 " + lines.length); process.exit(1) }
+const keys = lines.map((l) => l.split("\t")[0])
+if (keys[0] === keys[1]) { console.error("FAIL 单调序号重复：" + keys); process.exit(1) }
+fs.unlinkSync("p1_seed.txt")
+console.log("ckpt-ok")
+EOF
+  node --experimental-strip-types --no-warnings ck_probe.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 扩展 turn_end/restore 功能断言未通过（可手跑 node ck_probe.mjs）"; exit 1; }
+  rm -f ck_probe.mjs
+else
+  echo "  （无 node 环境：跳过扩展功能探针，脚本层断言已覆盖机制）"
+fi
+# 防线：单源+入口+文档+.gitignore
+[ -s "$ROOT/.pi/extensions/harness-checkpoint.ts" ] || { echo "  ❌ FAIL 缺 harness-checkpoint.ts"; exit 1; }
+grep -q 'checkpoint.sh' "$ROOT/.pi/extensions/harness-checkpoint.ts" || { echo "  ❌ FAIL 扩展未引用 checkpoint.sh（命令双实现=漂移源）"; exit 1; }
+grep -qE 'commit-tree|update-ref' "$ROOT/.pi/extensions/harness-checkpoint.ts" && { echo "  ❌ FAIL 扩展内联快照命令（应单源脚本）"; exit 1; } || true
+grep -q '.harness/checkpoints' "$ROOT/.gitignore" || { echo "  ❌ FAIL .gitignore 未追加快照目录（B5）"; exit 1; }
+git -C "$ROOT" check-ignore -q .harness/checkpoints/revs.tsv || { echo "  ❌ FAIL 真实仓 check-ignore 未生效"; exit 1; }
+grep -q 'restore' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE 缺 /restore 用法"; exit 1; }
+rm -f rfile.txt gone.txt created_after.txt keepfile.txt
+echo "  ✅ PASS checkpoint-turn-rollback"
 
 echo
 echo "== 全部测试通过 =="

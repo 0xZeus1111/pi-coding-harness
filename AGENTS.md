@@ -152,4 +152,4 @@ codegraph 为全局注册的原生工具（`codegraph_explore` 等），使用�
 
 - **Rules（软约束）**：本文件 + `.pi/skills/`
 - **Scripts 硬判（字节级）**：`verify.sh` 退出码 / `baseline.sh` 快照 / `compliance.sh` 纯追加 / `deliver.sh` 一条命令收尾
-- **Extensions（时序级）**：harness-status 状态注入（含 current.md 进度锚点）/ harness-guard 禁区拦截 / harness-diag 编辑后单文件诊断注入 / harness-stop 停下前自动 verify + 续跑；权限 = 内置 deny/ask 矩阵 + `forbidden.txt` 用户禁区
+- **Extensions（时序级）**：harness-status 状态注入（含 current.md 进度锚点）/ harness-guard 禁区拦截 / harness-diag 编辑后单文件诊断注入 / harness-checkpoint 回合快照与 /restore 回滚 / harness-stop 停下前自动 verify + 续跑；权限 = 内置 deny/ask 矩阵 + `forbidden.txt` 用户禁区

@@ -116,9 +116,10 @@
 
 - **顺序建议**：G2（最小热身，约 0.5h）→ G1（价值最高）→ G3（工作量最大）。若并行：G1/G2/G3 写集两两不相交，**唯一冲突面是 checks.tsv 与 tests/harness_test.sh**——并行时各自新增行须分属不同 commit 顺序合入（append-only 纪律，compliance.sh 可验）。
 - **禁区 3 汇总确认**：三个任务都可能向 checks.tsv 追加行、G3 需改 .gitignore——一次性在此请用户确认"允许本 ROADMAP 内任务追加（不修改既有条）"。
-- **执行序更新（2026-12-03）**：G2 ✅（5ce0844）、G1 ✅（9b8905c）已入库；剩余 T-G3（待 propose）与 T-G4（本节待审批 1），两者写集不交，顺序由 HC 确认。
+- **收官（2026-12-03）**：G2 ✅（5ce0844）、G1 ✅（9b8905c）、G4 ✅（本次 commit）、G3 ✅（本次 commit，双独立验证首轮双 FAIL→修复后 APPROVE/PASS）。四任务全部入库，时序层缺口闭环（进度锚点/编辑诊断/多语言表/回合回滚）；G3 遗留 P2-N2+P3 已开上方跟进票。
 - 每任务完成走全三段式：baseline snap → TDD 红绿 → deliver.sh 全绿 → 一次 commit → current.md 归档。
 - **跟进（G1 评审 P3-3，待禁区 3 确认）**：checks.tsv `extensions-present` 行未含 harness-diag.ts（本任务禁改既有行，守界）——后续小任务追加，或 G3 一并处理时授权。
+- **跟进（G3 复检 P2-N2/P3，待立项）**：①snap 未记录 tracked/untracked 集合，restore 对"快照时本就未跟踪且缺失"的路径会连索引登记（找回副效应，建议 sidecar 记 git ls-files）；②revs 手删后编号重起同撞静默覆盖（撞号先 rev-parse 比对报错）；③nres 不计 C 行/git mv 新路径报数欠准；④扩展脚本路径可加 --show-toplevel 兑底；⑤G1/G3 交付后建议一次 memory.sh 五段式沉淀（M003 全角变量名坑三度重现、快照产物自污染链、-- . pathspec 按索引解析）。
 - **披露（G1 审批 2）**：ROADMAP A1「单源复用 checks.tsv」在实现层反转为「单源在 scripts/diag.sh、checks.tsv/扩展复用同源」——反漂移语义等价且更强（可测原语）；另 G1 Scope 补录 README.md 文档同步（扩展清单不更即漂移），QA/评审均已披露。高风险判据：G1/G3 触碰工具链时序层（影响每轮行为）→ 各任务交付时按不变式 3 走一次 code-reviewer 只读评审。
 
 # Human Confirmation（ROADMAP 级，待人工审批 1）
