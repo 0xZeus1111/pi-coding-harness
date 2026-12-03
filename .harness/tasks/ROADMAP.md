@@ -120,6 +120,8 @@
 - 每任务完成走全三段式：baseline snap → TDD 红绿 → deliver.sh 全绿 → 一次 commit → current.md 归档。
 - **跟进（G1 评审 P3-3，待禁区 3 确认）**：checks.tsv `extensions-present` 行未含 harness-diag.ts（本任务禁改既有行，守界）——后续小任务追加，或 G3 一并处理时授权。
 - **跟进（G3 复检 P2-N2/P3，待立项）**：①snap 未记录 tracked/untracked 集合，restore 对"快照时本就未跟踪且缺失"的路径会连索引登记（找回副效应，建议 sidecar 记 git ls-files）；②revs 手删后编号重起同撞静默覆盖（撞号先 rev-parse 比对报错）；③nres 不计 C 行/git mv 新路径报数欠准；④扩展脚本路径可加 --show-toplevel 兑底；⑤G1/G3 交付后建议一次 memory.sh 五段式沉淀（M003 全角变量名坑三度重现、快照产物自污染链、-- . pathspec 按索引解析）。
+- 已关（T-G3F 2026-12-03，用户"按 ROADMAP 跟进票开工"）：①②③④全部交付（HC 四项已确认：①收窄到仅快照时已跟踪连索引、②自增避让、④静默锚仓库根；sidecar=tracked.N.lst，无清单老快照降级声明；另修 cat-file 穿写符号链接危害——T21 fakebin 真实暴露，T22 钉目标内容不变+链接以链接形找回）；⑤已关（M005）。tsc 类检查由 diag.tsv 示例行覆盖不写代码。
+- **新跟进（T-G3F 评审 P3 残余）**：①ref 存在但对象损坏时撞号循环判"空号"静默覆盖坏 ref（可 cat-file -e 区分）；②外部手删 ref 不删 sidecar → tracked.N.lst 泄漏（量级小）；③分流循环逐路径子进程 O(n×m)，大仓可集合化（code-judo，性能非正确性）；④嵌套回退布局（工程目录≠git 根）refs 落外层仓、revs 落工程目录——分离面自愈于撞号避让，待扩展注释披露；⑤预扫后 UNTR 循环对已存在非冲突路径仍重做 cat-file/ln 一轮（评审 code-judo，可跳过优化）。另：**M003 死闸门待授权**——存量 Detection 嵌套引号使 `\$` 塌缩为行首裸 $，BSD grep 当锚永不命中（评审实证，恒绿假象）；修法已验证：模式改 `[$]` 类；触禁区 3，待用户点头后改 memory.tsv 该行并重扫全仓。
 - 已关（2026-12-03 用户授权的闸门/记忆收尾）：G1 跟进的 extensions-present 追加 diag/checkpoint 两扩展 ✅；⑤沉淀 ✅——M005（pathspec/索引陷阱，Detection=沙箱行为级探针含 KEEP 裁剪断言，兼捕自污染回归）入库即绿；M003 三度重现系其既有全仓闸门捕获自修，不重复建票（单源）。附带发现：harness-guard 对命令字符串内嵌的 rm -rf 变体（-r -f/-fr）也归一化拦截——Detection 类命令需避开该词形（改用 find -delete）。
 - **披露（G1 审批 2）**：ROADMAP A1「单源复用 checks.tsv」在实现层反转为「单源在 scripts/diag.sh、checks.tsv/扩展复用同源」——反漂移语义等价且更强（可测原语）；另 G1 Scope 补录 README.md 文档同步（扩展清单不更即漂移），QA/评审均已披露。高风险判据：G1/G3 触碰工具链时序层（影响每轮行为）→ 各任务交付时按不变式 3 走一次 code-reviewer 只读评审。
 
