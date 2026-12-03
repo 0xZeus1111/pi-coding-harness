@@ -386,5 +386,89 @@ grep -q 'diag.sh' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv �
 rm -f ext_probe.mjs broken.ts good_ts.ts broken.sh clean.sh f.md
 echo "  ✅ PASS diag-edit-feedback-loop"
 
+echo "== T20: diag.tsv 多语言映射表（T-G4 项目侧声明式接入）=="
+mkdir -p .harness
+# 无表 = 内置零回归（AC2，T19 同断言再钉一次关键路径）
+rm -f .harness/diag.tsv
+printf '#!/usr/bin/env bash\necho ok\n' > g2_clean.sh
+rc=0; out=$(bash scripts/diag.sh g2_clean.sh 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 无表时内置路径应同 9b8905c（rc0 零输出）"; exit 1; }
+# AC1+AC3：表行命令被执行；检查器缺失 rc2 fail-visible
+printf '*.okx\ttrue\n*.missx\tnosuch-checker-xyz\n' > .harness/diag.tsv
+touch q.okx q.missx
+rc=0; out=$(bash scripts/diag.sh q.okx 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 表行通过应 rc0，实际 rc=$rc out=$out"; exit 1; }
+rc=0; out=$(bash scripts/diag.sh q.missx 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s' "$out" | grep -q '诊断未完成' || { echo "  ❌ FAIL 检查器缺失应 rc2 诊断未完成，实际 rc=$rc out=$out"; exit 1; }
+# 表命令 rc0 但输出非空 → FAIL（gofmt -l 类假绿防线，AC1 语义细化）
+printf '*.noisy\tprintf oops\n' > .harness/diag.tsv
+touch q.noisy
+rc=0; out=$(bash scripts/diag.sh q.noisy 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'oops' || { echo "  ❌ FAIL 输出即失败语义应 rc1 带输出，实际 rc=$rc out=$out"; exit 1; }
+# AC5：表覆盖内置（坏 .sh 被表 true 放行 = 内置 bash -n 未执行）
+printf '*.sh\ttrue\n' > .harness/diag.tsv
+printf 'if true\n' > g2_broken.sh
+rc=0; out=$(bash scripts/diag.sh g2_broken.sh 2>&1) || rc=$?
+[ "$rc" = 0 ] || { echo "  ❌ FAIL 表同 glob 应优先覆盖内置，实际 rc=$rc out=$out"; exit 1; }
+# AC6：多 glob 命中取表序首行（次行不执行）
+printf '*.dupx\ttrue\n*.dupx\tprintf second-wins\n' > .harness/diag.tsv
+touch q.dupx
+rc=0; out=$(bash scripts/diag.sh q.dupx 2>&1) || rc=$?
+[ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q second-wins || { echo "  ❌ FAIL 应首行生效次行不执行，实际 rc=$rc out=$out"; exit 1; }
+# AC4：坏行 = 本轮 rc2 带行号；底层失败时 rc1 与行号提示并存；内置不被击穿
+printf '*.bad \nbroken-no-tab\n*.goodx\ttrue\n' > .harness/diag.tsv
+touch q.goodx
+rc=0; out=$(bash scripts/diag.sh q.goodx 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'diag.tsv' || { echo "  ❌ FAIL 坏行应降 rc2 并提示表文件，实际 rc=$rc out=$out"; exit 1; }
+printf '%s' "$out" | grep -qE '第[ 0-9,]+行|line' || { echo "  ❌ FAIL 坏行提示应含行号，实际: $out"; exit 1; }
+# AC4 后半支（评审 P2-1）：底层失败 rc1 与坏行提示并存；内置规则不被坏行击穿
+printf '*.sh\tfalse\nbroken-no-tab\n' > .harness/diag.tsv
+rc=0; out=$(bash scripts/diag.sh g2_clean.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '坏行' || { echo "  ❌ FAIL rc1 应与坏行提示并存（表覆盖内置+坏行共存），实际 rc=$rc out=$out"; exit 1; }
+printf 'broken-no-tab\n' > .harness/diag.tsv
+rc=0; out=$(bash scripts/diag.sh g2_broken.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '坏行' || { echo "  ❌ FAIL 坏行表下内置仍照常 FAIL（rc1+提示），实际 rc=$rc out=$out"; exit 1; }
+printf '# comment only\n' > .harness/diag.tsv
+rc=0; out=$(bash scripts/diag.sh g2_clean.sh 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 全注释表应等同无表（内置路径）"; exit 1; }
+# 文件名带空格：经 $FILE 尾参传递不破（test -f 伪命令验证引用完整性）
+printf '*.spacex\ttest -f\n' > .harness/diag.tsv
+touch "a b.spacex"
+rc=0; out=$(bash scripts/diag.sh "a b.spacex" 2>&1) || rc=$?
+[ "$rc" = 0 ] || { echo "  ❌ FAIL 空格文件名尾参传递应 rc0，实际 rc=$rc out=$out"; exit 1; }
+rm -f "a b.spacex"
+# AC7 功能级：真扩展——无表匹配且非内置→零注入零执行；表命中→执行
+echo ok > plain.md
+printf '*.probex\ttouch .probe-ran\n' > .harness/diag.tsv
+touch v.probex
+rm -f .probe-ran
+if command -v node >/dev/null 2>&1; then
+cat > ext_probe4.mjs <<EOF
+const fs = await import("node:fs")
+const m = await import("file://$ROOT/.pi/extensions/harness-diag.ts")
+let h
+m.default({ on: (ev, fn) => { if (ev === "tool_result") h = fn } })
+const ev = (p) => ({ type: "tool_result", toolCallId: "t4", toolName: "edit", isError: false, input: { path: p }, content: [{ type: "text", text: "ok" }] })
+const md = await h(ev("plain.md"), {})
+if (md !== undefined) { console.error("FAIL 不受检文件应零注入"); process.exit(1) }
+if (fs.existsSync(".probe-ran")) { console.error("FAIL 不受检文件不得执行表命令（AC7 marker 缺席断言）"); process.exit(1) }
+const px = await h(ev("v.probex"), {})
+if (px !== undefined) { console.error("FAIL 表行通过应零注入，实际: " + JSON.stringify(px)); process.exit(1) }
+if (!fs.existsSync(".probe-ran")) { console.error("FAIL 表命中应执行声明命令（marker 未生成）"); process.exit(1) }
+console.log("table-ok")
+EOF
+node --experimental-strip-types --no-warnings ext_probe4.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 表功能断言未通过（可手跑 node ext_probe4.mjs）"; exit 1; }
+else
+  echo "  （无 node 环境：跳过表功能探针，sh 层断言已覆盖表语义）"
+fi
+# AC8 防线：受检判定单源——扩展内禁止再现扩展名清单
+[ -s "$ROOT/scripts/diag.sh" ]
+grep -q 'diag.tsv' "$ROOT/scripts/diag.sh" || { echo "  ❌ FAIL diag.sh 未读 diag.tsv（表入口缺失）"; exit 1; }
+grep -q 'diag.sh' "$ROOT/.pi/extensions/harness-diag.ts" || { echo "  ❌ FAIL 扩展未接 diag.sh"; exit 1; }
+grep -qE '\(sh\|bash\|ts\)' "$ROOT/.pi/extensions/harness-diag.ts" && { echo "  ❌ FAIL 扩展残留扩展名清单（受检判定应单源在 diag.sh）"; exit 1; } || true
+grep -q 'diag.tsv' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE.md 缺表用法节（AC8）"; exit 1; }
+rm -f .harness/diag.tsv ext_probe4.mjs g2_clean.sh g2_broken.sh plain.md v.probex q.okx q.missx q.noisy q.dupx q.goodx .probe-ran
+echo "  ✅ PASS diag-tsv-multilang-table"
+
 echo
 echo "== 全部测试通过 =="

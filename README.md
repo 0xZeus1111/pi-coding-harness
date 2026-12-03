@@ -54,7 +54,7 @@ bash scripts/deliver.sh         # 一条命令收尾：verify + 回归 + HC 校�
 `.pi/extensions/` 四个扩展：
 - **harness-status.ts**：每轮把 harness 状态注入系统提示（验证项数 / 记忆条数 / 基线 / 最近提交 / current.md 未勾项进度锚点，sections diff 保缓存）
 - **harness-guard.ts**：tool_call 拦截——deny 矩阵 + `.harness/forbidden.txt` 命中即拒；ask 类（psql/mysql/terraform apply/git push）用 **pi 原生确认弹窗**（`ctx.ui.confirm`），批准放行、拒绝/超时/无界面 = 拦截
-- **harness-diag.ts**：tool_result 回路——edit/write 落盘 `.sh/.bash/.ts` 后单文件诊断（scripts/diag.sh 单源），报错注入工具返回值；通过零注入，检查器缺失/超时 fail-visible「诊断未完成」不假绿
+- **harness-diag.ts**：tool_result 回路——edit/write 落盘后经 scripts/diag.sh 单源裁决受检范围（内置 .sh/.bash/.ts + 项目 `.harness/diag.tsv` 多语言表，见 USAGE 2.6），报错注入工具返回值；通过零注入，检查器缺失/超时/坏表行 fail-visible「诊断未完成」不假绿
 - **harness-stop.ts**：有未提交变更且 verify 非全绿时，向最终消息注入警告（agent_before_settle）
 
 > `.pi/agents/qa.md` / `code-reviewer.md` 是**只读独立验收 agent**，由 **pi-subagents** 扩展以子代理形式调用（pi 原生机制）：`pi install npm:pi-subagents` 后，对 pi 说"用 code-reviewer 评审这次变更 / 用 qa 交叉验证"即可。未安装时它们只是文档，"用 qa/code-reviewer agent"的指令无法执行。
