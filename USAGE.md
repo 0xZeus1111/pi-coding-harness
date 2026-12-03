@@ -21,6 +21,7 @@
 | `baseline.sh` | 考前拍照 + 考后对比 | 防止"改 A 弄坏 B" |
 | `memory.sh` | 错题本 | 踩过的坑记下来，下次自动拦 |
 | harness-guard 扩展 | 教练的副刹车 | 危险动作（rm -rf）直接拦下 |
+| harness-diag 扩展 | 改完就回头的后视镜 | 代码改坏（语法错）当轮就在工具返回里告诉你 |
 | harness-stop 扩展 | 监考员 | 你准备交卷时，帮你复查一遍 |
 
 ---
@@ -261,7 +262,8 @@ bash scripts/memory.sh list
 1. **禁区拦截**：pi 执行 `rm -rf`、`git push --force` → harness-guard 扩展直接拒绝，并告诉你"harness 禁区命令"
 2. **权限确认**：DB 操作、`git push` 等高危操作 → harness-guard 扩展**弹确认框**问你（批准放行，拒绝拦截；print/json 等无界面模式直接拦截）
 3. **停下自动复查**：pi 每次停下，harness-stop 扩展检查（未过则自动续跑提醒）——如果有未提交改动且 verify 非全绿，会往对话里注入警告："⚠️ harness 验证未全绿：不要声称任务完成"
-4. **开工状态提示**：每次新会话开始，harness-status 扩展把状态注入系统提示（有几项检查、几条记忆、基线建没建）
+4. **开工状态提示**：每次新会话开始，harness-status 扩展把状态注入系统提示（有几项检查、几条记忆、基线建没建、current.md 还有几条未勾）
+5. **编辑后自动诊断**：pi 用 edit/write 改完 `.sh`/`.bash`/`.ts` 源文件，harness-diag 扩展立刻单文件检查，报错直接附在工具返回里（检查通过则完全安静；检查器缺失/超时会明说"诊断未完成"，不拿"没跑成"冒充"通过"）
 
 ### 5.5 独立验收 Agent（qa / code-reviewer）
 
