@@ -318,5 +318,73 @@ grep -q 'tasklist.sh' "$ROOT/.pi/extensions/harness-status.ts" || { echo "  ❌ 
 rm -f .harness/tasks/current.md
 echo "  ✅ PASS tasklist-progress-injection"
 
+echo "== T19: diag 单文件诊断 + harness-diag 扩展接线（T-G1 编辑诊断回路）=="
+printf '#!/usr/bin/env bash\necho ok\n' > clean.sh
+printf 'if true\n' > broken.sh
+echo x > f.md
+rc=0; out=$(bash scripts/diag.sh clean.sh 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 干净 .sh 应 rc0 零输出，实际 rc=$rc out=$out"; exit 1; }
+rc=0; out=$(bash scripts/diag.sh broken.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ -n "$out" ] || { echo "  ❌ FAIL 坏 .sh 应 rc1 带报错，实际 rc=$rc"; exit 1; }
+rc=0; out=$(bash scripts/diag.sh f.md 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 不受检扩展名应零开销 rc0 静默"; exit 1; }
+mkdir -p fakebin && ln -sf "$(command -v bash)" fakebin/bash
+printf 'const q: number = 7\nbad(((\n' > broken.ts
+rc=0; out=$(PATH="$T/fakebin" bash scripts/diag.sh broken.ts 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s' "$out" | grep -q '诊断未完成' || { echo "  ❌ FAIL 无 node 检 .ts 应 rc2 fail-visible（诊断未完成≠通过），实际 rc=$rc out=$out"; exit 1; }
+if command -v node >/dev/null 2>&1; then
+  printf 'const x: number = 1\n' > good_ts.ts
+  rc=0; out=$(bash scripts/diag.sh good_ts.ts 2>&1) || rc=$?
+  [ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 干净 .ts 应 rc0 零输出，实际 rc=$rc out=$out"; exit 1; }
+  rc=0; out=$(bash scripts/diag.sh broken.ts 2>&1) || rc=$?
+  [ "$rc" = 1 ] && [ -n "$out" ] || { echo "  ❌ FAIL 坏 .ts 应 rc1 带报错，实际 rc=$rc"; exit 1; }
+  printf '%s' "$out" | grep -q 'broken.ts' || { echo "  ❌ FAIL 报错应含文件名（syntax-ts 全量路径可诊断性，评审 P2）"; exit 1; }
+  printf 'enum E { A, B }\nconst v: E = E.A\n' > enum_ts.ts
+  rc=0; out=$(bash scripts/diag.sh enum_ts.ts 2>&1) || rc=$?
+  [ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 合法 enum（strip-only 不支持）应 transform 回退后通过，实际 rc=$rc out=$out"; exit 1; }
+  rm -f enum_ts.ts
+  # 功能断言：加载真扩展，模拟 tool_result 事件（非仅 grep 存在性）
+  cat > ext_probe.mjs <<EOF
+const m = await import("file://$ROOT/.pi/extensions/harness-diag.ts")
+let h
+m.default({ on: (ev, fn) => { if (ev === "tool_result") h = fn } })
+const ev = (o) => ({ type: "tool_result", toolCallId: "t1", isError: false, content: [{ type: "text", text: "ok" }], ...o })
+const bad = await h(ev({ toolName: "edit", input: { path: "broken.sh" } }), {})
+if (!(Array.isArray(bad?.content) && bad.content.length === 2 && String(bad.content[1].text).includes("harness-diag"))) { console.error("FAIL 坏文件编辑应注入诊断"); process.exit(1) }
+if (String(bad.content[1].text).includes("broken.sh") === false) { console.error("FAIL 注入应含文件名"); process.exit(1) }
+const good = await h(ev({ toolName: "write", input: { path: "clean.sh" } }), {})
+if (good !== undefined) { console.error("FAIL 检查通过应零注入"); process.exit(1) }
+const md = await h(ev({ toolName: "edit", input: { path: "f.md" } }), {})
+if (md !== undefined) { console.error("FAIL 不受检扩展名应零开销返回"); process.exit(1) }
+const errc = await h({ ...ev({ toolName: "edit", input: { path: "broken.sh" } }), isError: true }, {})
+if (errc !== undefined) { console.error("FAIL isError 应跳过诊断"); process.exit(1) }
+const nofile = await h(ev({ toolName: "edit", input: { path: "gone.ts" } }), {})
+if (nofile === undefined) { console.error("FAIL 不存在文件应注入未完成而非假绿"); process.exit(1) }
+console.log("ext-ok")
+EOF
+  node --experimental-strip-types --no-warnings ext_probe.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 扩展功能断言未通过（可先手跑 node ext_probe.mjs 看详情）"; exit 1; }
+  # AC4 超时半支回归钉（QA 验收阻塞项）：临时慢 diag 载体（仅 $T 副本）→ 5s 预算内应 SIGTERM → 注入未完成
+  cat > ext_probe2.mjs <<EOF
+const m = await import("file://$ROOT/.pi/extensions/harness-diag.ts")
+let h
+m.default({ on: (ev, fn) => { if (ev === "tool_result") h = fn } })
+const r = await h({ type: "tool_result", toolCallId: "t2", toolName: "edit", isError: false, input: { path: "clean.sh" }, content: [{ type: "text", text: "ok" }] }, {})
+const t = String(r?.content?.[1]?.text ?? "")
+if (!(t.includes("诊断未完成") && t.includes("超时"))) { console.error("FAIL 超时分支应注入诊断未完成+超时标注，实际: " + t); process.exit(1) }
+console.log("timeout-ok")
+EOF
+  cp "$ROOT/scripts/diag.sh" /tmp/diag_keep.sh && printf '#!/usr/bin/env bash\nsleep 8\n' > scripts/diag.sh
+  node --experimental-strip-types --no-warnings ext_probe2.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 超时回归断言未通过"; cp /tmp/diag_keep.sh scripts/diag.sh; exit 1; }
+  cp /tmp/diag_keep.sh scripts/diag.sh && rm -f /tmp/diag_keep.sh ext_probe2.mjs
+else
+  echo "  （无 node 环境：跳过 .ts 正向与扩展功能断言，rc2 契约已验）"
+fi
+[ -s "$ROOT/.pi/extensions/harness-diag.ts" ] || { echo "  ❌ FAIL 缺 harness-diag.ts"; exit 1; }
+grep -q 'tool_result' "$ROOT/.pi/extensions/harness-diag.ts" || { echo "  ❌ FAIL 未接 tool_result 事件"; exit 1; }
+grep -q 'diag.sh' "$ROOT/.pi/extensions/harness-diag.ts" || { echo "  ❌ FAIL 扩展未引用 diag.sh（命令双实现=漂移源）"; exit 1; }
+grep -q 'diag.sh' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv 未追加复用 diag.sh 的闸门行"; exit 1; }
+rm -f ext_probe.mjs broken.ts good_ts.ts broken.sh clean.sh f.md
+echo "  ✅ PASS diag-edit-feedback-loop"
+
 echo
 echo "== 全部测试通过 =="

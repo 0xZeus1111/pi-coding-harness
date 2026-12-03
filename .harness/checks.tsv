@@ -32,6 +32,8 @@ arch-no-claude-residue	sh -c '! grep -rni "claude" AGENTS.md README.md USAGE.md 
 arch-doc-refs-exist	sh -c 'for f in $(grep -hoE "\.(pi|harness)/[A-Za-z0-9_./-]+" AGENTS.md README.md USAGE.md 2>/dev/null | sort -u); do case "$f" in .harness/tasks/current.md|.harness/tasks/archive/) continue;; esac; [ -e "$f" ] || { echo "断链: $f"; exit 1; }; done'	silent
 # 语言中立性闸门：模板 scripts/ 不得出现任何语言专属命令（提速教训上模的边界，防回潮）
 lang-neutral	sh -c '! grep -iE "cargo|npm |npx|pytest|go test|mvn|gradle" scripts/*.sh'	silent
+# 编辑后诊断回路（T-G1）：.ts 语法检查原语单源在 scripts/diag.sh（harness-diag 扩展同源复用，此处全量兑底）
+syntax-ts	sh -c 'for f in .pi/extensions/*.ts; do bash scripts/diag.sh "$f" || exit 1; done'	silent
 
 # ── 消费者项目按变更类型启用（Go 示例，导出后按项目替换）──
 # go-test	go test ./...

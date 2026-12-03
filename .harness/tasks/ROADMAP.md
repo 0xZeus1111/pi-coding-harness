@@ -88,7 +88,9 @@
 
 - **顺序建议**：G2（最小热身，约 0.5h）→ G1（价值最高）→ G3（工作量最大）。若并行：G1/G2/G3 写集两两不相交，**唯一冲突面是 checks.tsv 与 tests/harness_test.sh**——并行时各自新增行须分属不同 commit 顺序合入（append-only 纪律，compliance.sh 可验）。
 - **禁区 3 汇总确认**：三个任务都可能向 checks.tsv 追加行、G3 需改 .gitignore——一次性在此请用户确认"允许本 ROADMAP 内任务追加（不修改既有条）"。
-- 每任务完成走全三段式：baseline snap → TDD 红绿 → deliver.sh 全绿 → 一次 commit → current.md 归档。高风险判据：G1/G3 触碰工具链时序层（影响每轮行为）→ 各任务交付时按不变式 3 走一次 code-reviewer 只读评审。
+- 每任务完成走全三段式：baseline snap → TDD 红绿 → deliver.sh 全绿 → 一次 commit → current.md 归档。
+- **跟进（G1 评审 P3-3，待禁区 3 确认）**：checks.tsv `extensions-present` 行未含 harness-diag.ts（本任务禁改既有行，守界）——后续小任务追加，或 G3 一并处理时授权。
+- **披露（G1 审批 2）**：ROADMAP A1「单源复用 checks.tsv」在实现层反转为「单源在 scripts/diag.sh、checks.tsv/扩展复用同源」——反漂移语义等价且更强（可测原语）；另 G1 Scope 补录 README.md 文档同步（扩展清单不更即漂移），QA/评审均已披露。高风险判据：G1/G3 触碰工具链时序层（影响每轮行为）→ 各任务交付时按不变式 3 走一次 code-reviewer 只读评审。
 
 # Human Confirmation（ROADMAP 级，待人工审批 1）
 
