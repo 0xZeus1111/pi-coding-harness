@@ -280,7 +280,7 @@ bash scripts/memory.sh list
 3. **停下自动复查**：pi 每次停下，harness-stop 扩展检查（未过则自动续跑提醒）——如果有未提交改动且 verify 非全绿，会往对话里注入警告："⚠️ harness 验证未全绿：不要声称任务完成"
 4. **开工状态提示**：每次新会话开始，harness-status 扩展把状态注入系统提示（有几项检查、几条记忆、基线建没建、current.md 还有几条未勾）
 5. **编辑后自动诊断**：pi 用 edit/write 改完源文件（内置 .sh/.bash/.ts，语言可经 `.harness/diag.tsv` 声明扩展），harness-diag 扩展立刻单文件检查，报错直接附在工具返回里（检查通过则完全安静；检查器缺失/超时会明说"诊断未完成"，不拿"没跑成"冒充"通过"）
-6. **回合自动快照**：pi 每完成一个回合，harness-checkpoint 扩展把工作区未提交状态（含新建文件）存成 Git 对象（refs/harness-checkpoint/*，不碰你的分支和提交历史）。改坏了？**对 pi 说 `/restore` 看回合列表，`/restore <N>` 确认后回到第 N 回合**——这才是撤销未提交改动的安全出口，代替 `git checkout <文件>`（它会把该文件全部未提交工作抹到 HEAD，实测丢过 40 分钟）；也可 `bash scripts/checkpoint.sh list|restore N --yes` 手跑
+6. **回合自动快照**：pi 每完成一个回合，harness-checkpoint 扩展把工作区未提交状态（含新建文件）存成 Git 对象（refs/harness-checkpoint/*，不碰你的分支和提交历史；pi 起于子目录时自动锚仓库根）。改坏了？**对 pi 说 `/restore` 看回合列表，`/restore <N>` 确认后回到第 N 回合**——这才是撤销未提交改动的安全出口，代替 `git checkout <文件>`（它会把该文件全部未提交工作抹到 HEAD，实测丢过 40 分钟）；也可 `bash scripts/checkpoint.sh list|restore N --yes` 手跑。找回语义分级：快照时**已跟踪**的被删文件连索引一并登记；快照时**未跟踪**的（工作垃圾）找回后保持未跟踪，不污染你的下一次 commit
 
 ### 5.5 独立验收 Agent（qa / code-reviewer）
 

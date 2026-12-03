@@ -480,7 +480,7 @@ echo v1 > rfile.txt && echo gone > gone.txt && git add rfile.txt gone.txt && git
 out=$(bash scripts/checkpoint.sh snap tA) || { echo "  ❌ FAIL 首 snap 应成功: $out"; exit 1; }
 T1N=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
 [ -s .harness/checkpoints/revs.tsv ] || { echo "  ❌ FAIL snap 应写 revs.tsv"; exit 1; }
-git for-each-ref refs/harness-checkpoint | grep -q "checkpoint/$T1N$" || { echo "  ❌ FAIL snap 应建 refs/harness-checkpoint/$T1N（GC 安全）"; exit 1; }
+git for-each-ref refs/harness-checkpoint | grep -q "checkpoint/$T1N$" || { echo "  ❌ FAIL snap 应建 refs/harness-checkpoint/${T1N}（GC 安全）"; exit 1; }
 # AC2 增量：无变化再 snap → 零新行零新 ref
 n0=$(wc -l < .harness/checkpoints/revs.tsv | tr -d ' ')
 bash scripts/checkpoint.sh snap tA2 >/dev/null || { echo "  ❌ FAIL 无变化 snap 应 rc0(skip)"; exit 1; }
@@ -499,7 +499,7 @@ grep -q v3 rfile.txt || { echo "  ❌ FAIL 无 --yes 不得改动工作区"; exi
 printf '%s' "$out" | grep -q 'created_after.txt' || { echo "  ❌ FAIL 预览应列快照外新建文件（保守裁决）: $out"; exit 1; }
 # AC1 真恢复：tA 内容还原+删失文件找回；快照后新建不删；历史/refs 零变化
 ncommit=$(git rev-list --count HEAD)
-bash scripts/checkpoint.sh restore "$T1N" --yes >/dev/null || { echo "  ❌ FAIL 恢复应成功"; exit 1; }
+bash scripts/checkpoint.sh restore "$T1N" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL 恢复应成功"; exit 1; }
 grep -qx v1 rfile.txt || { echo "  ❌ FAIL 恢复后 rfile 应为 tA 内容 v1"; exit 1; }
 [ -f gone.txt ] || { echo "  ❌ FAIL 删失文件 gone.txt 应被找回"; exit 1; }
 [ -f created_after.txt ] || { echo "  ❌ FAIL 快照后新建文件应保留（只列不删）"; exit 1; }
@@ -536,19 +536,19 @@ printf 'precious\n' > added_after.txt && git add added_after.txt
 printf 'changed\n' > p0.txt
 prev=$(bash scripts/checkpoint.sh restore "$P0T")
 printf '%s' "$prev" | grep -q 'added_after.txt' || { echo "  ❌ FAIL 预览应列已跟踪的快照后新建文件"; exit 1; }
-bash scripts/checkpoint.sh restore "$P0T" --yes >/dev/null || { echo "  ❌ FAIL P0 场景 restore 应成功"; exit 1; }
+bash scripts/checkpoint.sh restore "$P0T" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL P0 场景 restore 应成功"; exit 1; }
 grep -qx precious added_after.txt || { echo "  ❌ FAIL P0：快照后新建且已 staged 的文件被 restore 删除（树驱动机制必须杜绝）"; exit 1; }
 git ls-files | grep -qx added_after.txt || { echo "  ❌ FAIL 已 staged 新文件的索引态应保持"; exit 1; }
 grep -qx s1 p0.txt || { echo "  ❌ FAIL P0 场景 p0.txt 应还原 s1"; exit 1; }
 printf 'gem\n' > grrm.txt && git add grrm.txt && git commit -qm grrm-base
 out=$(bash scripts/checkpoint.sh snap gA); GT=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
 git rm -q grrm.txt
-bash scripts/checkpoint.sh restore "$GT" --yes >/dev/null || { echo "  ❌ FAIL git rm 场景 restore 应成功"; exit 1; }
+bash scripts/checkpoint.sh restore "$GT" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL git rm 场景 restore 应成功"; exit 1; }
 [ -f grrm.txt ] || { echo "  ❌ FAIL P2：git rm 双删的文件未被找回"; exit 1; }
 git ls-files | grep -qx grrm.txt || { echo "  ❌ FAIL P2：找回的文件应重新登记索引（恢复到删除前态）"; exit 1; }
 rm -f .harness/checkpoints/revs.tsv
 # 功能级：真扩展 turn_end → 自动 snap（单源验证，无内联）
-if command -v node >/dev/null 2>&1; then
+if command -v node >/dev/null 2>&1 && node --experimental-strip-types -e "" >/dev/null 2>&1; then
   rm -f .harness/checkpoints/revs.tsv
   git rm -q -r --cached .harness/checkpoints >/dev/null 2>&1 || true
   cat > ck_probe.mjs <<EOF
@@ -589,6 +589,137 @@ git -C "$ROOT" check-ignore -q .harness/checkpoints/revs.tsv || { echo "  ❌ FA
 grep -q 'restore' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE 缺 /restore 用法"; exit 1; }
 rm -f rfile.txt gone.txt created_after.txt keepfile.txt
 echo "  ✅ PASS checkpoint-turn-rollback"
+
+echo
+echo "== T22: G3 跟进票——tracked sidecar/撞号避让/报数对账/子目录锚定（T-G3F）=="
+mkdir -p .harness/checkpoints
+grep -qx '.harness/checkpoints/' .gitignore 2>/dev/null || echo '.harness/checkpoints/' >> .gitignore
+# T21 探针遗留的 refs 故意不清——撞号探针需要存活旧 ref（revs 已被 T21 末尾删除，从空索引重建正是撞号现场）
+
+# AC① sidecar：快照时未跟踪文件被删→找回后仍不得入索引（P2-N2 收窄；已跟踪 git rm 连索引找回由 T21 grrm 钉保持）
+printf 't22\n' > nrm.txt && git add nrm.txt && git commit -qm t22-base
+printf 'wild\n' > wildfile.txt            # 故意留白的工作垃圾（未跟踪）
+printf 'keepme\n' > link_target.txt && ln -s link_target.txt linkfile.txt   # 未跟踪符号链接：找回禁穿写（重定向跟链接会改到目标，T21 暴露的真实危害）
+out=$(bash scripts/checkpoint.sh snap s-untr); SU=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+SU_TREE=$(git rev-parse "refs/harness-checkpoint/$SU^{tree}")   # 撞号块用：最早 ref 的树指纹（覆盖事故直接露馅）
+rm -f wildfile.txt linkfile.txt && printf 'dirty\n' >> nrm.txt
+prev=$(bash scripts/checkpoint.sh restore "$SU")
+printf '%s' "$prev" | grep -q '未跟踪' || { echo "  ❌ FAIL 预览应披露按未跟踪找回语义: $prev"; exit 1; }
+bash scripts/checkpoint.sh restore "$SU" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL sidecar 场景 restore 应成功"; exit 1; }
+grep -qx wild wildfile.txt || { echo "  ❌ FAIL 快照时未跟踪文件应找回内容"; exit 1; }
+if git ls-files | grep -qx wildfile.txt; then echo "  ❌ FAIL P2-N2：快照时未跟踪文件被找回后进索引（sidecar 收窄失效，git commit -a 会被带垃圾）"; exit 1; fi
+git status --porcelain | grep -q '^?? wildfile.txt' || { echo "  ❌ FAIL 找回文件应保持未跟踪态"; exit 1; }
+grep -qx t22 nrm.txt || { echo "  ❌ FAIL 已跟踪文件应照常还原"; exit 1; }
+[ -L linkfile.txt ] || { echo "  ❌ FAIL 未跟踪符号链接应找回为链接（非普通文件）"; exit 1; }
+grep -qx keepme link_target.txt || { echo "  ❌ FAIL 穿写事故钉：链接目标内容不得被找回过程篡改"; exit 1; }
+
+# AC① 降级：跟踪清单缺失（老快照）restore 不得报错，且须声明降级（旧行为=全连索引）
+rm -f .harness/checkpoints/tracked.*.lst
+printf 'gem2\n' > wildfile.txt
+out=$(bash scripts/checkpoint.sh snap s-old); SO=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+rm -f .harness/checkpoints/tracked.*.lst
+printf 'gone2\n' > needback.txt && bash scripts/checkpoint.sh snap s-old2 >/dev/null
+rm -f needback.txt
+out=$(bash scripts/checkpoint.sh restore "$SO" --yes 2>/dev/null) || { echo "  ❌ FAIL 清单缺失时应降级成功而非报错"; exit 1; }
+printf '%s' "$out" | grep -q '降级' || { echo "  ❌ FAIL 降级路径必须声明（不静默沿用旧行为）: $out"; exit 1; }
+
+# AC② 撞号自增避让：revs 手删后重 snap 不得覆盖旧 ref（合法恢复动作→保旧让新）
+printf 'x1\n' > col.txt
+out=$(bash scripts/checkpoint.sh snap c1); C1T=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+C1TREE=$(git rev-parse "refs/harness-checkpoint/$C1T^{tree}")
+printf 'x2\n' > col.txt
+out=$(bash scripts/checkpoint.sh snap c2); C2T=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+rm -f .harness/checkpoints/revs.tsv
+printf 'x3\n' > col.txt
+out=$(bash scripts/checkpoint.sh snap c3); C3T=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+if [ "$C3T" = "$C1T" ] || [ "$C3T" = "$C2T" ] || [ "$C3T" = "$SU" ]; then echo "  ❌ FAIL 撞号应自增避让，实际重复编号 $C3T"; exit 1; fi
+[ "$(git rev-parse "refs/harness-checkpoint/$SU^{tree}")" = "$SU_TREE" ] || { echo "  ❌ FAIL 撞号不得覆盖旧快照（revs 手删后首号 ref 被静默改写，历史丢失）"; exit 1; }
+bash scripts/checkpoint.sh restore "$C1T" >/dev/null || { echo "  ❌ FAIL 被撞旧快照应仍可预览"; exit 1; }
+# 评审 P2-1 钉：撞号同树=复用分支（确定性构造：revs 末行+1 的位置埋一个与 C1 同 commit 的 ref）→ 走统一尾部（revs append + ref 零新增）
+LAST=$(awk -F'\t' 'END{print $1}' .harness/checkpoints/revs.tsv)
+TARGET=$((LAST + 1))
+bash scripts/checkpoint.sh restore "$C1T" --yes >/dev/null 2>&1
+git update-ref "refs/harness-checkpoint/$TARGET" "$(git rev-parse "refs/harness-checkpoint/$C1T")"
+refs_before=$(git for-each-ref refs/harness-checkpoint | wc -l | tr -d ' ')
+out=$(bash scripts/checkpoint.sh snap c-reuse) || { echo "  ❌ FAIL 同树复用 snap 应成功: $out"; exit 1; }
+printf '%s' "$out" | grep -q '撞号同树' || { echo "  ❌ FAIL 同树撞号应命中复用分支: $out"; exit 1; }
+[ "$(git for-each-ref refs/harness-checkpoint | wc -l | tr -d ' ')" = "$refs_before" ] || { echo "  ❌ FAIL 复用路径零新 ref"; exit 1; }
+grep -q 'c-reuse' .harness/checkpoints/revs.tsv || { echo "  ❌ FAIL 复用应 append revs 行（索引自愈非静默）"; exit 1; }
+git update-ref -d "refs/harness-checkpoint/$TARGET"
+
+# AC③ 报数对账：git mv 的 R 行计入还原数、新路径进保留清单（固定场景探钉精确值）
+printf 'm1\n' > mvA.txt && git add mvA.txt && git commit -qm mv-base
+out=$(bash scripts/checkpoint.sh snap mv0); MV0=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+git mv mvA.txt mvB.txt
+prev=$(bash scripts/checkpoint.sh restore "$MV0")
+printf '%s' "$prev" | grep -q 'mvB.txt' || { echo "  ❌ FAIL R 行新路径应进保留清单（改名产物不得消失）"; exit 1; }
+NREAL=$(git diff --name-status "refs/harness-checkpoint/$MV0" | grep -cE '^(M|D|T|R|C)' || true)
+printf '%s' "$prev" | grep -qE "(^|[^0-9])${NREAL} 处改动/删失" || { echo "  ❌ FAIL 报数与清单不对账（实测 ${NREAL}，R 行漏计？）: $prev"; exit 1; }
+git diff --name-status "refs/harness-checkpoint/$MV0" | grep -q '^R' || { echo "  ❌ FAIL git mv 未产生 R 行（场景前提失效）"; exit 1; }
+bash scripts/checkpoint.sh restore "$MV0" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL mv 场景 restore 应成功"; exit 1; }
+[ -f mvA.txt ] || { echo "  ❌ FAIL 改名前的快照路径应被找回"; exit 1; }
+[ -f mvB.txt ] || { echo "  ❌ FAIL 改名产物应保留（只列不删红线）"; exit 1; }
+
+# 评审 P2-3 钉：非 ASCII 路径在默认 git 配置下的找回链（本机 quotePath=false 会掩盖失配，故另加脚本层 quotePath 防线 grep）
+printf '汉\n' > 中文文件.txt && git add 中文文件.txt && git commit -qm cjk
+out=$(bash scripts/checkpoint.sh snap cjk); CJKT=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+git rm -q 中文文件.txt
+bash scripts/checkpoint.sh restore "$CJKT" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL CJK 路径 restore 应成功"; exit 1; }
+grep -qx 汉 中文文件.txt || { echo "  ❌ FAIL CJK 文件内容应找回"; exit 1; }
+git ls-files | grep -qx 中文文件.txt || { echo "  ❌ FAIL CJK 已跟踪文件应连索引找回"; exit 1; }
+grep -q 'core.quotePath=false' scripts/checkpoint.sh || { echo "  ❌ FAIL quotePath 防线缺失（默认配置机器上非 ASCII 分类/找回全失配）"; exit 1; }
+rm -f 中文文件.txt
+
+# 复检 P0 钉：快照内文件路径、工作区变为非空目录（未跟踪内容在内）→ restore 必须预扫中止零改动，目录内容不得被删换
+printf 'doc\n' > clash && out=$(bash scripts/checkpoint.sh snap clash)
+CLT=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+rm -f clash && mkdir clash && printf 'precious\n' > clash/inner.txt
+prev=$(bash scripts/checkpoint.sh restore "$CLT")
+printf '%s' "$prev" | grep -q '类型冲突' || { echo "  ❌ FAIL 预览应披露文件↔目录类型冲突: $prev"; exit 1; }
+rc=0; bash scripts/checkpoint.sh restore "$CLT" --yes >/dev/null 2>&1 || rc=$?
+[ "$rc" != 0 ] || { echo "  ❌ FAIL P0：文件-目录冲突未中止（git restore 会静默删目录换文件，销毁未跟踪内容）"; exit 1; }
+grep -qx precious clash/inner.txt || { echo "  ❌ FAIL 中止必须零改动：目录内未跟踪内容不得丢失"; exit 1; }
+rm -r clash
+# 终检 P2 钉：含双引号的病态文件名——预扫必须与销毁侧同用 NUL 清单（行读会被 C-引号化名骗过→目录销毁 P0 复活）
+printf 'x\n' > 'we"ird.txt' && git add 'we"ird.txt' && git commit -qm wt && out=$(bash scripts/checkpoint.sh snap wt)
+WT=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
+rm 'we"ird.txt' && mkdir 'we"ird.txt' && printf 'keep\n' > 'we"ird.txt/in'
+rc=0; bash scripts/checkpoint.sh restore "$WT" --yes >/dev/null 2>&1 || rc=$?
+[ "$rc" != 0 ] || { echo "  ❌ FAIL 引号文件名+同名目录未拦：预扫行读被 C-引号化名欺骗，销毁 P0 在此路径复活"; exit 1; }
+grep -qx keep 'we"ird.txt/in' || { echo "  ❌ FAIL 病态名场景目录内容必须幸存"; exit 1; }
+rmdir 'we"ird.txt/in' && rmdir 'we"ird.txt'
+
+# AC④ 子目录锚定：真扩展在仓库子目录触 turn_end → 快照必须落仓库根（禁静默建在子目录）
+if command -v node >/dev/null 2>&1 && node --experimental-strip-types -e "" >/dev/null 2>&1; then
+  rm -f .harness/checkpoints/revs.tsv
+  mkdir -p sub22
+  cat > ck22_probe.mjs <<EOF
+const fs = await import("node:fs")
+const m = await import("file://$ROOT/.pi/extensions/harness-checkpoint.ts")
+let te
+m.default({ on: (ev, fn) => { if (ev === "turn_end") te = fn }, registerCommand: () => {}, exec: async () => ({ stdout: "", code: 0 }) })
+await te({ type: "turn_end", turnIndex: 3, message: {}, toolResults: [], messageEntryId: "a", toolResultEntryIds: [] }, { cwd: "$(pwd)/sub22" })
+if (!fs.existsSync(".harness/checkpoints/revs.tsv")) { console.error("FAIL 子目录启动时快照未锚定仓库根（静默失效，P3-④）"); process.exit(1) }
+if (fs.existsSync("sub22/.harness")) { console.error("FAIL 快照产物错建到子目录"); process.exit(1) }
+// 评审 P1-2 钉：工程目录≠git 根（git 根无脚本）→ 回退工作目录而非静默失效
+const cp = await import("node:child_process")
+fs.mkdirSync("outer/proj/scripts", { recursive: true })
+cp.execSync("git init -q .", { cwd: "outer", stdio: "ignore" })
+fs.copyFileSync("$(pwd)/scripts/checkpoint.sh", "outer/proj/scripts/checkpoint.sh")
+await te({ type: "turn_end", turnIndex: 7, message: {}, toolResults: [], messageEntryId: "b", toolResultEntryIds: [] }, { cwd: "$(pwd)/outer/proj" })
+if (!fs.existsSync("outer/proj/.harness/checkpoints/revs.tsv")) { console.error("FAIL git 根无脚本时应回退工作目录执行（嵌套布局回归性静默失效）"); process.exit(1) }
+if (fs.existsSync("outer/.harness")) { console.error("FAIL 回退后仍错写 git 根"); process.exit(1) }
+console.log("anchor-ok")
+EOF
+  node --experimental-strip-types --no-warnings ck22_probe.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 子目录锚定探针未通过（可手跑 node ck22_probe.mjs）"; exit 1; }
+  rm -f ck22_probe.mjs
+else
+  echo "  （无 node 环境：跳过子目录锚定探针）"
+fi
+# 产物清理（沙箱内自洽，不碍真仓）
+rm -f wildfile.txt nrm.txt col.txt mvB.txt needback.txt linkfile.txt link_target.txt
+rm -f .harness/checkpoints/tracked.*.lst
+echo "  ✅ PASS g3-followup-tickets"
 
 echo
 echo "== 全部测试通过 =="
