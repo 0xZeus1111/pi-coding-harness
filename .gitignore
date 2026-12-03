@@ -4,3 +4,5 @@
 # 验证指纹缓存（deliver 全绿后写，harness-stop 消费；本地态不入库）
 # 含 mode=cache 逐项缓存 .harness/verify-cache.checks（必须 ignore：否则缓存自指进指纹 → 永不命中）
 .harness/verify-cache*
+# 回合快照索引/状态（T-G3 本地产物；快照对象在 .git/refs/harness-checkpoint，同样不入库）
+.harness/checkpoints/
