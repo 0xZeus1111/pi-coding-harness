@@ -221,11 +221,16 @@ grep -q 'deliver.sh' "$ROOT/.pi/skills/implement-feature/SKILL.md" || { echo "  
 [ -s "$ROOT/scripts/fingerprint.sh" ] || { echo "  ❌ FAIL 指纹缺单一实现脚本"; exit 1; }
 grep -q 'fingerprint.sh' "$ROOT/scripts/deliver.sh" && grep -q 'fingerprint.sh' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL deliver/stop 未共用 fingerprint.sh（双实现=漂移源）"; exit 1; }
 grep -q '用户回复' "$ROOT/.pi/extensions/harness-guard.ts" || { echo "  ❌ FAIL HC-GATE 缺勾选回复证据校验（无痕自勾可绕）"; exit 1; }
+grep -q '用户回复' "$ROOT/scripts/deliver.sh" || { echo "  ❌ FAIL deliver 缺 HC 回复证据校验"; exit 1; }
+grep -q '用户回复' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL harness-stop HC 提醒与闸门口径不一致（仅查 - [ ] 会漏 HC 节伪勾选）"; exit 1; }
+grep -q '探针' "$ROOT/AGENTS.md" || { echo "  ❌ FAIL AGENTS 缺数值断言探针先行规则（T3b 返工教训）"; exit 1; }
 echo "  ✅ PASS hc-gate-and-cache-defense-present"
 
 echo "== T15: mode=cache 逐项内容指纹缓存（命中/FAIL不缓存/失效/绕过）=="
 printf '.harness/verify-cache*\n.runs\n.harness/baseline/\n.harness/checkpoints/\n' > .gitignore   # 缓存产物/哨兵文件不进指纹域（真实项目同理，模板 .gitignore 已带；checkpoints=T-G3 套件级预防）
-git rm -r --cached --quiet .harness/verify-cache .harness/baseline >/dev/null 2>&1 || true   # 前序用例 git add -A 曾把缓存产物提交成 tracked：tracked 文件改写必进指纹，隔离回 ignore 域
+# 逐路径摘除：git rm 多 pathspec 全有或全无（任一路径不在索引即整条 fatal，其余不摘）；
+# tracked 的缓存产物改写必进指纹域 → 缓存永不命中（2026-12-03 对齐日 onchain-mev 实测病发）
+for _p in .harness/verify-cache .harness/verify-cache.checks .harness/baseline; do git rm -r --cached --quiet "$_p" >/dev/null 2>&1 || true; done
 rm -f .runs
 printf 'slow\tprintf x >> .runs\tcache\n' > .harness/checks.tsv
 bash scripts/verify.sh --quiet || { echo "  ❌ FAIL cache 首跑应通过"; exit 1; }
@@ -374,9 +379,10 @@ const t = String(r?.content?.[1]?.text ?? "")
 if (!(t.includes("诊断未完成") && t.includes("超时"))) { console.error("FAIL 超时分支应注入诊断未完成+超时标注，实际: " + t); process.exit(1) }
 console.log("timeout-ok")
 EOF
-  cp "$ROOT/scripts/diag.sh" /tmp/diag_keep.sh && printf '#!/usr/bin/env bash\nsleep 8\n' > scripts/diag.sh
-  node --experimental-strip-types --no-warnings ext_probe2.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 超时回归断言未通过"; cp /tmp/diag_keep.sh scripts/diag.sh; exit 1; }
-  cp /tmp/diag_keep.sh scripts/diag.sh && rm -f /tmp/diag_keep.sh ext_probe2.mjs
+  DIAG_KEEP=$(mktemp)   # 不用固定 /tmp 路径：并发会话互踩 + 残留文件让首行 cp 语义不可靠
+  cp "$ROOT/scripts/diag.sh" "$DIAG_KEEP" && printf '#!/usr/bin/env bash\nsleep 8\n' > scripts/diag.sh
+  node --experimental-strip-types --no-warnings ext_probe2.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 超时回归断言未通过"; cp "$DIAG_KEEP" scripts/diag.sh; exit 1; }
+  cp "$DIAG_KEEP" scripts/diag.sh && rm -f "$DIAG_KEEP" ext_probe2.mjs
 else
   echo "  （无 node 环境：跳过 .ts 正向与扩展功能断言，rc2 契约已验）"
 fi

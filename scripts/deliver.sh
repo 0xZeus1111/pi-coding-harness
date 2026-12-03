@@ -8,12 +8,25 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-echo "== 1/5 验证闸门 =="
-bash "$ROOT/scripts/verify.sh" || exit 1
+echo "== 1/5 验证闸门（单次全量，状态文件复用给 2/5 回归对比）=="
+TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
+if ! bash "$ROOT/scripts/verify.sh" --state > "$TMP"; then
+  echo "❌ 状态异常（未配置检查项），不可交付。"
+  exit 1
+fi
+# --state 恒 exit 0，须自查 FAIL 行判定（等价于正常模式的失败检测；cache 项在此路径落盘）
+if grep -q $'\tFAIL' "$TMP"; then
+  echo "❌ verify 失败项："
+  awk -F'\t' '$2=="FAIL" {print "   ❌ "$1}' "$TMP"
+  echo "   失败详情：bash scripts/verify.sh"
+  exit 1
+fi
+passed=$(awk -F'\t' '$2=="PASS" {n++} END {print n+0}' "$TMP")
+echo "  ✅ verify：$passed 项通过 / 0 失败"
 echo
 
-echo "== 2/5 回归对比（baseline check）=="
-bash "$ROOT/scripts/baseline.sh" check || exit 1
+echo "== 2/5 回归对比（baseline check，复用 1/5 状态文件）=="
+bash "$ROOT/scripts/baseline.sh" check --from "$TMP" || exit 1
 echo
 
 echo "== 3/5 Human Confirmation 机械校验 =="

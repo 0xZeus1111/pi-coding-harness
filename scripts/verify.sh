@@ -82,8 +82,9 @@ run_check() {
     bash -c "$cmd" >/dev/null 2>&1 && ok=1
   fi
   [ "${VERIFY_TIMING:-0}" = 1 ] && [ "$QUIET" -eq 0 ] && [ "$STATE" -eq 0 ] && echo "   [$name] $((SECONDS-t0))s" >&2
-  # 结果落盘：仅全量正常跑时写 cache（--state 是 baseline 消费路径，不产生副作用）
-  if [ "$STATE" -eq 0 ] && [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && [ "$mode" = "cache" ]; then
+  # 结果落盘：cache 项 PASS 才记。--state 路径同样落盘——deliver 的"单次 verify --state
+  # + baseline check --from"依赖此预热逐项缓存，否则交付主路径永不填缓存（2026-12-03 回灌）
+  if [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && [ "$mode" = "cache" ]; then
     if [ "$ok" -eq 1 ]; then fp_store "$name" PASS; else fp_store "$name" FAIL; fi
   fi
   if [ "$STATE" -eq 1 ]; then
