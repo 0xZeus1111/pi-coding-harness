@@ -109,7 +109,23 @@ log/audit.md
 
 `deliver.sh` 会自动对这里列的文件跑 `compliance.sh`——删除行数超过阈值（默认 3）= 整页重写信号，**阻塞交付**。防 Agent 把"追加更新"静默做成整页重写。
 
-### 2.6 验证安装成功
+### 2.6 `.harness/diag.tsv`（可选，多语言诊断表）
+
+编辑诊断回路（harness-diag）的**项目侧语言接入点**：声明「哪类文件改完后自动跑什么检查」，一行一语言。格式对齐 checks.tsv（TAB 分隔，`#` 注释）：
+
+```text
+# <glob><TAB><命令模板>（文件名以尾参追加，也可用 $FILE 引用；表序即优先级，首个匹配行生效）
+*.go	gofmt -l
+*.rs	rustfmt --check --edition 2021
+*.py	python3 -m py_compile
+*.ts	tsc --noEmit -p .   # 表行会静默关闭同 glob 内置——命令须真实有效，勿用 true 类恒过占位
+```
+
+注意两点：行内 `#` 不是注释（会吞掉尾参 "$FILE"，与 checks.tsv 同哲学——注释只认整行）；匹配按 bash 模式语义，`*` 可跨 `/`（`src/*.go` 含全部子目录，非仅直接子层）。
+
+选型规律：每门语言都有"**格式化器即解析器**"的免费语法闸（gofmt/rustfmt/py_compile，毫秒级）；类型/编译级（cargo check、tsc -p）慢且需项目上下文，适合放 checks.tsv 收口级而非本表。语义与 verify 一致：命令 rc0 但**有输出也算失败**（治 gofmt -l 类"退出码恒 0 假绿"）；检查器没装 = 注入"诊断未完成"提醒，不冒充通过也不拦编辑。不建表（或全注释）= 行为同 T-G1（仅内置 .sh/.bash/.ts）。
+
+### 2.7 验证安装成功
 
 ```bash
 bash tests/harness_test.sh
