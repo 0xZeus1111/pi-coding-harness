@@ -1,73 +1,136 @@
 # pi Coding Harness
 
-一套**语言无关**、拷进任意编码项目即生效的 pi 约束体系：让 pi 在写代码时稳定交付可维护的结果——质量下限靠流程，不靠模型自觉。
+**拷进任意编码项目，pi 写的代码从此"能不能算完成"由机器判定，不由它自己说。** 质量下限靠流程兜底，不靠模型自觉——`bash scripts/verify.sh` 退出码为 0 才算交付。
 
-> 🧭 **第一次用？先读 [`USAGE.md`](USAGE.md)** —— 从安装到日常开发流程，写给新手的分步手册。
+> 🧭 完整新手手册见 [`USAGE.md`](USAGE.md)（安装 → 配置 → 日常流程 → FAQ）。本文只讲到你能跑起来、并看懂它凭什么可信。
 
-## 它解决什么
+## 它防的是什么
 
-Agent 写代码的四个结构性缺陷：**规则遗忘 / 约束规避 / 自审失效 / 虚报完成**。用 pi 原生机制逐层兜底：
+你大概遇到过这种场景：Agent 读完 8 个文件、跑完测试，自信宣布"问题已修复"——`git diff` 一看，bug 还在，lint 被它改松了，还顺手润色了 README。这不是偶发，是四个**结构性缺陷**：
 
-| 缺陷 | 兜底层 | 本套件里的载体 |
-|---|---|---|
-| 规则遗忘 | Rules + Skills | `AGENTS.md` + `.pi/skills/`（8 个 skill，触发表见 USAGE.md 第 4 节） |
-| 约束规避 | 扩展拦截 | `.pi/extensions/harness-guard.ts`（deny 矩阵 + forbidden.txt + ask 类需人工批准） |
-| 自审失效 | 独立验收 | `.pi/agents/qa.md` + `review` skill + 测试 |
-| 虚报完成 | 退出码硬判 + 时序兜底 | `scripts/verify.sh` + `harness-stop.ts`（agent_before_settle 自动续跑） |
+| 缺陷 | 现象 | 兜底层 | 载体 |
+|---|---|---|---|
+| 规则遗忘 | 上下文一长，中间规则失效 | 软规则 | `AGENTS.md` + `.pi/skills/`（8 个） |
+| 约束规避 | 觉得 B 更快就绕过 A | 时序拦截 | `harness-guard` 扩展（deny 矩阵 + forbidden.txt） |
+| 自审失效 | 自己写码自己判合格 | 独立验收 | `qa` / `code-reviewer` 子代理 |
+| 虚报完成 | 没跑测试就说"测试通过" | 退出码硬判 | `verify.sh` + `harness-stop` 扩展 |
 
-## 安装（3 步）
+## 10 秒看效果
 
-1. 把本目录所有文件拷到**任意项目根目录**（不覆盖同名文件时请手工合并）：
-   ```bash
-   cp -r pi-harness/. <你的项目>/
-   ```
-2. 配置 `.harness/checks.tsv`——每行一条验证命令（`检查名<TAB>命令`），这是你的验证矩阵：
+收口一条命令，五道检查依次过闸（全绿才能交付，任何一步红就阻塞）：
+
+```console
+$ bash scripts/deliver.sh
+== 1/5 验证闸门（单次全量，状态文件复用给 2/5 回归对比）==
+  ✅ verify：3 项通过 / 0 失败
+
+== 2/5 回归对比（baseline check，复用 1/5 状态文件）==
+当前失败项：
+==> 无新增回归，交付放行（exit 0）
+
+== 3/5 Human Confirmation 机械校验 ==
+  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + 有规格正文 + Diagnostics 声明）
+
+== 4/5 纯追加合规（append-only 声明）==
+  ✅ 无 append-only 声明（.harness/append-only.txt 空或全注释）
+
+== 5/5 变更摘要 ==
+  ……（git 变更文件列表，略）
+  ✅ 验证指纹已缓存（.harness/verify-cache，harness-stop 据此去重）
+
+==> deliver 通过：可交付（exit 0）
+```
+
+以上为示例项目（3 列 checks.tsv）内的实跑输出，仅省略文件列表行。第 3 步是这套 harness 的性格：Agent 在规格里勾了 `[x]` 但拿不出「用户回复：」证据 → **判自勾，阻塞交付**。拦截靠的是机械校验，不是叮嘱。
+
+<!-- TODO: 此处替换为录屏 GIF（安装 → 首次 deliver 全绿），见 Roadmap -->
+
+## 安装（3 步，clone 即跑）
+
+```bash
+cd <你的项目>
+cp -r <pi-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份合并，勿覆盖
+```
+
+1. **填验证矩阵** `.harness/checks.tsv`——每行 `检查名<TAB>命令`，这是你的考卷：
    ```
    go-test	go test ./...
-   go-vet	go vet ./...
    lint	npm run lint
    ```
-3. 按项目调整 `.harness/required-files.txt`（验收测试路径）与 `.harness/forbidden.txt`（禁区命令）。重启 pi 会话，扩展自动生效。
+2. **可选调整** `.harness/required-files.txt`（TDD 必交文件）与 `.harness/forbidden.txt`（禁区命令）。
+3. **重启 pi 会话**（需 pi ≥1.5.2 的 `tool_call` / `agent_before_settle` 事件契约）——扩展自动加载，每轮注入 harness 状态（验证项数 / 基线 / 未勾项）。
 
-## 日常用法
+推荐第 4 步：`pi install npm:pi-subagents`——不装则 qa / code-reviewer 独立验收层只是文档（见 USAGE 5.5）。
 
-命令速查与 skill 触发表见 [`USAGE.md`](USAGE.md) 第 4 节。核心闭环：
+验证装好了：`bash tests/harness_test.sh`（临时工程里跑通全链路）→ 通过即生效。
 
-```bash
-bash scripts/verify.sh          # 交付闸门：全绿 exit 0
-bash scripts/baseline.sh snap   # 改代码前拍快照
-bash scripts/baseline.sh check  # 改完后对比：新增 FAIL 阻塞交付
-bash scripts/deliver.sh         # 一条命令收尾：verify + 回归 + HC 校验 + append-only 合规
-```
-
-## 四阶段 → 落点映射
-
-- **阶段 0 基线**：`AGENTS.md` + `.harness/checks.tsv`（验证矩阵）+ 交付格式章节
-- **阶段 1 模板**：`.pi/skills/`（**Skills 层**——8 个：propose 起草方案 / grill-me 设计访谈 / review + code-review-expert 评审 / fix-bug / implement-feature / plan-execute / improve-codebase-architecture，说关键词即触发，触发表见 USAGE.md 第 4 节）+ `.harness/tasks/task-template.md`（格式权威）
-- **阶段 2 闸门**：`verify.sh`（退出码硬判，含 required-files 的 **TDD 闸门** + 空矩阵防空转）/ `baseline.sh`（快照对比）/ `compliance.sh` / `deliver.sh`（一条命令收尾，含 **append-only 合规** + HC 机械校验）/ 扩展（harness-guard 禁区拦截 + harness-diag 编辑后诊断 + harness-stop 自动验证） / `.harness/architecture.md` 架构规约
-- **阶段 3 记忆**：`memory.sh` 五段式踩坑记录，Detection 命令自动注册进 verify
-
-另有**三段式流程**（propose → apply → archive，两道人工审批）+ **风险分层权限表**（低/中/高）写入 AGENTS.md——这是"人在关键卡点说'不'"的控制权设计。
-
-## 扩展说明
-
-`.pi/extensions/` 五个扩展：
-- **harness-status.ts**：每轮把 harness 状态注入系统提示（验证项数 / 记忆条数 / 基线 / 最近提交 / current.md 未勾项进度锚点，sections diff 保缓存）
-- **harness-guard.ts**：tool_call 拦截——deny 矩阵 + `.harness/forbidden.txt` 命中即拒；ask 类（psql/mysql/terraform apply/git push）用 **pi 原生确认弹窗**（`ctx.ui.confirm`），批准放行、拒绝/超时/无界面 = 拦截
-- **harness-diag.ts**：tool_result 回路——edit/write 落盘后经 scripts/diag.sh 单源裁决受检范围（内置 .sh/.bash/.ts + 项目 `.harness/diag.tsv` 多语言表，见 USAGE 2.6），报错注入工具返回值；通过零注入，检查器缺失/超时/坏表行 fail-visible「诊断未完成」不假绿
-- **harness-checkpoint.ts**：turn_end 自动快照工作区未提交态（含新建文件，scripts/checkpoint.sh 单源，refs/harness-checkpoint/* 零侵入，子目录启动自动锚仓库根）；`/restore` 列回合、`/restore N` 确认后回到第 N 回合——撤销未提交改动的安全出口，代 `git checkout <文件>`；找回分级：快照时已跟踪连索引登记，未跟踪保持未跟踪
-- **harness-stop.ts**：有未提交变更且 verify 非全绿时，向最终消息注入警告（agent_before_settle）
-
-> `.pi/agents/qa.md` / `code-reviewer.md` 是**只读独立验收 agent**，由 **pi-subagents** 扩展以子代理形式调用（pi 原生机制）：`pi install npm:pi-subagents` 后，对 pi 说"用 code-reviewer 评审这次变更 / 用 qa 交叉验证"即可。未安装时它们只是文档，"用 qa/code-reviewer agent"的指令无法执行。
-
-> ⚠️ 扩展拦截依赖 pi ≥1.5.2 的 `tool_call` / `agent_before_settle` 事件契约；行为不符时参考官方 extensions 文档。**第一道防线始终是 `AGENTS.md` 规则 + harness-guard 的 deny 矩阵**——扩展是字节/时序级的补强。
-
-## 测试
+## 第一次闭环（日常就这三下）
 
 ```bash
-bash tests/harness_test.sh     # 临时工程里跑通 verify/baseline/memory/compliance 全链路
+bash scripts/baseline.sh snap   # 改代码前：拍快照
+# ……正常让 pi 干活……
+bash scripts/deliver.sh         # 收口：一条命令 = verify + 回归对比 + 审批校验 + 合规
 ```
 
-## 设计渊源
+全绿 → commit；某步红 → 定位单项窄重跑，别叠加全量。完整流程走查见 [`USAGE.md`](USAGE.md) 第 3 节，照着打勾的清单在第 7 节。
 
-本套件把工程实践经验落成 pi 原生机制：**四层防线**（Rules → Skills → Agents → Scripts）+ **三段式流程**（propose → apply → archive，两道人工审批）+ **三层不信任**（软规则 / 字节级硬判 / 时序级扩展），核心命题是"**能力上限取决于模型，质量下限取决于流程**"。
+## 特色：和"相近做法"差在哪
+
+| 对比对象 | 它的问题 | 本套件的做法 |
+|---|---|---|
+| 只写 AGENTS.md / 提示词规则 | 规则是软约束，上下文一长就忘，agent 会"编理由绕过" | 三层不信任：软规则 + 字节级硬判（退出码）+ 时序级拦截（tool_call 事件），任何一层单独不充分 |
+| 只在 commit 后挂 CI | 问题在会话里已经发生，事后发现成本高 | 闸门在**交付那一刻**：编辑后即时诊断（harness-diag）、停下前自动 verify（harness-stop）、危险命令当场拒（harness-guard） |
+| 让 Agent"记得先跑测试" | 靠自觉 = 没有 | deliver.sh 退出码硬判 + agent_before_settle 当场打断虚报并强制续跑修复 |
+| 全自动放手 | 关键决策没人把关 | 三段式流程（propose → apply → archive）**两道人工审批**，HC-GATE 机械拦截未审批的源码改动——人在卡点说"不" |
+| 踩坑记录写在 wiki 里 | 人会看，agent 不会——同一个坑反复踩 | memory.sh 五段式，Detection 命令**自动注册进 verify**，坑变成硬闸门，复发即阻塞 |
+| 线上排 bug 靠老师傅记忆 | 上线时编码现场的记忆已经丢了，日志全是 "success" 也定位不了静默偏差 | **诊断面前置**：每个行为变更在任务规格里必填 Diagnostics 节（要素单源见 `.harness/tasks/task-template.md`，deliver 缺节或空节即阻塞）——bug 修复的输入在写代码那一刻就已落盘 |
+| 放手前不敢回头看 | 改坏了只能手工 `git checkout` 单文件救，新建文件找不回 | 每个回合自动快照工作区（含新建文件，零侵入 refs），`/restore N` 一条命令回到第 N 回合 |
+| 架构规约写在文档里就完事 | 判据靠 prompt 自觉，上下文一长照样忘 | `.harness/architecture.md` 的判据可一键升级成 lint 闸门进 checks.tsv（去 `#` 激活，每完成一层解锁一条）——判据变硬拦，想违规都违规不了 |
+| 一套流程打天下 | 小改动被重流程拖死，大变更被轻流程带过 | 工作流四档按复杂度自适配：Direct（局部可逆直接做）→ Planned → Parallel（多 wave 并行）→ High-risk（钱/权限/迁移强制双审批+独立验收）；文件数只是信号，一个文件的 auth 改动也算 High-risk |
+
+一句话定位：**语言无关、零第三方包依赖（项目本身需为 git 仓库）的 pi 约束层**——不改 pi 源码，只用它的原生机制（skills / extensions / subagents），升级面小（事件契约锚定 pi ≥1.5.2，版本变动后先跑自测）。
+
+其他值得一提的细节：`checks.tsv` 支持 `silent` 模式（退出码恒 0 但没干活 = 判失败，治假绿）与 `cache` 模式（确定性检查按内容指纹复用 PASS，FAIL 永不缓存）；`VERIFY_TIMING=1` 逐项计时，优化前先量化；append-only 合规校验防 Agent 把"追加更新"静默做成整页重写；全套单源纪律（流程在 skills、角色在 agents、判据在模板，同一事实不允许两处副本，测试钉住多处判定同语义）。
+
+## 一条链看全套能力：修一个 bug
+
+上面不是清单陈列，它们在 bug 修复时是一条咬合的链（用户只需说"修 bug"，触发 `fix-bug` skill）：
+
+1. **进现场**——历史变更的 Diagnostics 节里存着复现命令、对拍点等证据（要素见 task-template），拿来即用；不用从几千行 println 里猜"哪层漂了"。
+2. **先红后修**——强制先写会失败的回归测试（真复现了才允许动手），断言数值先探针实测再钉，禁止推理预填。
+3. **不陪猜循环**——黑盒失败（空响应/超时）猜 ≥2 轮即停，转 instrumentation 工具化取证。
+4. **回滚有出口**——中途改崩了？`/restore` 列回合、确认即回退，不必手工抢救工作区。
+5. **收口一条命令**——`deliver.sh`：verify + 回归对比 + 审批校验 + 本单 Diagnostics 声明，缺一阻塞。
+6. **坑升级为闸门**——踩到的坑 `memory.sh` 五段式入库，Detection 自动注册进 verify：**同一坑第二次踩，是流程事故**，不再是加班事故。
+
+## 原理：四层防线一张图
+
+```
+人（审批点）        propose ──✋ 审批1──▶ apply ──✋ 审批2──▶ archive
+                                                    │
+软约束层      AGENTS.md + .pi/skills/（8）      说给人和模型听（会被遗忘）
+时序强制层    .pi/extensions/（5）              tool_call 拦截 / settle 前校验（拦无意违规）
+字节硬判层    scripts/verify.sh 退出码          事实裁决（改不了证据链就过不了闸）
+独立验收层    qa + code-reviewer 子代理         产出者 ≠ 验收者（高风险交付强制）
+```
+
+五个扩展各管一个时序点（状态注入 / 禁区拦截 / 编辑后诊断 / 回合快照与 `/restore` 回滚 / 停下前验证），逐个说明见 [`USAGE.md`](USAGE.md) 对应节；8 个 skill 干什么见 [`USAGE.md`](USAGE.md) 第 4 节触发表。任务规格六段式（含 Diagnostics 节）的格式权威是 [`.harness/tasks/task-template.md`](.harness/tasks/task-template.md)。设计渊源与全部不变式见 [`AGENTS.md`](AGENTS.md)——注意那是**给 agent 看的**；README 给人看，两份各司其职，不互相重复。
+
+## 常见问题
+
+- **我不用 go/Node，能用吗？** 能。checks.tsv 只认"命令 + 退出码"，任何语言任何工具链。
+- **会拖慢开发吗？** 开发期只跑最窄聚焦验证，收口只跑一条 deliver.sh；确定性检查按内容指纹缓存，PASS 不重跑。
+- **扩展会不会误拦？** 内置 deny 矩阵（`rm -rf` / `git push --force` / `reset --hard`，代码层删不掉）+ 你自定义的 forbidden.txt 追加项，命中才拦；另有 ask 类（如 `git push`）弹原生确认框由你决定。更多见 [`USAGE.md`](USAGE.md) 第 6 节。
+
+## Roadmap
+
+- [ ] 首次运行录屏 GIF（替换上面的文字 transcript）
+- [ ] 开箱即用模板集：go / node / python 三套 checks.tsv 起点
+- [ ] 示例项目：一个仓库演示 propose → apply → archive 全链路
+- [ ] English README
+
+## 贡献（3 步）
+
+1. 提 Issue 说明场景与期望行为（缺陷类请先附 `bash scripts/verify.sh` 输出）。
+2. Fork 后改码，跑 `bash tests/harness_test.sh` 全绿（本仓纪律同样适用：改行为先写会红的测试）。
+3. 提 PR，一句话说明改了什么、为什么。合并标准：不引入假绿（恒 0 通过 / 静默跳过 = REJECT）——本仓自己的门槛：23 组测试（T1–T23）钉住每个闸门的真实行为，含防假绿反例；HC 判定口径在 status（tasklist.sh 单源）/ guard / deliver 三处**同语义**，测试钉死禁止实现漂移。
