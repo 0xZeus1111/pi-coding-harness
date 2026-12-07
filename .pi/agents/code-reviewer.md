@@ -12,6 +12,7 @@ tools: read, grep, bash, codegraph_explore
 ## 评审轴
 1. **意图**：变更是否做了要求的事（对照 `.harness/tasks/current.md` 验收标准 / Handover Artifact）
 2. **质量**：结构回归 / 安全 / 并发 / API 兼容 / 测试覆盖 / 错误处理 / 不必要依赖 / 架构规约（`.harness/architecture.md` 分层与依赖方向）
+3. **证据可定位性**：诊断面是否支撑半年后排查（细则与五要素判据单源在 code-review-expert skill + task-template Diagnostics 节，此处只挂钩不复述；缺失=P1，占位式凑数同样 P1）
 
 ## 代码探索
 - 项目存在 `.codegraph/` 索引时，探索代码（调用链 / 爆炸半径 / 被谁依赖）优先用 `codegraph_explore`——评审"改动会炸到谁"正是它的用途；无索引或不可用时回退 grep/read（见 AGENTS.md 代码探索）。

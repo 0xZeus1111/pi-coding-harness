@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # harness deliver —— 一条命令收尾
 #
-# 顺序：verify 全绿 → baseline check 无新增失败 → Human Confirmation 机械校验
+# 顺序：verify 全绿 → baseline check 无新增失败 → Human Confirmation 机械校验（含 Diagnostics 声明）
 #      → append-only 合规（.harness/append-only.txt 声明文件只增不改）→ 变更摘要 → 退出码
 #   0 = 可交付；1 = 阻塞（不声称完成）
 set -u
@@ -52,7 +52,19 @@ if [ -f "$HC_FILE" ]; then
     echo "   请用 task-template 六段式写清规格（两个不同任务不应共用同一组勾选框）。"
     exit 1
   fi
-  echo "  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + 有规格正文）"
+  # DIAGNOSTICS-CHECK：④ Diagnostics 声明校验（诊断面前置：行为变更须留排查证据的声明）
+  #   只判存在性、不判质量——质量由 code-review-expert「证据可定位性」轴兜底（规格 A2 裁决）；
+  #   判定限节内（豁免字样在节外不算，T23 反例钉）；拦无意非安全边界，同 HC-GATE 口径；无 current.md 路径零改动。
+  if ! grep -qE '^#{1,3}[[:space:]]*Diagnostics' "$HC_FILE"; then
+    echo "❌ 任务规格缺 Diagnostics 节——行为变更须按节内要素填写，或列表行「- 豁免：无行为变更：<理由>」（要素与判据单源：.harness/tasks/task-template.md Diagnostics 节）。"
+    exit 1
+  fi
+  DIAG=$(awk '/^#{1,3}[[:space:]]*Diagnostics/{dg=1; next} /^#/{dg=0; next} dg' "$HC_FILE")
+  if ! printf '%s' "$DIAG" | grep -q '[^[:space:]]'; then
+    echo "❌ Diagnostics 节为空——按 task-template Diagnostics 节填写，或列表行「- 豁免：无行为变更：<理由>」（判定限节内，节外提及不算）。"
+    exit 1
+  fi
+  echo "  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + 有规格正文 + Diagnostics 声明）"
 else
   echo "  ✅ 无 current.md（Direct 模式或无需审批）"
 fi

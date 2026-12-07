@@ -15,7 +15,8 @@ description: AI 开发任务方案起草（BA+SA+RR 三合一）。当用户说"
 2. **Context / Inputs**（相关文件、文档、错误日志）
 3. **Constraints**（预算/兼容/性能约束）
 4. **Acceptance Criteria**（**可验证**，GWT 倾向；**禁止带实现层信息**）
-5. **Human Confirmation**（待人工确认区，见下）
+5. **Diagnostics**（诊断面）——要素与豁免行写法的判据**单源在 task-template**（节序亦以模板为准），本 skill 不重复条文；行为变更在审批 1 前逐决策点填写（这是上线后 AI 排查的唯一燃料），纯文档/机械移动填豁免声明。deliver 的 DIAGNOSTICS-CHECK 机械校验节内存在性。
+6. **Human Confirmation**（待人工确认区，见下）
 
 ## 流程
 

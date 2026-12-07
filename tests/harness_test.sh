@@ -156,7 +156,7 @@ if bash scripts/deliver.sh >/dev/null 2>&1; then
 else
   echo "  ✅ PASS deliver-blocks-traceless-selfcheck"
 fi
-printf '# Task\nGET user by id\n# Scope\n只改 handler\n# Human Confirmation\n- [x] 假设 1 | 用户回复：同意按此实现\n' > .harness/tasks/current.md
+printf '# Task\nGET user by id\n# Scope\n只改 handler\n# Diagnostics\n- 复现命令：bash tests/harness_test.sh\n# Human Confirmation\n- [x] 假设 1 | 用户回复：同意按此实现\n' > .harness/tasks/current.md
 bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 完整审批应放行 deliver"; exit 1; }
 echo "  ✅ PASS deliver-passes-complete-hc"
 rm -f .harness/tasks/current.md
@@ -726,6 +726,74 @@ fi
 rm -f wildfile.txt nrm.txt col.txt mvB.txt needback.txt linkfile.txt link_target.txt
 rm -f .harness/checkpoints/tracked.*.lst
 echo "  ✅ PASS g3-followup-tickets"
+
+echo "== T23: deliver Diagnostics 声明校验（诊断面闸门，节内口径）=="
+printf 'smoke\ttrue\n' > .harness/checks.tsv
+bash scripts/baseline.sh snap >/dev/null
+mkdir -p .harness/tasks
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo 行为变更
+# Scope
+demo
+# Acceptance Criteria
+- AC1 demo
+# Human Confirmation
+- [x] 假设 1 | 用户回复：同意
+EOF
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" != 0 ] || { echo "  ❌ FAIL 缺 Diagnostics 节应阻塞"; exit 1; }
+printf '%s' "$out" | grep -q 'Diagnostics' || { echo "  ❌ FAIL 阻塞提示应指明 Diagnostics 与修复指引: $out"; exit 1; }
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo 行为变更
+# Diagnostics
+# Human Confirmation
+- [x] 假设 1 | 用户回复：同意
+EOF
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" != 0 ] || { echo "  ❌ FAIL Diagnostics 节空应阻塞"; exit 1; }
+printf '%s' "$out" | grep -q 'Diagnostics 节为空' || { echo "  ❌ FAIL 空节阻塞提示应可辨识（评审 P3-4 消息断言加固）: $out"; exit 1; }
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo 行为变更
+# Verification
+- 豁免：无行为变更（节外字样，反例不得放行）
+# Diagnostics
+# Human Confirmation
+- [x] 假设 1 | 用户回复：同意
+EOF
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" != 0 ] || { echo "  ❌ FAIL 节空+豁免字样在节外必须阻塞（限节内判定=防假绿，评审 P1-2）"; exit 1; }
+printf '%s' "$out" | grep -q 'Diagnostics 节为空' || { echo "  ❌ FAIL 反例应走空节阻塞分支（归因可辨识，P3-4）: $out"; exit 1; }
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo 行为变更
+# Diagnostics
+- 决策点：{输入,判定,依据,版本} demo
+- 复现命令：bash tests/harness_test.sh
+# Human Confirmation
+- [x] 假设 1 | 用户回复：同意
+EOF
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 节有内容应放行"; exit 1; }
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo 纯文档变更
+# Diagnostics
+- 豁免：无行为变更：纯文档
+# Human Confirmation
+- [x] 假设 1 | 用户回复：同意
+EOF
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 节内合规豁免行应放行"; exit 1; }
+rm -f .harness/tasks/current.md
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 无 current.md（Direct）路径行为不变应放行"; exit 1; }
+# 防线存在性（仿 T14：防被静默移除 / 单源挂钩齐全）
+grep -q 'DIAGNOSTICS-CHECK' scripts/deliver.sh || { echo "  ❌ FAIL deliver.sh 缺 DIAGNOSTICS-CHECK 防线标记"; exit 1; }
+grep -q 'Diagnostics' .harness/tasks/task-template.md || { echo "  ❌ FAIL task-template 缺 Diagnostics 节（规范单源缺失）"; exit 1; }
+grep -q '证据可定位性' "$ROOT/.pi/skills/code-review-expert/SKILL.md" || { echo "  ❌ FAIL code-review-expert 缺证据可定位性轴"; exit 1; }
+grep -qE 'Diagnostics|证据可定位性' "$ROOT/.pi/agents/code-reviewer.md" || { echo "  ❌ FAIL code-reviewer agent 未挂钩新评审轴（运行时角色不自知，评审 P1-4）"; exit 1; }
+[ "$(grep -c 'Diagnostics' "$ROOT/AGENTS.md")" -ge 2 ] || { echo "  ❌ FAIL AGENTS.md deliver 枚举两处（三段式 apply + 不变式 7）须同短语，遗漏=文档内漂移（评审 P2-1）"; exit 1; }
+echo "  ✅ PASS deliver-diagnostics-gate"
 
 echo
 echo "== 全部测试通过 =="
