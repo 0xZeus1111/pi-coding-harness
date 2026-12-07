@@ -27,7 +27,7 @@ description: 实现功能（Dev + TDD 角色）。当用户说"实现 / 加个�
 4. **TDD 红→绿→重构**：
    - 先写失败测试（红）——行为变更把验收测试路径加入 `.harness/required-files.txt`
    - **数值断言先探针后钉**：计数/金额/周期/舍入等预期值，先写临时探针打印实测再钉断言，禁止推理预填→迭代修红（每轮编译+跑都是分钟级成本）；库/类型语义陷阱（scale、比较规则、默认值）以实测为准
-   - 实现（绿）；改判定值/常量收尾前对全部调用点与分支 grep 同步
+   - 实现（绿）；改判定值/常量收尾前对全部调用点与分支 grep 同步；**诊断面声明随实现落地**（current.md Diagnostics 节承诺的要素 = 真写出来的数据，判据单源在 task-template；评审轴「证据可定位性」核对一致性；deliver 只判存在性）
    - 重构（保持测试绿）
 5. **开发期只跑最窄聚焦验证**（单套件/单用例，验证阶梯见 AGENTS.md）；**收口只跑一条 `bash scripts/deliver.sh`**（内含 verify + baseline check，禁止在 deliver 前手工叠加全量 verify/全量测试；失败定位后单项窄重跑，再走一次 deliver）
 6. High-risk：一次独立 `code-reviewer` 评审（只读、不改码）
