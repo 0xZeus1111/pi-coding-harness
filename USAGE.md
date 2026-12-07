@@ -22,6 +22,8 @@
 | `memory.sh` | 错题本 | 踩过的坑记下来，下次自动拦 |
 | harness-guard 扩展 | 教练的副刹车 | 危险动作（rm -rf）直接拦下 |
 | harness-diag 扩展 | 改完就回头的后视镜 | 代码改坏（语法错）当轮就在工具返回里告诉你 |
+| harness-checkpoint 扩展 | 行车记录仪 | 每回合自动录像，改崩了 `/restore N` 回到第 N 回合 |
+| harness-status 扩展 | 仪表盘 | 每轮开工先告诉你车况（验证项数/基线/未勾项） |
 | harness-stop 扩展 | 监考员 | 你准备交卷时，帮你复查一遍 |
 
 ---
@@ -35,7 +37,9 @@ cd <你的项目>
 cp -r ~/Downloads/pi-harness/. .
 ```
 
-然后**重启 pi 会话**（关掉重开）——AGENTS.md 和扩展才会加载。
+然后**重启 pi 会话**（关掉重开，需 pi ≥1.5.2）——AGENTS.md 和扩展才会加载。
+
+> ⚠️ 前提：目标项目需为 **git 仓库**（checkpoint/restore、cache 指纹、deliver 变更摘要基于 git；baseline 快照在非 git 下也能用但不记 HEAD）。
 
 > ⚠️ 如果项目里已经有 `AGENTS.md` 或 `.pi/`，先备份再合并，别覆盖掉你自己的配置。
 
@@ -143,7 +147,7 @@ bash tests/harness_test.sh
 
 **让 AI 起草，你审核**——直接对 pi 说 **"propose"**（或"写方案/规划一下"），它会自动用 `propose` skill 起草任务规格，写到 `.harness/tasks/current.md`，并停在 propose 段等你审批。
 
-**你审核时不用通读全文**，只盯规格末尾的 **Human Confirmation（待人工确认）** 区 + Scope 的"不允许改什么"：
+**你审核时不用通读全文**，只盯规格末尾的 **Human Confirmation（待人工确认）** 区 + Scope 的"不允许改什么"，以及行为变更必填的 **Diagnostics（诊断面）** 节：
 
 - [ ] 需求我理解为：……（AI 复述，你看对不对）
 - [ ] 假设 1 / 假设 2：……（AI 不确定但按此继续写的，你逐条确认）
@@ -208,7 +212,7 @@ bash scripts/baseline.sh check
 bash scripts/deliver.sh
 ```
 
-它会依次做 1/5 验证闸门、2/5 回归对比、3/5 Human Confirmation 机械校验、4/5 append-only 合规、5/5 列出变更文件。全过就是真的可以交付了。
+它会依次做 1/5 验证闸门、2/5 回归对比、3/5 Human Confirmation 机械校验（含勾选的「用户回复」证据与 **Diagnostics 声明存在性**，缺节/空节即阻塞）、4/5 append-only 合规、5/5 变更摘要；全过后写验证指纹缓存（harness-stop 据此免重复全量）。全过就是真的可以交付了。
 
 ### 第 7 步：提交
 
@@ -260,10 +264,10 @@ bash scripts/memory.sh list
 
 | 命令 | 什么时候用 | 做什么 |
 |---|---|---|
-| `bash scripts/verify.sh` | 每次改完代码 | 全部检查项判定，exit 0 才叫完成 |
+| `bash scripts/verify.sh` | 每次改完代码 | 全部检查项判定，exit 0 才叫完成；`--test NAME` 聚焦单项窄重跑，`VERIFY_TIMING=1` 逐项计时（慢要先量化不要猜） |
 | `bash scripts/baseline.sh snap` | **改代码前** | 拍快照 |
-| `bash scripts/baseline.sh check` | 改完代码 | 对比快照，新增失败 = 阻塞 |
-| `bash scripts/deliver.sh` | 准备交付 | verify + 回归 + append-only 合规 + 变更摘要，一条命令 |
+| `bash scripts/baseline.sh check` | 改完代码 | 对比快照，新增失败 = 阻塞；`--from <statefile>` 复用已算好的 verify --state，不重跑全量 |
+| `bash scripts/deliver.sh` | 准备交付 | verify + 回归 + HC 机械校验（含 Diagnostics 声明）+ append-only 合规 + 变更摘要，一条命令 |
 | `bash scripts/memory.sh add ...` | 踩了坑 | 记五段式踩坑记录 |
 | `bash scripts/memory.sh list` | 随时 | 看坑 |
 | `bash scripts/compliance.sh <文件>` | 声明"只追加不改"的更新 | 校验没被整页重写 |
@@ -313,6 +317,9 @@ pi install npm:pi-subagents
 
 **Q: 扩展没生效怎么办？**
 → 确认 `.pi/extensions/` 在项目根、且重启了 pi（或 /reload）。若拦截不生效，检查 pi 版本 ≥1.5.2 与扩展加载日志——deny 矩阵同时硬编码在 harness-guard.ts，不依赖单独配置文件。
+
+**Q: deliver 卡在 Diagnostics 检查，但我这次没改行为啊？**
+→ 纯文档/机械移动在任务规格的 Diagnostics 节里声明豁免即可：`- 豁免：无行为变更：<理由>`（留空才阻塞，格式见 `.harness/tasks/task-template.md`）。
 
 **Q: 这套东西能用于非 Go 项目吗？**
 → 能。harness 本体是纯 shell + 通用规则，语言无关。只需把 `checks.tsv` 换成你项目的验证命令。
