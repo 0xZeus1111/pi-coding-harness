@@ -89,7 +89,7 @@ Want proof it's wired up — tell pi: "run the harness self-test" (the agent exe
    in doubt? run bash scripts/deliver.sh yourself and audit against it
 ```
 
-Every gate command in the report can be re-run independently — "done" is decided by exit codes, not by the agent's word, and you can verify at any time. Full workflow walkthrough: [`USAGE.md`](USAGE.md) section 3; the checklist is section 7.
+Every gate command in the report can be re-run independently — "done" is decided by exit codes, not by the agent's word, and you can verify at any time. Full workflow walkthrough: [`USAGE.md`](USAGE.md) section 2; the checklist is section 8.
 
 ## What makes it different from adjacent approaches
 
@@ -131,13 +131,13 @@ Byte-level verdicts       scripts/verify.sh exit codes    fact arbitration (can'
 Independent acceptance    qa + code-reviewer subagents    author ≠ inspector (mandatory for high-risk delivery)
 ```
 
-The five extensions each hold one temporal checkpoint (status injection / forbidden-command guard / post-edit diagnostics / per-turn snapshot + `/restore` rollback / pre-stop verification) — details in [`USAGE.md`](USAGE.md); the 8 skills and their triggers: section 4 there. The format authority for the six-section task spec (including Diagnostics) is [`.harness/tasks/task-template.md`](.harness/tasks/task-template.md). Design lineage and all invariants: [`AGENTS.md`](AGENTS.md) — note that file is **for the agent**; README is for humans; each serves its audience without duplicating the other.
+The five extensions each hold one temporal checkpoint (status injection / forbidden-command guard / post-edit diagnostics / per-turn snapshot + `/restore` rollback / pre-stop verification) — details in [`USAGE.md`](USAGE.md) section 5; the 8 skills and their triggers: section 3 there. The format authority for the six-section task spec (including Diagnostics) is [`.harness/tasks/task-template.md`](.harness/tasks/task-template.md). Design lineage and all invariants: [`AGENTS.md`](AGENTS.md) — note that file is **for the agent**; README is for humans; each serves its audience without duplicating the other.
 
 ## FAQ
 
 - **I don't use Go/Node — does it work?** Yes. checks.tsv only knows "command + exit code" — any language, any toolchain.
 - **Will it slow me down?** During development only the narrowest focused check runs; wrap-up is one deliver.sh; deterministic checks are fingerprint-cached so PASS never re-runs.
-- **Will extensions block false positives?** Only on hits: a built-in deny matrix (`rm -rf` / `git push --force` / `reset --hard`, unremovable at code level) plus your own forbidden.txt additions; separate ask-class commands (e.g. `git push`) surface pi's native confirmation and you decide. More in [`USAGE.md`](USAGE.md) section 6.
+- **Will extensions block false positives?** Only on hits: a built-in deny matrix (`rm -rf` / `git push --force` / `reset --hard`, unremovable at code level) plus your own forbidden.txt additions; separate ask-class commands (e.g. `git push`) surface pi's native confirmation and you decide. More in [`USAGE.md`](USAGE.md) sections 4 and 6.
 
 ## Roadmap
 
