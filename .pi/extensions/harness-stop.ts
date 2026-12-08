@@ -2,9 +2,9 @@
 //
 // agent_before_settle 是 final actionable boundary——
 //   1. 工作区有未提交变更 且 verify.sh 非全绿 → 注入"不要声称完成"警告
-//   2. .harness/tasks/current.md 有未勾选的 Human Confirmation → 注入提醒
-//      （2026-11-30 与 HC-GATE 对齐：HC 节内勾选但无「用户回复：」证据同样计待人工——
-//       模板侧仅查 `- [ ]` 会漏计伪勾选，本仓口径为准，见 tests T14 防线）
+//   2. .harness/tasks/current.md 有待人工项 → 注入提醒
+//      （2026-12-08 单源化：判定复用 scripts/tasklist.sh——与 harness-status 同一实现，
+//       与 guard/deliver 同口径；旧内联解析是第四处实现=漂移源，同 fingerprint.sh 教训）
 // 返回 custom_message（进 LLM 上下文）+ continue: true 请求一轮续跑，模型据此继续修复而非虚报完成。
 //
 // 警告分两类，续跑策略不同（2026-11-21 修订）：
@@ -32,7 +32,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -153,28 +153,14 @@ export default function (pi: ExtensionAPI) {
       verify_unclean = verdict !== "pass";
     }
 
-    if (existsSync(".harness/tasks/current.md")) {
-      try {
-        const lines = readFileSync(".harness/tasks/current.md", "utf8").split(/\r?\n/);
-        let inHC = false;
-        for (const l of lines) {
-          if (/^#{1,3}\s*Human Confirmation/i.test(l)) {
-            inHC = true;
-            continue;
-          }
-          if (/^#/.test(l)) inHC = false;
-          if (/^- \[ \]/.test(l)) {
-            human_pending = true;
-            break;
-          }
-          if (inHC && /^- \[[xX]\]/.test(l) && !/用户回复[:：]\s*\S/.test(l)) {
-            human_pending = true;
-            break;
-          }
-        }
-      } catch {
-        /* 读不了当没有 */
-      }
+    // HC 待人工判定复用 tasklist.sh 单一实现（2026-12-08 单源化，删原内联解析）；
+    // 毫秒级同步调用同 fingerprint 先例（异步化教训只针对分钟级全量 verify）。
+    try {
+      const tl = execFileSync("bash", ["scripts/tasklist.sh"], { encoding: "utf8" });
+      const m = tl.match(/^pending=(\d+)/m);
+      human_pending = !!m && Number(m[1]) > 0;
+    } catch {
+      /* 跑不起来视为无待人工（提醒侧不误报；闸门侧 deliver 硬判兑底） */
     }
 
     // 需人工项已提醒过且 verify 绿 → 不再打扰（等人工，不重复刷屏）

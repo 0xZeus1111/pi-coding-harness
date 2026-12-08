@@ -11,6 +11,7 @@
 - verify：`--quiet` 全静默（汇总/失败/空命令/空矩阵告警均抑制，只留退出码；harness-stop 只依赖退出码，向后兼容）
 - deliver：HC 机械校验与 append-only 合规前置至 1/6（fail-fast：审批不全不再先烧全量 verify/baseline）
 - checks.tsv：harness-test 移末行并标 `mode=cache`——指纹命中收口秒级；缓存键含 HEAD 哈希，工具链升级后 `--no-cache` 强制跑一次
+- harness-stop：待人工判定复用 scripts/tasklist.sh 单一实现（删内联第四处 HC 解析，提醒语义不变）；README 同步修正 HC 三实现口径声明
 
 ### Added
 - deliver 2/6 可选构建面：`.harness/build-step.sh` 钩子（纯注释=未启用；消费者项目自填重构建/预热命令；失败=阻塞并打印末尾 5 行；缩进命令同样算启用）

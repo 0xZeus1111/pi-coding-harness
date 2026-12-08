@@ -134,4 +134,4 @@ bash scripts/deliver.sh         # 收口：一条命令 = verify + 回归对比 
 
 1. 提 Issue 说明场景与期望行为（缺陷类请先附 `bash scripts/verify.sh` 输出）。
 2. Fork 后改码，跑 `bash tests/harness_test.sh` 全绿（本仓纪律同样适用：改行为先写会红的测试）。
-3. 提 PR，一句话说明改了什么、为什么；消费者升级时需知的行为断点同步在 [`CHANGELOG.md`](CHANGELOG.md) 追加一行（append-only）。合并标准：不引入假绿（恒 0 通过 / 静默跳过 = REJECT）——本仓自己的门槛：25 组测试（T1–T25）钉住每个闸门的真实行为，含防假绿反例；HC 判定口径在 status（tasklist.sh 单源）/ guard / deliver 三处**同语义**，测试钉死禁止实现漂移。
+3. 提 PR，一句话说明改了什么、为什么；消费者升级时需知的行为断点同步在 [`CHANGELOG.md`](CHANGELOG.md) 追加一行（append-only）。合并标准：不引入假绿（恒 0 通过 / 静默跳过 = REJECT）——本仓自己的门槛：25 组测试（T1–T25）钉住每个闸门的真实行为，含防假绿反例；HC 判定口径在 tasklist.sh（status/stop 共用单实现）/ guard / deliver 三处**同语义**，测试钉死禁止实现漂移。
