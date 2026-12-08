@@ -1,0 +1,48 @@
+{
+  "name": "pi-coding-harness",
+  "version": "0.1.0",
+  "description": "Unofficial quality-gate harness template for the pi coding agent — verification gates (exit 0 = done, not the agent's word), approval trails, guardrail memory, tool-call interception. Language-neutral.",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "coding-agent",
+    "harness",
+    "quality-gate",
+    "verification",
+    "tdd",
+    "spec-driven",
+    "guardrails"
+  ],
+  "license": "MIT",
+  "author": "0xZeus1111",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0xZeus1111/pi-harness.git"
+  },
+  "homepage": "https://github.com/0xZeus1111/pi-harness#readme",
+  "bugs": {
+    "url": "https://github.com/0xZeus1111/pi-harness/issues"
+  },
+  "pi": {
+    "extensions": ["./.pi/extensions/*.ts"],
+    "skills": ["./.pi/skills"],
+    "changelogPath": "./CHANGELOG.md"
+  },
+  "files": [
+    ".pi",
+    "scripts",
+    "tests",
+    ".harness",
+    "tools",
+    "AGENTS.md",
+    "README.md",
+    "USAGE.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    ".gitignore",
+    "assets"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

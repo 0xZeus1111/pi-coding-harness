@@ -52,6 +52,8 @@ $ bash scripts/deliver.sh
 
 ## 安装（3 步，clone 即跑）
 
+> 快速预览（仅扩展+skills，非完整模板）：`pi install npm:pi-coding-harness`。闸门/审批/记忆的完整闭环需按下面拷入安装（模板价值在整套流程层，不只是扩展）。
+
 ```bash
 cd <你的项目>
 cp -r <pi-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份合并，勿覆盖
