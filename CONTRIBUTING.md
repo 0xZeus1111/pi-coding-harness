@@ -9,7 +9,7 @@ Thanks for taking the time! (中文社区见 README「贡献」一节，规则�
 2. **Fork → branch → change → PR.** Keep each PR to one coherent batch; the commit(s) should include
    code, docs, and rule updates together (no dangling changes across PRs).
 3. **Tests are not optional.** This repo holds itself to its own invariants: a behavioral change
-   starts with a test that goes red first (T1–T25 live in `tests/harness_test.sh`). CI runs
+   starts with a test that goes red first (the T-group tests live in `tests/harness_test.sh`). CI runs
    `bash scripts/verify.sh` — the same gate the harness ships.
 
 ## Merge bar (what gets a PR rejected)

@@ -18,9 +18,9 @@ The GIF is a real recording, not a scripted demo: real model calls, real gate bl
 
 ## What you get
 
-- **False "done" gets blocked**: closing a task runs one command through six gates (approval pre-check → build → full verification → regression diff → fingerprint → verdict); any red blocks delivery. If the agent forgets, a pre-stop hook verifies anyway. Every command in the report is yours to re-run and audit.
+- **False "done" gets blocked**: closing a task runs one command through six gates in fail-fast order; any red blocks delivery (gate list and real output: walkthrough in [USAGE.md](USAGE.md) §2.3, Chinese). If the agent forgets, a pre-stop hook verifies anyway. Every command in the report is yours to re-run and audit.
 - **Forgetting rules / taking shortcuts gets hard**: verification state is injected into every turn, 8 skills follow fixed steps, forbidden commands are rejected at `tool_call` time; source edits stay blocked until the confirmation checklist is fully answered (HC-GATE).
-- **Pitfalls become gates**: say "记坑" (log the pit) and it's stored in five fields (symptom / root cause / fix / Detection / blast radius); the Detection command auto-registers into the verification matrix — the same pit recurring is a process failure, not an overtime failure.
+- **Pitfalls become gates**: say "记坑" (log the pit) and it's stored in five fields (definitions single-sourced in the `scripts/memory.sh` header); the Detection command auto-registers into the verification matrix — the same pit recurring is a process failure, not an overtime failure.
 - **High-risk deliveries get independent acceptance**: read-only qa and code-reviewer subagents cross-check "self-report vs evidence" — the producer is never the acceptor.
 
 Four defense layers against four structural defects (rule forgetting / constraint evasion / self-review failure / false completion). Full mechanics: [docs/design.md](docs/design.md) (Chinese); step-by-step walkthrough: [USAGE.md](USAGE.md) (Chinese).
@@ -47,7 +47,7 @@ Installer guarantees in detail, the full first-task walkthrough, troubleshooting
 
 ## Why trust these gates
 
-- **27 test groups pin behavior, not vibes**: every gate's blocking and verdict logic has assertions, including anti-fake-green cases (a checker that always exits 0 without doing work must FAIL; HC checks without user-reply evidence must block). One judgment semantics across status/guard/deliver, enforced by tests.
+- **27 test groups pin behavior, not vibes**: every gate's blocking and verdict logic has assertions, including anti-fake-green cases (a checker that always exits 0 without doing work must FAIL; HC checks without user-reply evidence must block). HC judgment: one semantics across tasklist.sh / harness-guard / deliver — the contract lives in the tasklist.sh header; tests pin the single-source hooks.
 - **This repo runs on its own machinery**: every commit passes propose, two approvals, and a green deliver; the CI is three lines — it just runs the full gate suite. What the docs promise is what this repo does daily.
 
 Actual delivery output: walkthrough in [USAGE.md](USAGE.md) §2.
@@ -70,7 +70,7 @@ In one line: a language-agnostic, zero-third-party-dependency constraint layer f
 Human (approvals)   propose ──✋ A1──▶ apply ──✋ A2──▶ archive
                         │
 Soft rules      AGENTS.md + .pi/skills/ (8)          spoken to human & model, forgettable
-Temporal force  .pi/extensions/ (5)                  tool_call blocking / pre-settle checks
+Temporal force  .pi/extensions/ (5)                  tool_call blocking / turn hooks / pre-settle checks
 Hard verdicts   scripts/verify.sh exit codes         facts decide, evidence chain holds
 Independent     qa + code-reviewer (2)               producer ≠ acceptor
 ```
@@ -103,6 +103,8 @@ This defends against unintentional violations, not adversarial behavior: interce
 1. Open an Issue (or use Discussions) with the scenario and expected behavior; for bugs, attach `bash scripts/verify.sh` output.
 2. Fork, change, `bash tests/harness_test.sh` green — this repo's own discipline applies: behavior changes start with a red test.
 3. PR with one line on what and why; user-visible behavior breaks get a [CHANGELOG.md](CHANGELOG.md) line.
+
+Full merge bar and where to ask questions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Design lineage and invariants live in [AGENTS.md](AGENTS.md) — that file is for the agent, this one for humans.
 
