@@ -71,19 +71,19 @@ agent 起草任务规格（`.harness/tasks/current.md`），六段式：背景�
    $ bash scripts/deliver.sh
    == 1/6 审批与合规预检（秒级；不过则不浪费任何构建/测试时间）==
      ✅ 无 current.md（Direct 模式或无需审批）
-     ✅ 无 append-only 声明
+     ✅ 无 append-only 声明（.harness/append-only.txt 空或全注释）
 
-   == 2/6 构建面（可选：.harness/build-step.sh 填入命令即启用）==
-     （未声明构建面：跳过）
+   == 2/6 构建面（可选：.harness/build-step.sh 填入命令即启用，失败=阻塞）==
+     （未声明构建面：跳过——按需填 .harness/build-step.sh，纯注释=未启用）
 
-   == 3/6 验证闸门（单次全量，状态文件复用给 4/6）==
-     ✅ verify：4 项通过 / 0 失败（含 required 检查）
+   == 3/6 验证闸门（单次全量，状态文件复用给 4/6 回归对比）==
+     ✅ verify：4 项通过 / 0 失败
 
-   == 4/6 回归对比（baseline check）==
+   == 4/6 回归对比（baseline check，复用 3/6 状态文件）==
    ==> 无新增回归，交付放行（exit 0）
 
    == 5/6 变更摘要与验证指纹缓存 ==
-     ✅ 验证指纹已缓存
+     ✅ 验证指纹已缓存（.harness/verify-cache，harness-stop 据此去重）
 
    == 6/6 结论 ==
    ==> deliver 通过：可交付（exit 0）

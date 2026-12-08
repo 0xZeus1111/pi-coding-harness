@@ -75,7 +75,7 @@ Hard verdicts   scripts/verify.sh exit codes         facts decide, evidence chai
 Independent     qa + code-reviewer (2)               producer ≠ acceptor
 ```
 
-No single layer suffices: rules get forgotten, so intercept; interception has holes, so exit codes; exit codes prove "done," not "right," so high-risk work gets independent review. Layer responsibilities and mechanics: [docs/design.md](docs/design.md).
+No single layer suffices — the argument, layer responsibilities, and mechanics live in [docs/design.md](docs/design.md) (that diagram is the canonical copy; change it there).
 
 ## FAQ
 
