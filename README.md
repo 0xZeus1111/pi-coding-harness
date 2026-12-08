@@ -75,12 +75,12 @@ cp -r pi-coding-harness/. .      # 已有 AGENTS.md / .pi/ 请先备份合并，
    go-test	go test ./...
    lint	npm run lint
    ```
-2. **可选调整** `.harness/required-files.txt`（TDD 必交文件）与 `.harness/forbidden.txt`（禁区命令）。
+2. **可选微调**——对 pi 说："把验收测试目录加进必交清单" / "把 `terraform apply` 加进禁区"（agent 写 `.harness/required-files.txt` / `.harness/forbidden.txt`，你确认）。
 3. **重启 pi 会话**（需 pi ≥1.5.2 的 `tool_call` / `agent_before_settle` 事件契约）——扩展自动加载，每轮注入 harness 状态（验证项数 / 基线 / 未勾项）。
 
-推荐第 4 步：`pi install npm:pi-subagents`——不装则 qa / code-reviewer 独立验收层只是文档（见 USAGE 5.5）。
+推荐第 4 步（终端里跑，属 pi 会话外动作）：`pi install npm:pi-subagents`——不装则 qa / code-reviewer 独立验收层只是文档（见 USAGE 5.5）。
 
-验证装好了：`bash tests/harness_test.sh`（临时工程里跑通全链路）→ 通过即生效。
+验证装好了——对 pi 说："跑一下 harness 自测"（agent 执行 `bash tests/harness_test.sh` 并回报）→ 通过即生效；想亲手抽查，跑同一条命令即可。
 
 ## 第一次闭环（日常就这三下）
 
@@ -119,7 +119,7 @@ cp -r pi-coding-harness/. .      # 已有 AGENTS.md / .pi/ 请先备份合并，
 3. **不陪猜循环**——黑盒失败（空响应/超时）猜 ≥2 轮即停，转 instrumentation 工具化取证。
 4. **回滚有出口**——中途改崩了？`/restore` 列回合、确认即回退，不必手工抢救工作区。
 5. **收口一条命令**——`deliver.sh`：verify + 回归对比 + 审批校验 + 本单 Diagnostics 声明，缺一阻塞。
-6. **坑升级为闸门**——踩到的坑 `memory.sh` 五段式入库，Detection 自动注册进 verify：**同一坑第二次踩，是流程事故**，不再是加班事故。
+6. **坑升级为闸门**——你说一声"记坑"，agent 把坑五段式入库 `memory.sh`，Detection 自动注册进 verify：**同一坑第二次踩，是流程事故**，不再是加班事故。
 
 ## 原理：四层防线一张图
 
