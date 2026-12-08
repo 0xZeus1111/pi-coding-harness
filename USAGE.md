@@ -19,7 +19,14 @@ git clone https://github.com/0xZeus1111/pi-coding-harness.git
 bash pi-coding-harness/tools/install.sh /path/to/你的项目
 ```
 
-安装器按白名单拷机构文件（scripts / .pi / .harness 起步配置 / tests 验收套件 / USAGE / AGENTS），**既有文件永不覆盖**：已有 AGENTS.md 会把模板规约并存为 AGENTS.harness.md 供人工合并；`.gitignore` 只追加运行态三行（baseline / verify-cache / checkpoints），你的既有内容一字不动；验证矩阵是起步版（机构自检项），memory.tsv 从空开始——模板仓的踩坑记录属于模板仓，你的坑由"记坑"自己长出来。重复执行安全（幂等）；非 git 仓库直接拒绝。想手工拣选可对照 `tools/install.sh`，但不要用 `cp -r` 全拷：它会覆盖你的 README/LICENSE/package.json。前提条件：项目是 git 仓库；pi 版本 ≥1.5.2（状态注入、禁区拦截、停下前验证依赖 `tool_call` 与 `agent_before_settle` 两个事件）；跑 `.ts` 扩展的语法检查需要 node ≥22.6。
+安装器按白名单只拷机构文件（scripts / .pi / .harness 起步配置 / tests 验收套件 / USAGE / AGENTS），保证四条：
+
+- **既有文件永不覆盖**：已有 AGENTS.md 时，模板规约并存为 `AGENTS.harness.md`，供你人工合并
+- **`.gitignore` 只追加**运行态三行（baseline / verify-cache / checkpoints），你的既有内容一字不动
+- **考卷与记忆从零开始**：验证矩阵是起步版（只含机构自检项），memory.tsv 为空——模板仓的踩坑记录属于模板仓，你的坑由"记坑"自己长出来
+- **重复执行安全**（幂等）；非 git 仓库直接拒绝
+
+前提：git 仓库、pi ≥1.5.2、node ≥22.6（仅 `.ts` 语法闸门需要）。
 
 **然后重启 pi 会话。** 五个扩展自动加载。生效后你会注意到一个直观变化：每轮对话开头出现一段 harness 状态块，写着验证矩阵几项、基线快照时间、当前任务还剩几个未勾选项。这个状态块就是"规则遗忘"的解药：规则不再只躺在文件里等 agent 想起来，而是每轮推送到它眼前。
 
