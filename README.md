@@ -75,7 +75,7 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 独立验收层    qa + code-reviewer 子代理（2 个）    产出者不等于验收者
 ```
 
-任何一层单独都不充分：规则会被遗忘，所以要机械拦截；拦截有洞，所以要退出码硬判；硬判只保"做了"不保"做对了"，所以高风险交付要独立评审。分层职责与机制细节：[docs/design.md](docs/design.md)。
+任何一层单独都不充分——这个论证、各层职责与机制细节在 [docs/design.md](docs/design.md)（本图以 design.md 为唯一出处，改动以那边为准）。
 
 ## 常见问题
 
