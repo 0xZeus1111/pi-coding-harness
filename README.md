@@ -14,7 +14,7 @@
 
 > 🧭 完整新手手册见 [`USAGE.md`](USAGE.md)（安装 → 配置 → 日常流程 → FAQ）。本文只讲到你能跑起来、并看懂它凭什么可信。
 
-![真实 pi agent 会话实录：提需求 → agent 复现红 → HC 证据 → 修复 → deliver 拦截自愈 → 全绿 → commit+归档 → 证据化汇报（60s，模型真实调用）](assets/demo.gif)
+![真实 pi agent 会话实录：提需求 → agent 复现红 → HC 证据 → 修复 → deliver 拦截自愈 → 全绿 → commit+归档 → 证据化汇报（实测 31s，模型真实调用）](assets/demo.gif)
 
 > GIF 由 `tools/record-demo.sh` 实录生成（真实模型调用、真实闸门拦截；重录内容随 agent 行为变化——诚实性纪律见脚本头注释）。
 
@@ -58,18 +58,19 @@ $ bash scripts/deliver.sh
 
 以上为示例项目（3 列 checks.tsv）内 agent 收口时的实跑输出（非你要敲的命令，但可独立复跑验证），仅省略 git 文件列表行。顺序本身就是优化：审批/合规是纯文本判定，秒级前置——旧版先烧分钟级全量闸门才被审批拦下，回灌后不过预检不浪费任何构建/测试时间（2026-12-04 消费者项目实测依据，2026-12-08 回灌上模）。第 1 步是这套 harness 的性格：Agent 在规格里勾了 `[x]` 但拿不出「用户回复：」证据 → **判自勾，阻塞交付**。拦截靠的是机械校验，不是叮嘱。
 
-文字版 transcript 与 GIF 同源，保留作可读性/无障碍兑底。
+上一节的 console 输出即收口环节的文字兜底；会话实录不设单独文字版——agent 行为每次录制都不同，钉死「文字版」反而是假兜底。
 
 ## 安装（3 步，clone 即跑）
 
 > 快速预览（仅扩展+skills，非完整模板）：`pi install npm:pi-coding-harness`。闸门/审批/记忆的完整闭环需按下面拷入安装（模板价值在整套流程层，不只是扩展）。
 
 ```bash
+git clone https://github.com/0xZeus1111/pi-coding-harness.git
 cd <你的项目>
-cp -r <pi-coding-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份合并，勿覆盖
+cp -r pi-coding-harness/. .      # 已有 AGENTS.md / .pi/ 请先备份合并，勿覆盖
 ```
 
-1. **填验证矩阵** `.harness/checks.tsv`——每行 `检查名<TAB>命令`，这是你的考卷：
+1. **配验证矩阵**——对 pi 说："读我项目的技术栈和测试命令，把 `.harness/checks.tsv` 考卷填好"（agent 起草、你逐项确认：考卷属 `.harness/` 配置，按纪律必须你点头）。典型行：
    ```
    go-test	go test ./...
    lint	npm run lint
@@ -141,7 +142,7 @@ cp -r <pi-coding-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份�
 
 ## Roadmap
 
-- [x] 首次运行实录 GIF（`assets/demo.gif`：真实 agent 会话，`tools/record-demo.sh` 可复录；文字 transcript 保留作无障碍兑底）
+- [x] 首次运行实录 GIF（`assets/demo.gif`：真实 agent 会话，实测 31s，`tools/record-demo.sh` 可复录；收口环节文字兜底见"10 秒看效果"）
 - [x] English README（[`README.en.md`](README.en.md)；USAGE.md 暂仅中文）
 - [ ] 开箱即用模板集：go / node / python 三套 checks.tsv 起点
 - [ ] 示例项目：一个仓库演示 propose → apply → archive 全链路
@@ -151,4 +152,4 @@ cp -r <pi-coding-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份�
 
 1. 提 Issue 说明场景与期望行为（缺陷类请先附 `bash scripts/verify.sh` 输出）。
 2. Fork 后改码，跑 `bash tests/harness_test.sh` 全绿（本仓纪律同样适用：改行为先写会红的测试）。
-3. 提 PR，一句话说明改了什么、为什么；消费者升级时需知的行为断点同步在 [`CHANGELOG.md`](CHANGELOG.md) 追加一行（append-only）。合并标准：不引入假绿（恒 0 通过 / 静默跳过 = REJECT）——本仓自己的门槛：25 组测试（T1–T25）钉住每个闸门的真实行为，含防假绿反例；HC 判定口径在 tasklist.sh（status/stop 共用单实现）/ guard / deliver 三处**同语义**，测试钉死禁止实现漂移。
+3. 提 PR，一句话说明改了什么、为什么；消费者升级时需知的行为断点同步在 [`CHANGELOG.md`](CHANGELOG.md) 追加一行（append-only）。合并标准：不引入假绿（恒 0 通过 / 静默跳过 = REJECT）——本仓自己的门槛：26 组测试（T1–T26）钉住每个闸门的真实行为，含防假绿反例；HC 判定口径在 tasklist.sh（status/stop 共用单实现）/ guard / deliver 三处**同语义**，测试钉死禁止实现漂移。

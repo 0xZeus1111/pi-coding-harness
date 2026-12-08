@@ -858,5 +858,34 @@ rm -f .harness/build-step.sh .t25-built .t25-ran .t25-indent
 bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 无 build-step.sh 应跳过构建面（存量消费者零改动兼容）"; exit 1; }
 echo "  ✅ PASS deliver-fail-fast-order"
 
+echo "== T26: npm 发布白名单覆盖全部 .harness 配置（发布物卫生，审计 P1-2 回灌）=="
+# files 白名单对 ignore 规则优先（.npmignore 实测无效），显式枚举是唯一可信源；
+# 新增配置文件忘进白名单 = 消费者拿不到整套闸门配置且无任何报错。
+if command -v node >/dev/null 2>&1; then
+  node -e '
+  const fs=require("fs"),path=require("path");
+  const root=process.argv[1];
+  const files=JSON.parse(fs.readFileSync(path.join(root,"package.json"))).files||[];
+  const skip=/^(baseline|checkpoints|verify-cache.*|current\.md|archive)$/;
+  let missing=[];
+  for(const d of [".harness",".harness/tasks"]){
+    for(const f of fs.readdirSync(path.join(root,d),{withFileTypes:true})){
+      if(!f.isFile()||skip.test(f.name))continue;
+      if(!files.includes(d+"/"+f.name))missing.push(d+"/"+f.name);
+    }
+  }
+  if(missing.length){console.error("  白名单缺失: "+missing.join(", "));process.exit(1)}
+  ' "$ROOT" || { echo "  ❌ FAIL .harness 配置未全覆盖进 package.json files（新增配置必须同步白名单）"; exit 1; }
+  # 反向钉：运行时态不得在 files 枚举里（防白名单退回整目录 ".harness"）
+  node -e '
+  const fs=require("fs"),path=require("path");
+  const files=JSON.parse(fs.readFileSync(path.join(process.argv[1],"package.json"))).files||[];
+  if(files.includes(".harness")){console.error("  files 退回整目录 .harness：本地态会随发布物漏出");process.exit(1)}
+  ' "$ROOT" || { echo "  ❌ FAIL files 禁止整目录收录 .harness"; exit 1; }
+  echo "  ✅ PASS npm-files-harness-coverage"
+else
+  echo "  （无 node 环境：跳过发布白名单覆盖探针）"
+fi
+
 echo
 echo "== 全部测试通过 =="

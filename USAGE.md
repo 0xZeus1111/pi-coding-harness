@@ -34,9 +34,12 @@
 把模板目录里的**所有内容**拷到你的项目根目录——这是少数没法外包的动作之一（此时还没有加载 harness 的 pi 会话）；不想敲命令，让任意已有 pi 会话帮你拷也行：
 
 ```bash
+git clone https://github.com/0xZeus1111/pi-coding-harness.git   # 或直接下载模板 zip
 cd <你的项目>
-cp -r ~/Downloads/pi-harness/. .
+cp -r pi-coding-harness/. .
 ```
+
+> 🧹 拷入后 `.harness/tasks/archive/` 里是模板自身的开发台账（历史规格），可删——你的任务只写 `.harness/tasks/current.md`，别把归档误认成自己的工作流状态（npm 包已不含 archive）。
 
 然后**重启 pi 会话**（关掉重开，需 pi ≥1.5.2）——AGENTS.md 和扩展才会加载。
 
@@ -264,6 +267,8 @@ bash scripts/memory.sh list
 | "实现" / "加个功能" | implement-feature | 方案已批后走 TDD 红绿重构；High-risk 自动加 code-reviewer 评审 |
 | 并行 / 高风险 / 跨会话 | plan-execute | 纵向切片 + wave 纪律（写集不重叠 / 检查实际 diff，不信任代理报告） |
 | 架构深化评估 | improve-codebase-architecture | **仅人触发**（disable-model-invocation），产出评估不实施 |
+
+（触发表 7 行 = 8 个 skill：review 行含 review + code-review-expert 两个。）
 
 ### agent 跑的（shell 命令——你可随时亲手复跑抽查）
 

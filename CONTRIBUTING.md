@@ -27,4 +27,4 @@ Thanks for taking the time! (中文社区见 README「贡献」一节，规则�
   **language-neutral and dependency-free** (a lint gate enforces exactly that — `lang-neutral` in
   `.harness/checks.tsv`).
 - Style: `feat:` / `fix:` / `docs:` / `chore:` subject ≤ 72 chars; detail in the body.
-- Questions? Open an issue with the `question` label.
+- Questions? Use [Discussions](https://github.com/0xZeus1111/pi-coding-harness/discussions) — the issue tracker is for bugs and proposals only (blank issues disabled).
