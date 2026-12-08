@@ -139,13 +139,25 @@ bash tests/harness_test.sh
 
 ---
 
-## 3. 日常开发：完整流程走一遍
+## 3. 日常开发：你做什么，agent 做什么
 
-下面以"给一个 Go 项目加一个登录接口"为例。**每一步该做什么、会看到什么**都写出来了。
+**日常界面是对话，不是命令行。** verify/deliver/snap 这些命令是 agent 按 AGENTS.md 纪律自动执行的——你基本不会、甚至根本不需要亲手敲。你真正要做的只有三个动作：**提需求、审批、读报告**。
 
-### 第 1 步：想清楚需求（propose）
+### 3.1 你做的三件事
 
-**让 AI 起草，你审核**——直接对 pi 说 **"propose"**（或"写方案/规划一下"），它会自动用 `propose` skill 起草任务规格，写到 `.harness/tasks/current.md`，并停在 propose 段等你审批。
+1. **提需求**（自然语言）：复杂任务先说 `propose` 起草规格；小修直接说（"calc.sh 把 2+3 算成了 -1，修掉并交付"）。
+2. **两道审批**：
+   - **审批 1（开工前）**：agent 停在规格末尾的 Human Confirmation 清单——你逐条回复（"同意 / 改成…"），它才会把勾选附上「用户回复：…」证据。**没你回复，它改源码会被 HC-GATE 拦下**。
+   - **审批 2（交付时）**：读 agent 的交付汇报（四段结构：已完成 / 修改文件 / 真实执行的验证 / 未能完成项），验收或打回。
+3. **存疑时抽查**：所有闸门命令独立可复跑——你自己跑一条 `bash scripts/deliver.sh`，看输出和 agent 汇报是否一致。**汇报能被字节级对账，这才是"不用信 agent"的底气。**
+
+### 3.2 agent 内部做什么（流程走查——你不用做任何事）
+
+下面仍以"给一个 Go 项目加一个登录接口"为例。每一步都是 **agent 的动作** + 你会在对话里看到什么。看懂这些，你才能读报告、知道该盯哪。
+
+**① propose——起草规格，停等审批 1**
+
+**让 AI 起草，你审核**——你说 **"propose"**（或"写方案/规划一下"），agent 自动用 `propose` skill 起草任务规格，写到 `.harness/tasks/current.md`，并停在 propose 段等你审批（审批 1 = 3.1 里的"逐条回复"）。
 
 **你审核时不用通读全文**，只盯规格末尾的 **Human Confirmation（待人工确认）** 区 + Scope 的"不允许改什么"，以及行为变更必填的 **Diagnostics（诊断面）** 节：
 
@@ -155,7 +167,7 @@ bash tests/harness_test.sh
 
 > 🔑 为什么不是人写？AI 起草快、格式不会漏；人只确认"假设"就等于确认了需求——**审核从通读降维成确认清单**。
 
-### 第 2 步：拍基线快照（改代码前！）
+**② 拍基线快照（改代码前，agent 自己跑）**
 
 ```bash
 bash scripts/baseline.sh snap
@@ -165,15 +177,15 @@ bash scripts/baseline.sh snap
 
 > 输出类似：`==> baseline 快照已保存：3 项检查（HEAD: abc1234）`
 
-### 第 3 步：让 pi 写代码
+**③ 写代码（TDD：先红 → 实现 → 绿）**
 
-让 pi 按任务规格开发。**关键要求**（AGENTS.md 会约束它）：
+让 agent 按任务规格开发。**关键要求**（AGENTS.md 会约束它）：
 
 - 先写测试（TDD：先红 → 实现 → 绿）
 - 改完跑验证，报**真实执行结果**，不报口头总结
 - 遵守 `.harness/architecture.md` 的架构规约
 
-### 第 4 步：跑验证闸门
+**④ 验证闸门（"完成"的判定）**
 
 ```bash
 bash scripts/verify.sh
@@ -190,9 +202,9 @@ bash scripts/verify.sh
 
 看到 `❌` 就是没过，输出会告诉你哪项挂了、为什么。**修到全绿为止。**
 
-> 新手最容易犯的错：看到 `❌` 就想直接说"完成了"。**不行**——全绿（exit 0）才算完成。
+> agent 同样不能拿口头总结冒充完成——没全绿就想收尾，harness-stop 会当场注入警告强制它继续修（见第 5 节）。
 
-### 第 5 步：检查有没有把东西改坏
+**⑤ 回归对比（防"改 A 弄坏 B"）**
 
 ```bash
 bash scripts/baseline.sh check
@@ -206,7 +218,7 @@ bash scripts/baseline.sh check
 
 就安全。如果看到 `==> 新增 FAIL 项，阻塞交付`——说明你把之前能过的检查弄挂了，回去修。
 
-### 第 6 步：一条命令收尾
+**⑥ 一条命令收尾（deliver = agent 的"完成判据"）**
 
 ```bash
 bash scripts/deliver.sh
@@ -214,7 +226,7 @@ bash scripts/deliver.sh
 
 它会依次做 1/6 审批与合规预检（Human Confirmation 机械校验含勾选的「用户回复」证据与 **Diagnostics 声明存在性**，缺节/空节即阻塞；含 append-only 合规——纯文本判定秒级前置，不过则不浪费后续构建/测试时间）、2/6 构建面（可选：消费者项目把重构建/预热命令填进 `.harness/build-step.sh`，失败=阻塞，纯注释/缺省=跳过）、3/6 验证闸门、4/6 回归对比、5/6 变更摘要，全过后写验证指纹缓存（harness-stop 据此免重复全量）。全过就是真的可以交付了。
 
-### 第 7 步：提交
+**⑦ 提交（agent 执行，审批 2 通过后）**
 
 ```bash
 git add -A
@@ -223,9 +235,9 @@ git commit -m "feat: 实现登录接口"
 
 > 纪律：**同一批变更一次 commit**（代码 + 文档 + 配置一起），别让变更悬空。
 
-### 第 8 步（踩了坑才做）：记错题本
+**⑧ 记错题本（踩了坑才有这步）**
 
-如果开发中踩了坑（尤其**同一个坑第二次**踩到），记一笔：
+agent 踩了坑（尤其**同一个坑第二次**踩到）时，你说一句"记坑"，它执行：
 
 ```bash
 bash scripts/memory.sh add \
@@ -260,7 +272,7 @@ bash scripts/memory.sh list
 | 并行 / 高风险 / 跨会话 | plan-execute | 纵向切片 + wave 纪律（写集不重叠 / 检查实际 diff，不信任代理报告） |
 | 架构深化评估 | improve-codebase-architecture | **仅人触发**（disable-model-invocation），产出评估不实施 |
 
-### 你跑的（shell 命令）
+### agent 跑的（shell 命令——你可随时亲手复跑抽查）
 
 | 命令 | 什么时候用 | 做什么 |
 |---|---|---|
@@ -300,8 +312,8 @@ pi install npm:pi-subagents
 
 ## 6. 新手常见问题
 
-**Q: 我忘了拍 baseline snap 就改了代码？**
-→ `baseline check` 会提示 `先运行 baseline snap`。但这时拍的快照包含你已改的代码，对比意义就弱了。**下次记得改前先 snap。**
+**Q: agent 改代码前没拍 baseline snap？**
+→ deliver 4/6 会拦下提示先拍；但事后补拍的快照包含已改代码，对比意义就弱了——AGENTS 纪律要求 agent 改前先拍（阶段 2），没拍你指出即可。
 
 **Q: verify 红了，但我觉得我的代码没错？**
 → 看具体是哪个 `❌`：
@@ -334,20 +346,17 @@ pi install npm:pi-subagents
 - [ ] `bash tests/harness_test.sh` 看到全部通过
 - [ ] 重启 pi
 
-**每次开发**：
-- [ ] 对 pi 说 `propose` 起草任务规格 → 确认 Human Confirmation → 审批 1
-- [ ] `bash scripts/baseline.sh snap`
-- [ ] 让 pi 写代码（TDD：先测试）
-- [ ] `bash scripts/verify.sh` → 全绿
-- [ ] `bash scripts/baseline.sh check` → 无新增回归
-- [ ] `bash scripts/deliver.sh` → 可交付
-- [ ] `git commit`
-- [ ] 踩了坑 → `memory.sh add`
+**每次开发**（你只需这四下）：
+- [ ] 对 pi 提需求（复杂任务先 `propose`）
+- [ ] 审批 1：逐条回复 Human Confirmation 清单（确认前 agent 碰源码会被拦）
+- [ ] 让 agent 干活——它自动拍快照、先写测试、跑闸门、被拦自愈
+- [ ] 审批 2：读交付汇报（四段结构+真实执行证据）；存疑就自己跑 `bash scripts/deliver.sh` 对账
+- [ ] 踩了坑说一声"记坑"，agent 会把五段式记忆入库成闸门
 
 ---
 
 ## 8. 记住这三句话
 
 1. **完成 = verify 全绿（exit 0）**，不是"我说完成了"
-2. **改代码前先 snap，改完必须 check**——防"改 A 弄坏 B"
+2. **agent 改代码前先 snap、改完必须 check**——防"改 A 弄坏 B"（deliver 强制，没拍会被拦）
 3. **踩过才记坑，记了坑就是防线**——`memory.sh add` 的 detection 命令会自动变成 verify 闸门
