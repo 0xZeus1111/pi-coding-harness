@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # harness verify —— 确定性交付闸门（阶段 2 的 Scripts 层）
 #
-# 读三个来源的检查项，逐一执行，退出码硬判：
+# 读三个来源的检查项，逐一串行执行（行序 = 失败暴露速度序：快检查在前、慢检查垫底，
+# 见 .harness/checks.tsv 顺序纪律注释），退出码硬判：
 #   1. .harness/required-files.txt  必选文件/目录（E2E 强制先写用例）
 #   2. .harness/checks.tsv          验证矩阵（每行：检查名<TAB>命令）
 #   3. .harness/memory.tsv          踩坑记忆的 Detection 命令（阶段 3 自动防复发）
 #
 # 用法：
 #   bash scripts/verify.sh           正常输出 + 退出码（0=全绿可交付 / 1=阻塞）
-#   bash scripts/verify.sh --quiet   静默（供扩展调用）
+#   bash scripts/verify.sh --quiet   静默（供扩展调用：全静默，只留退出码）
 #   bash scripts/verify.sh --state   只输出 name<TAB>PASS|FAIL（供 baseline 消费）
 #   bash scripts/verify.sh --no-cache  强制重跑所有 mode=cache 项
 #   bash scripts/verify.sh --test NAME 开聚焦：只跑该检查项，绕过缓存；无匹配 = exit 1
@@ -66,7 +67,7 @@ fp_store() { # $1=name $2=state —— 先清同名旧条目（awk 字段精确�
 #     （gofmt -l . 恒 exit 0、只打印待格式化文件名；这类检查应声明 silent：有输出即失败）
 run_check() {
   local name="$1" cmd="$2" mode="${3:-}"
-  local ok=0 out=""
+  local ok=0
   # cache 命中：跳过执行直接复用上次 PASS（--state 下同样报 PASS；键为内容指纹，局限见头部注释）
   if [ "$mode" = "cache" ] && [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && ensure_fp && [ "$(fp_cached_state "$name")" = "PASS" ]; then
     total=$((total+1)); pass=$((pass+1))
@@ -75,12 +76,20 @@ run_check() {
   fi
   total=$((total+1))
   local t0=$SECONDS
-  if [ "$mode" = "silent" ]; then
-    out=$(bash -c "$cmd" 2>&1)
-    if [ $? -eq 0 ] && [ -z "$out" ]; then ok=1; fi
+  # 首轮捕获输出写临时文件（2026-12-08 回灌：失败详情零重跑裁决，但换掉命令替换）：
+  #   out=$(cmd 2>&1) 是管道，须等所有持写端 fd 的进程关闭才返回——闸门命令若泄漏
+  #   不自行重定向的后台进程，verify 永久挂起；文件变体 bash -c 一退即取 rc，
+  #   孤儿持 fd 不影响返回，失败详情仍零重跑（评审 P2-2，T24 leaky 用例钉）。
+  local outf="" rc
+  outf=$(mktemp "${TMPDIR:-/tmp}/harness-verify.XXXXXX" 2>/dev/null) || outf=""
+  if [ -n "$outf" ]; then
+    bash -c "$cmd" >"$outf" 2>&1; rc=$?
   else
-    bash -c "$cmd" >/dev/null 2>&1 && ok=1
+    bash -c "$cmd" >/dev/null 2>&1; rc=$?
+    # mktemp 失败（极端环境）：silent 判不了输出为空 → fail-safe 不放行，宁可假红不可假绿
+    if [ "$mode" = "silent" ] && [ "$rc" -eq 0 ]; then rc=1; fi
   fi
+  if [ "$rc" -eq 0 ] && { [ "$mode" != "silent" ] || [ ! -s "$outf" ]; }; then ok=1; fi
   [ "${VERIFY_TIMING:-0}" = 1 ] && [ "$QUIET" -eq 0 ] && [ "$STATE" -eq 0 ] && echo "   [$name] $((SECONDS-t0))s" >&2
   # 结果落盘：cache 项 PASS 才记。--state 路径同样落盘——deliver 的"单次 verify --state
   # + baseline check --from"依赖此预热逐项缓存，否则交付主路径永不填缓存（2026-12-03 回灌）
@@ -89,6 +98,7 @@ run_check() {
   fi
   if [ "$STATE" -eq 1 ]; then
     [ "$ok" -eq 1 ] && printf '%s\tPASS\n' "$name" || printf '%s\tFAIL\n' "$name"
+    [ -n "$outf" ] && rm -f "$outf"
     return
   fi
   if [ "$ok" -eq 1 ]; then
@@ -96,14 +106,12 @@ run_check() {
   else
     fail=$((fail+1)); failed_names="$failed_names $name"
     if [ "$QUIET" -eq 0 ]; then
-      echo "❌ $name"
-      if [ "$mode" = "silent" ]; then
-        printf '%s\n' "$out" | sed 's/^/   /' | head -3
-      else
-        bash -c "$cmd" 2>&1 | sed 's/^/   /' | head -3
-      fi
+      echo "❌ ${name}"
+      # 失败详情首轮捕获零重跑（文件已含 stdout+stderr；exit 与 silent 同路径）
+      if [ -n "$outf" ] && [ -s "$outf" ]; then sed 's/^/   /' "$outf" | head -3; fi
     fi
   fi
+  [ -n "$outf" ] && rm -f "$outf"
 }
 
 # guard_empty name —— 结构性假绿防护：检查名存在但命令为空 = FAIL
@@ -116,7 +124,7 @@ guard_empty() {
     printf '%s\tFAIL\n' "$name"
   else
     fail=$((fail+1)); failed_names="$failed_names $name"
-    echo "❌ ${name} （命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
+    [ "$QUIET" -eq 0 ] && echo "❌ ${name} （命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
   fi
 }
 
@@ -169,7 +177,7 @@ fi
 
 # 空矩阵防空转：无任何检查项 = 虚绿不可交付
 if [ "$total" -eq 0 ]; then
-  if [ "$STATE" -eq 0 ]; then
+  if [ "$STATE" -eq 0 ] && [ "$QUIET" -eq 0 ]; then
     echo "❌ 未配置任何检查项（checks.tsv / required-files / memory 均空）——空矩阵虚绿不可交付。请先配置 .harness/checks.tsv"
   fi
   exit 1
@@ -177,9 +185,11 @@ fi
 
 if [ "$STATE" -eq 1 ]; then exit 0; fi
 
-echo "==> verify：$pass 通过 / $fail 失败"
-if [ "$fail" -gt 0 ]; then
-  echo "失败闸门：$failed_names"
-  exit 1
+# --quiet 全静默（供扩展调用）：只留退出码，汇总/失败行均抑制（harness-stop 只依赖退出码）
+if [ "$QUIET" -eq 0 ]; then
+  echo "==> verify：$pass 通过 / $fail 失败"
+  if [ "$fail" -gt 0 ]; then
+    echo "失败闸门：$failed_names"
+  fi
 fi
-exit 0
+exit "$((fail > 0))"

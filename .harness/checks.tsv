@@ -5,6 +5,7 @@
 #   缺省 / exit —— 退出码 0 即通过
 #   silent —— 退出码 0 且 无任何输出才通过（"输出即失败"型检查，如 gofmt -l .）
 #              治"命令退出 0 但没做判断"的假绿；有输出 = FAIL。
+#              零字节判定：纯空行输出也算 FAIL（升级迁移注意单源在 CHANGELOG.md，此处不重复）。
 #   cache —— 确定性检查按内容指纹（scripts/fingerprint.sh 单一实现）复用上次 PASS：
 #              命中即跳过执行（♻️）；FAIL 永不缓存；--no-cache / --test 聚焦 / 非 git 仓一律绕过。
 #              只标：不读 gitignored 产物（dist/生成物）的确定性检查；工具链升级后 --no-cache 强制跑一次。
@@ -15,13 +16,18 @@
 # 慢检查纪律：先 VERIFY_TIMING=1 bash scripts/verify.sh 量化，再动手；
 #   测试行墙钟若是"串行跑 N 个套件/二进制"占大头，并行化发生在**命令内部**
 #   （各工具链自带并行 runner），verify 引擎保持逐项串行——可诊断性优先于 wall 提速
-#   （onchain-mev 2026-11-19 并行引擎实验被回滚的教训）。
+#   （2026-11-19 并行引擎实验被回滚的教训）。
 #
 # 空矩阵防空转：未配置任何检查项时 verify.sh 直接 exit 1（防虚绿）。
 # 空命令防假绿：检查名存在但命令为空时 guard_empty 直接 FAIL（bash -c "" 恒 0）。
+#
+# 顺序纪律（失败暴露速度排序，2026-11-20 裁决）：引擎按行序串行执行，
+#   毫秒级快检查（文件存在性/grep）在前、慢检查垫底——任一闸门红时最快暴露；
+#   确定性慢检查另标 mode=cache，重复全量不重跑墙钟。改行序前先 VERIFY_TIMING=1 量化。
+#   已知例外：引擎三段序固定为 required→checks→memory（跨仓统一契约，单源防漂移），
+#   毫秒级 guardrail 实排在 checks 之后（本段内序才是快→慢）；cache 命中时 harness-test 不再是大头，例外代价可接受。
 
-# ── 本仓库自检闸门（harness 模板仓库自身，check-in 前跑）──
-harness-test	bash tests/harness_test.sh
+# ── 本仓库自检闸门（harness 模板仓库自身，check-in 前跑；行序 = 快→慢，见上方顺序纪律）──
 syntax-bash	sh -c 'for f in scripts/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'	silent
 skill-dir-layout	sh -c 'test -z "$(ls .pi/skills/*.md 2>/dev/null)"'	silent
 skill-has-skillmd	sh -c 'for d in .pi/skills/*/; do [ -f "$d/SKILL.md" ] || { echo "缺 $d/SKILL.md"; exit 1; }; done'	silent
@@ -34,6 +40,9 @@ arch-doc-refs-exist	sh -c 'for f in $(grep -hoE "\.(pi|harness)/[A-Za-z0-9_./-]+
 lang-neutral	sh -c '! grep -iE "cargo|npm |npx|pytest|go test|mvn|gradle" scripts/*.sh'	silent
 # 编辑后诊断回路（T-G1）：.ts 语法检查原语单源在 scripts/diag.sh（harness-diag 扩展同源复用，此处全量兑底）
 syntax-ts	sh -c 'for f in .pi/extensions/*.ts; do bash scripts/diag.sh "$f" || exit 1; done'	silent
+# 全量自测（冷跑数十秒级——裸数值易腐烂，VERIFY_TIMING=1 现测为准；套件判定只依赖 git 可见内容；工具链版本不进缓存键，升级后 --no-cache 跑一次）：
+# 垫底 + cache——内容未变复用上次 PASS，FAIL 永不缓存
+harness-test	bash tests/harness_test.sh	cache
 
 # ── 消费者项目按变更类型启用（Go 示例，导出后按项目替换）──
 # go-test	go test ./...
