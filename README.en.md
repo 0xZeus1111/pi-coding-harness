@@ -66,13 +66,17 @@ In one line: a language-agnostic, zero-third-party-dependency constraint layer f
 
 ## How it's shaped
 
-```
-Human (approvals)   propose ──✋ A1──▶ apply ──✋ A2──▶ archive
-                        │
-Soft rules      AGENTS.md + .pi/skills/ (8)          spoken to human & model, forgettable
-Temporal force  .pi/extensions/ (5)                  tool_call blocking / turn hooks / pre-settle checks
-Hard verdicts   scripts/verify.sh exit codes         facts decide, evidence chain holds
-Independent     qa + code-reviewer (2)               producer ≠ acceptor
+```mermaid
+flowchart TB
+    P["propose"] -- "✋ Approval 1" --> A["apply"] -- "✋ Approval 2" --> R["archive"]
+    subgraph defense["Four defense layers (everything stays inside the cage, each layer backs up the last)"]
+        direction LR
+        L1["Soft rules<br/>AGENTS.md + .pi/skills/ (8)<br/>spoken to human & model, forgettable"]
+        L2["Temporal force<br/>.pi/extensions/ (5)<br/>tool_call blocking / pre-stop checks"]
+        L3["Hard verdicts<br/>scripts/verify.sh exit codes<br/>facts decide, evidence chain holds"]
+        L4["Independent review<br/>qa + code-reviewer (2)<br/>producer ≠ acceptor"]
+    end
+    A --- defense
 ```
 
 This is the compact view. The full diagram (four layers mapped to four defects, with the backstop chain) and the "no single layer suffices" argument live canonically in [docs/design.md](docs/design.md) §2.
