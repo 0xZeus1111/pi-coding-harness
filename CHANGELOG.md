@@ -3,6 +3,9 @@
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
+## 0.1.2 - 2026-12-08
+- 新增 `tools/install.sh` 白名单安装器，替代旧 `cp -r` 全拷（评审发现：全拷会覆盖消费者 README/LICENSE/package.json/.gitignore，且泄入模板私有物与本仓 9 条踩坑记忆——M000 检测在消费者仓开箱必红）。契约：既有文件永不覆盖（已有 AGENTS.md 并存为 AGENTS.harness.md 供人工合并）；.gitignore 只追加运行态三行；验证矩阵下发起步版（机构自检项，harness-test 注释位）；memory 从空开始；非 git 目标拒绝；重跑幂等。新增 T27 钉住该契约（非模板仓自动跳过）；T26/T27 同步改为模板专属探针，消费者仓开箱全绿。README/README.en/USAGE 安装节同步。
+
 ## 0.1.1 - 2026-12-08
 - **0.1.0 发布物携带已知红测试，本版为首个含修复的发布**（独立审计 P0）：0.1.0 tarball/tag 快照早于 CI 可移植性修复——干净 Linux（默认 quotePath）或无全局 git user 的机器上跑文档承诺的验收命令必红。请 0.1.0 用户升级。
 - 发布物卫生：package.json files 白名单对 .harness 改为显式枚举（npm 实测 files 优先于 .npmignore，整目录收录时本地态 baseline/checkpoints/verify-cache 随包漏出）；新增 T26 双向钉防漂移（新配置必进白名单 + 禁退回整目录）

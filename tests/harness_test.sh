@@ -861,7 +861,8 @@ echo "  ✅ PASS deliver-fail-fast-order"
 echo "== T26: npm 发布白名单覆盖全部 .harness 配置（发布物卫生，审计 P1-2 回灌）=="
 # files 白名单对 ignore 规则优先（.npmignore 实测无效），显式枚举是唯一可信源；
 # 新增配置文件忘进白名单 = 消费者拿不到整套闸门配置且无任何报错。
-if command -v node >/dev/null 2>&1; then
+is_template_repo() { command -v node >/dev/null 2>&1 && [ "$(node -p "require('$ROOT/package.json').name" 2>/dev/null)" = "pi-coding-harness" ]; }
+if is_template_repo; then
   node -e '
   const fs=require("fs"),path=require("path");
   const root=process.argv[1];
@@ -884,7 +885,50 @@ if command -v node >/dev/null 2>&1; then
   ' "$ROOT" || { echo "  ❌ FAIL files 禁止整目录收录 .harness"; exit 1; }
   echo "  ✅ PASS npm-files-harness-coverage"
 else
-  echo "  （无 node 环境：跳过发布白名单覆盖探针）"
+  echo "  （非模板仓：跳过发布白名单覆盖探针）"
+fi
+
+echo "== T27: tools/install.sh 消费者白名单安装（永不覆盖既有文件 + 不发模板私有物 + 开箱全绿）=="
+# 背景：旧安装法 cp -r 全拷会覆盖消费者 README/LICENSE/package.json，并泄入模板私有物
+# （assets 648K、CHANGELOG/.github/tools）与本仓踩坑记忆（M000 检测本仓考卷结构，消费者必红）。
+# 模板专属探针：消费者仓不发 tools/（这本身就是白名单断言的一部分），缺失即跳过。
+if [ ! -f "$ROOT/tools/install.sh" ]; then
+  echo "  （非模板仓：无 tools/install.sh，跳过安装器探针）"
+else
+FAKE=$(mktemp -d)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+echo 'my-project README DO-NOT-TOUCH' > "$FAKE/README.md"
+echo 'my own AGENTS KEEP-ME' > "$FAKE/AGENTS.md"
+echo 'custom-ignore' > "$FAKE/.gitignore"
+mkdir -p "$FAKE/.pi/extensions" && echo 'keep-custom' > "$FAKE/.pi/extensions/mine.ts"
+bash "$ROOT/tools/install.sh" "$FAKE" >/dev/null || { echo "  ❌ FAIL 合法 git 仓应安装成功"; rm -rf "$FAKE"; exit 1; }
+grep -q DO-NOT-TOUCH "$FAKE/README.md" || { echo "  ❌ FAIL 不得覆盖消费者既有 README"; rm -rf "$FAKE"; exit 1; }
+grep -q KEEP-ME "$FAKE/AGENTS.md" || { echo "  ❌ FAIL 既有 AGENTS.md 应跳过保原文件"; rm -rf "$FAKE"; exit 1; }
+grep -q keep-custom "$FAKE/.pi/extensions/mine.ts" || { echo "  ❌ FAIL 既有扩展文件不得被动"; rm -rf "$FAKE"; exit 1; }
+for f in scripts/verify.sh .pi/extensions/harness-guard.ts .harness/checks.tsv .harness/memory.tsv .harness/tasks/task-template.md USAGE.md; do
+  [ -e "$FAKE/$f" ] || { echo "  ❌ FAIL 安装缺少 $f"; rm -rf "$FAKE"; exit 1; }
+done
+for junk in CHANGELOG.md package.json assets .github tools README.en.md .harness/tasks/archive LICENSE SECURITY.md; do
+  [ -e "$FAKE/$junk" ] && { echo "  ❌ FAIL 模板私有物 $junk 不应进消费者仓"; rm -rf "$FAKE"; exit 1; }
+done
+# 开箱考卷：模板耦合项不得预置为启用（README.md 引用、harness-test 套件、本仓踩坑记忆）
+grep '^arch-no-claude-residue' "$FAKE/.harness/checks.tsv" | grep -q 'README.md' && { echo "  ❌ FAIL 开箱考卷的残留检查不该扫消费者 README.md"; rm -rf "$FAKE"; exit 1; }
+grep -q '^harness-test' "$FAKE/.harness/checks.tsv" && { echo "  ❌ FAIL harness-test 在消费者仓应默认注释（套件断言模板资产）"; rm -rf "$FAKE"; exit 1; }
+[ -s "$FAKE/.harness/memory.tsv" ] && { echo "  ❌ FAIL 消费者 memory 应从空开始（9 条是本仓历史）"; rm -rf "$FAKE"; exit 1; }
+# .gitignore 追加而非替换：既有内容在 + 运行态行恰一条
+grep -q custom-ignore "$FAKE/.gitignore" || { echo "  ❌ FAIL .gitignore 不得被覆盖"; rm -rf "$FAKE"; exit 1; }
+[ "$(grep -c 'verify-cache' "$FAKE/.gitignore")" = 1 ] || { echo "  ❌ FAIL 运行态 ignore 行应恰一条"; rm -rf "$FAKE"; exit 1; }
+# 非 git 目标拒绝
+NG=$(mktemp -d)
+bash "$ROOT/tools/install.sh" "$NG" >/dev/null 2>&1 && { echo "  ❌ FAIL 非 git 仓应拒绝安装"; rm -rf "$FAKE" "$NG"; exit 1; }
+# 幂等重跑：rc 0 且 ignore 行不翻倍
+bash "$ROOT/tools/install.sh" "$FAKE" >/dev/null || { echo "  ❌ FAIL 重跑应幂等成功"; rm -rf "$FAKE" "$NG"; exit 1; }
+[ "$(grep -c 'verify-cache' "$FAKE/.gitignore")" = 1 ] || { echo "  ❌ FAIL 重跑不得重复追加"; rm -rf "$FAKE" "$NG"; exit 1; }
+# 装完开箱 verify 全绿（通用闸门+空 memory，零红起步）
+( cd "$FAKE" && bash scripts/verify.sh --quiet ) || { echo "  ❌ FAIL 消费者开箱 verify 应全绿"; rm -rf "$FAKE" "$NG"; exit 1; }
+rm -rf "$FAKE" "$NG"
+echo "  ✅ PASS installer-whitelist"
 fi
 
 echo
