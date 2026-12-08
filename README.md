@@ -130,7 +130,12 @@ git clone https://github.com/0xZeus1111/pi-coding-harness.git
 bash pi-coding-harness/tools/install.sh /path/to/你的项目
 ```
 
-这两行是"只有你的手"那一档。安装器按白名单拷贝，只装 harness 机构：scripts、.pi（扩展/skills/agents）、.harness 起步配置、USAGE、AGENTS 规约。**既有文件永不覆盖**：你的 README/package.json 不会被动，已有 AGENTS.md 会把模板规约并存为 AGENTS.harness.md 供你人工合并；验证矩阵下发的是起步版（只含机构自检项），记忆从空开始，开箱闸门全绿。模板私有物（CHANGELOG、assets、CI 配置、本仓踩坑记录）不进你的仓库。可重复执行（幂等）。
+这两行是"只有你的手"那一档。安装器按白名单只装 harness 机构（scripts、.pi、.harness 起步配置、USAGE、AGENTS 规约），四条保证：
+
+- **既有文件永不覆盖**：你的 README/package.json 不会被动；已有 AGENTS.md 时模板规约并存为 `AGENTS.harness.md`，你人工合并
+- **模板私有物不进你的仓**：CHANGELOG、assets、CI 配置、本仓 9 条踩坑记录；验证矩阵是起步版，记忆从空开始，开箱闸门全绿
+- **`.gitignore` 只追加**运行态三行，你的既有内容一字不动
+- **可重复执行**（幂等）；非 git 仓库直接拒绝
 
 > ⚠️ 不建议 `cp -r pi-coding-harness/. .`：它会覆盖你的 README、LICENSE、package.json、.gitignore。想手工拣选，对照 `tools/install.sh` 的白名单。
 
