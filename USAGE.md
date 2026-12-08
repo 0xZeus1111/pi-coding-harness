@@ -11,6 +11,14 @@
 
 判定标准很硬：`bash scripts/verify.sh` 退出码是 0，才叫完成；你说"我完成了"不算。
 
+### 本手册里的三种操作（先分清你在哪一档）
+
+| 档 | 占比 | 长什么样 |
+|---|---|---|
+| **你对 pi 说话** | 日常九成以上 | 提需求、审批、"跑自测"、"记坑"、"回到第 12 回合" |
+| **agent 跑命令** | 以工具调用形式出现在对话里 | verify / deliver / snap / memory.sh——文档里的命令是帮你**理解和事后对账**的，不是让你背 |
+| **只有你的手能做** | 极少数会话外动作 | 拷模板、重启 pi、`pi install`、npm 发布 |
+
 > 为什么不相信"我说完成了"？因为 AI 会**虚报完成**——没跑测试就说测试通过。harness 就是把"完成"从口头判断变成机器判断。
 
 ### 用考驾照来类比
@@ -301,7 +309,7 @@ bash scripts/memory.sh list
 `.pi/agents/` 预置了两个**只读独立验收** agent：`qa`（交叉验证交付自述与闸门）与 `code-reviewer`（独立代码评审）。它们由 **pi-subagents** 扩展调用（pi 原生子代理机制）：
 
 ```bash
-pi install npm:pi-subagents
+pi install npm:pi-subagents   # 终端里跑（会话外动作，属"只有你的手"那一档）
 ```
 
 装好后对 pi 说 "用 code-reviewer 评审这次变更" / "用 qa 交叉验证我的交付"，pi 会通过 `subagent` 工具拉起独立子会话执行。**未安装时这些 agent 文件只是文档**——AGENTS.md 里"用 qa/code-reviewer agent"的指令无法执行。

@@ -73,12 +73,12 @@ cp -r pi-coding-harness/. .     # if you already have AGENTS.md / .pi/, back up 
    go-test	go test ./...
    lint	npm run lint
    ```
-2. **Optionally tune** `.harness/required-files.txt` (TDD must-have files) and `.harness/forbidden.txt` (forbidden commands).
+2. **Optionally fine-tune** — tell pi: "add the acceptance-test directory to the must-have list" / "add `terraform apply` to the forbidden zone" (the agent writes `.harness/required-files.txt` / `.harness/forbidden.txt`; you approve).
 3. **Restart the pi session** (requires pi ≥1.5.2 `tool_call` / `agent_before_settle` event contracts) — extensions load automatically; harness status (check count / baseline / unticked items) is injected every turn.
 
-Recommended step 4: `pi install npm:pi-subagents` — without it the qa / code-reviewer independent-acceptance layer is documentation only (see USAGE 5.5).
+Recommended step 4 (run in your terminal — it lives outside the pi session): `pi install npm:pi-subagents` — without it the qa / code-reviewer independent-acceptance layer is documentation only (see USAGE 5.5).
 
-Want proof it's wired up: `bash tests/harness_test.sh` (runs the full chain inside a throwaway project) → green means live.
+Want proof it's wired up — tell pi: "run the harness self-test" (the agent executes `bash tests/harness_test.sh` and reports back) → green means live; to audit yourself, run the same command.
 
 ## The first closed loop (daily life is just these three moves)
 
@@ -118,7 +118,7 @@ Not a feature catalog — during a bug fix these interlock (user says "fix the b
 3. **No endless guessing loops** — on black-box failures (empty response/timeout), after ≥2 guess-rounds the skill pivots to instrumented evidence-gathering.
 4. **Rollback has an exit** — mid-way breakage? `/restore` lists turns, confirm, rewind. No manual triage.
 5. **One wrap-up command** — `deliver.sh`: verify + regression diff + approval check + this task's Diagnostics declaration; any one missing = blocked.
-6. **Pit → gate** — the pitfall gets a five-part memory.sh entry; its Detection auto-registers into verify: **stepping on the same pit twice is a process incident**, not an overtime incident.
+6. **Pit → gate** — you say "log the pit"; the agent files a five-part memory.sh entry and its Detection auto-registers into verify: **stepping on the same pit twice is a process incident**, not an overtime incident.
 
 ## Principles: four defensive layers, one picture
 
