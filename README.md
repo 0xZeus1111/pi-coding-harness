@@ -66,13 +66,17 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 
 ## 它长什么样
 
-```
-人（审批点）        propose ──✋ 审批1──▶ apply ──✋ 审批2──▶ archive
-                        │
-软约束层      AGENTS.md + .pi/skills/（8 个）      说给人和模型听，会被遗忘
-时序强制层    .pi/extensions/（5 个）              tool_call 拦截 / 回合钩子 / settle 前校验
-字节硬判层    scripts/verify.sh 退出码             事实裁决，证据链改不动
-独立验收层    qa + code-reviewer 子代理（2 个）    产出者不等于验收者
+```mermaid
+flowchart TB
+    P["propose"] -- "✋ 审批 1" --> A["apply"] -- "✋ 审批 2" --> R["archive"]
+    subgraph defense["四层防线（全程关在笼子里，逐层兜底）"]
+        direction LR
+        L1["软约束层<br/>AGENTS.md + .pi/skills/（8 个）<br/>说给人和模型听，会被遗忘"]
+        L2["时序强制层<br/>.pi/extensions/（5 个）<br/>tool_call 拦截 / 停下前补验"]
+        L3["字节硬判层<br/>scripts/verify.sh 退出码<br/>事实裁决，证据链改不动"]
+        L4["独立验收层<br/>qa + code-reviewer 子代理（2 个）<br/>产出者不等于验收者"]
+    end
+    A --- defense
 ```
 
 此图是简版。完整总图（四层防线对四个缺陷、逐层兜底链）与"任何一层单独都不充分"的论证，以 [docs/design.md](docs/design.md) §2 为唯一出处。
