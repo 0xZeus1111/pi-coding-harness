@@ -1,5 +1,9 @@
 # pi Coding Harness
 
+简体中文 | **[English](README.en.md)**
+
+> ⚠️ 面向 pi 编码 agent 的非官方社区 harness 模板——与 earendil-works 无隶属、无背书关系。
+
 **拷进任意编码项目，pi 写的代码从此"能不能算完成"由机器判定，不由它自己说。** 质量下限靠流程兜底，不靠模型自觉——`bash scripts/verify.sh` 退出码为 0 才算交付。
 
 > 🧭 完整新手手册见 [`USAGE.md`](USAGE.md)（安装 → 配置 → 日常流程 → FAQ）。本文只讲到你能跑起来、并看懂它凭什么可信。
@@ -131,10 +135,11 @@ cp -r <pi-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份合并�
 
 ## Roadmap
 
-- [x] 首次运行录屏 GIF（`assets/demo.gif`：安装→四拍拦截→全绿，35s/1.1MB；文字 transcript 保留作兑底）
+- [x] 首次运行实录 GIF（`assets/demo.gif`：真实 agent 会话，`tools/record-demo.sh` 可复录；文字 transcript 保留作无障碍兑底）
+- [x] English README（[`README.en.md`](README.en.md)；USAGE.md 暂仅中文）
 - [ ] 开箱即用模板集：go / node / python 三套 checks.tsv 起点
 - [ ] 示例项目：一个仓库演示 propose → apply → archive 全链路
-- [ ] English README
+- [ ] USAGE.md 英文版
 
 ## 贡献（3 步）
 
