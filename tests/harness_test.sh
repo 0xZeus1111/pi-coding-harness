@@ -675,7 +675,7 @@ out=$(bash scripts/checkpoint.sh snap cjk); CJKT=$(printf '%s' "$out" | sed -n '
 git rm -q 中文文件.txt
 bash scripts/checkpoint.sh restore "$CJKT" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL CJK 路径 restore 应成功"; exit 1; }
 grep -qx 汉 中文文件.txt || { echo "  ❌ FAIL CJK 文件内容应找回"; exit 1; }
-git ls-files | grep -qx 中文文件.txt || { echo "  ❌ FAIL CJK 已跟踪文件应连索引找回"; exit 1; }
+git -c core.quotePath=false ls-files | grep -qx 中文文件.txt || { echo "  ❌ FAIL CJK 已跟踪文件应连索引找回"; exit 1; }
 grep -q 'core.quotePath=false' scripts/checkpoint.sh || { echo "  ❌ FAIL quotePath 防线缺失（默认配置机器上非 ASCII 分类/找回全失配）"; exit 1; }
 rm -f 中文文件.txt
 
