@@ -123,15 +123,18 @@ $ bash scripts/deliver.sh
 
 ## 安装
 
-前提：pi ≥1.5.2（依赖 `tool_call`、`agent_before_settle` 事件），git 仓库一个。
+前提：一个 git 仓库（pi ≥1.5.2，扩展依赖 `tool_call` / `agent_before_settle` 事件；`.ts` 语法检查需 node ≥22.6）。
 
 ```bash
 git clone https://github.com/0xZeus1111/pi-coding-harness.git
-cd <你的项目>
-cp -r pi-coding-harness/. .      # 已有 AGENTS.md / .pi/ 请先备份合并，勿覆盖
+bash pi-coding-harness/tools/install.sh /path/to/你的项目
 ```
 
-这三行是"只有你的手"那一档。装完重启 pi 会话，扩展自动加载，每轮对话注入 harness 状态（验证项数、基线、未勾项）。接下来换成对话：
+这两行是"只有你的手"那一档。安装器按白名单拷贝，只装 harness 机构：scripts、.pi（扩展/skills/agents）、.harness 起步配置、USAGE、AGENTS 规约。**既有文件永不覆盖**：你的 README/package.json 不会被动，已有 AGENTS.md 会把模板规约并存为 AGENTS.harness.md 供你人工合并；验证矩阵下发的是起步版（只含机构自检项），记忆从空开始，开箱闸门全绿。模板私有物（CHANGELOG、assets、CI 配置、本仓踩坑记录）不进你的仓库。可重复执行（幂等）。
+
+> ⚠️ 不建议 `cp -r pi-coding-harness/. .`：它会覆盖你的 README、LICENSE、package.json、.gitignore。想手工拣选，对照 `tools/install.sh` 的白名单。
+
+装完重启 pi 会话，扩展自动加载，每轮对话注入 harness 状态（验证项数、基线、未勾项）。接下来换成对话：
 
 1. **配验证矩阵**。对 pi 说："读我项目的技术栈和测试命令，把 `.harness/checks.tsv` 考卷填好。" 它起草，你逐项确认。考卷属于 `.harness/` 配置，按纪律必须你点头。典型长这样：
    ```
@@ -143,9 +146,7 @@ cp -r pi-coding-harness/. .      # 已有 AGENTS.md / .pi/ 请先备份合并，
 
 推荐第 4 步（终端里跑，属会话外动作）：`pi install npm:pi-subagents`。不装的话，qa 和 code-reviewer 独立验收层只是文档（见 USAGE 5.5）。
 
-快速预览版：`pi install npm:pi-coding-harness` 只带扩展和 skills。闸门、审批、记忆的完整闭环需要按上面的拷入安装，模板的价值在整套流程层，不只是扩展。
-
-> 🧹 拷入后 `.harness/tasks/archive/` 里是模板自身的开发台账（历史规格），可删。你的任务只写 `current.md`，别把归档误认成自己的工作流状态。
+快速预览版：`pi install npm:pi-coding-harness` 只带扩展和 skills。闸门、审批、记忆的完整闭环需要按上面的安装器拷入，模板的价值在整套流程层，不只是扩展。
 
 ## 常见问题
 

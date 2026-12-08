@@ -64,9 +64,12 @@ Above: the agent's real wrap-up output in a demo project (translated for readabi
 
 ```bash
 git clone https://github.com/0xZeus1111/pi-coding-harness.git
-cd <your-project>
-cp -r pi-coding-harness/. .     # if you already have AGENTS.md / .pi/, back up and merge — don't overwrite
+bash pi-coding-harness/tools/install.sh /path/to/your-project
 ```
+
+The installer copies only the harness machinery (scripts, .pi, starter .harness config, USAGE, AGENTS) and **never overwrites existing files**: your README/package.json stay untouched; an existing AGENTS.md gets the template rules merged in alongside as AGENTS.harness.md. `.gitignore` is appended, not replaced. Template-internal artifacts (CHANGELOG, assets, CI config, this repo's pit memories) stay out. Idempotent — safe to re-run.
+
+> ⚠️ Don't `cp -r pi-coding-harness/. .` — it overwrites your README, LICENSE, package.json, .gitignore. To hand-pick, mirror the whitelist in `tools/install.sh`.
 
 1. **Set the verification matrix** — tell pi: "read my project's stack and test commands, fill in `.harness/checks.tsv`" (the agent drafts, you approve each line — exam-paper changes to `.harness/` config require your sign-off by design). Typical lines:
    ```
