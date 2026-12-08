@@ -52,7 +52,7 @@ lint	npm run lint
 
 agent 起草任务规格（`.harness/tasks/current.md`），六段式：背景、需求描述、接口契约、验收标准、Diagnostics、Human Confirmation 清单，并把需要你拍板的问题列成待确认清单（比如"旧调用点一并迁移还是保留兼容层？"）。
 
-两条硬纪律（原理见 [docs/design.md](docs/design.md)）：**需求描述只写 WHAT**，禁带实现层信息；**Diagnostics 节必填**——复现命令、对拍点、日志锚点、降级开关，缺节或空节 deliver 直接阻塞。
+两条硬纪律（原理见 [docs/design.md](docs/design.md)）：**需求描述只写 WHAT**，禁带实现层信息；**Diagnostics 节必填**（要素清单唯一出处 `.harness/tasks/task-template.md`，此处不复述），缺节或空节 deliver 直接阻塞。
 
 ### 2.2 你逐条回复清单（人工审批 1）
 
@@ -104,7 +104,7 @@ agent 起草任务规格（`.harness/tasks/current.md`），六段式：背景�
 
 **复盘**：对 pi 说"用人话讲一遍这次改了什么、为什么、代价是什么"。讲不顺的地方，就是下一个维护者读不懂的地方。
 
-**记坑**：踩了坑说一声"记坑"。agent 以五段式（症状/根因/修法/Detection/影响）写入 `.harness/memory.tsv`，其中 Detection 是可执行命令，自动注册进验证矩阵——同类改动再犯，deliver 直接阻塞。
+**记坑**：踩了坑说一声"记坑"。agent 以五段式（字段定义单源在 `scripts/memory.sh` 头注释）写入 `.harness/memory.tsv`，其中 Detection 是可执行命令，自动注册进验证矩阵——同类改动再犯，deliver 直接阻塞。
 
 ### 2.7 到这里你就知道"完成"是什么意思
 

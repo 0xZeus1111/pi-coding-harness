@@ -10,6 +10,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Dogfooding: CI 就是本仓库自己的验证闸门，不是另写一套 YAML 杂技。
-      # 全部 10 项检查（含 27 组测试 harness_test.sh）跑在 checks.tsv 里，本地 CI 同一入口。
+      # 全部检查都定义在 checks.tsv 里（含完整测试套件 harness_test.sh），本地 CI 同一入口。计数类声明的单点在 README，由 doc-test-count 闸门钉住。
       - name: verify (the gate itself)
         run: bash scripts/verify.sh

@@ -18,9 +18,9 @@ GIF 是一次真实会话的实录，不是演示脚本：模型真实调用、�
 
 ## 你会得到什么
 
-- **虚报完成直接拦住**：收口是一条命令过六道闸（审批预检→构建→全量验证→回归对比→指纹→结论），任何一步红即阻塞；agent 忘了收口，停下前还会被自动补验。报告里每个命令你都能亲手复跑对账。
+- **虚报完成直接拦住**：收口是一条命令按 fail-fast 顺序过六道闸，任何一步红即阻塞（环节与真实输出见 [USAGE.md](USAGE.md) §2.3 走查）；agent 忘了收口，停下前还会被自动补验。报告里每个命令你都能亲手复跑对账。
 - **规则遗忘、抄近路变难**：每轮对话注入验证状态，8 个 skill 按固定步骤走，禁区命令在 `tool_call` 当场拦截；确认清单没答完，源码编辑直接被拦（HC-GATE）。
-- **踩坑变成闸门**：说一声"记坑"，五段式入库（症状/根因/修法/Detection/影响），Detection 命令自动注册进验证矩阵——同一个坑第二次出现是流程事故，不再是加班事故。
+- **踩坑变成闸门**：说一声"记坑"，五段式入库（字段定义单源在 `scripts/memory.sh` 头注释），Detection 命令自动注册进验证矩阵——同一个坑第二次出现是流程事故，不再是加班事故。
 - **高风险交付有独立验收**：qa / code-reviewer 两个只读子代理交叉验证"自述 vs 证据"，产出者不等于验收者。
 
 四条防线兜的是 coding agent 的四个结构性缺陷（规则遗忘 / 约束规避 / 自审失效 / 虚报完成）。完整机制见 [docs/design.md](docs/design.md)，逐句走查见 [USAGE.md](USAGE.md)。
@@ -47,7 +47,7 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 
 ## 凭什么信这套闸门不是摆设
 
-- **27 组验收测试钉的是行为**：每个闸门的拦截与判定都有断言，包括防假绿反例（恒 0 不干活的检查判失败、HC 缺证据判阻塞）。同一判定口径在 status/guard/deliver 三处必须同语义，测试钉死不许漂移。
+- **27 组验收测试钉的是行为**：每个闸门的拦截与判定都有断言，包括防假绿反例（恒 0 不干活的检查判失败、HC 缺证据判阻塞）。HC 判定三实现（tasklist.sh / harness-guard / deliver）同语义，口径契约在 tasklist.sh 头注释，单源挂钩由测试钉住。
 - **本仓库自己就跑在这套机构上**：每次提交都走 propose、两道审批、deliver 全绿；CI 只有三行——跑自己的全量闸门。文档承诺的行为，就是这个仓库每天执行的行为。
 
 收口时的真实输出长什么样，走查在 [USAGE.md](USAGE.md) §2。
@@ -70,7 +70,7 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 人（审批点）        propose ──✋ 审批1──▶ apply ──✋ 审批2──▶ archive
                         │
 软约束层      AGENTS.md + .pi/skills/（8 个）      说给人和模型听，会被遗忘
-时序强制层    .pi/extensions/（5 个）              tool_call 拦截 / settle 前校验
+时序强制层    .pi/extensions/（5 个）              tool_call 拦截 / 回合钩子 / settle 前校验
 字节硬判层    scripts/verify.sh 退出码             事实裁决，证据链改不动
 独立验收层    qa + code-reviewer 子代理（2 个）    产出者不等于验收者
 ```
@@ -103,6 +103,8 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 1. 开 Issue（或用 Discussions）说清场景和期望行为；缺陷类先附 `bash scripts/verify.sh` 输出。
 2. Fork 改码，`bash tests/harness_test.sh` 全绿——本仓纪律同样适用：改行为先写会红的测试。
 3. 提 PR，一句话说明改了什么、为什么；行为断点在 [CHANGELOG.md](CHANGELOG.md) 追加一行。
+
+完整合入标准（merge bar）与提问渠道见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 设计渊源与全部不变式在 [AGENTS.md](AGENTS.md)——那份给 agent 读，本页给人读，各司其职。
 

@@ -3,6 +3,10 @@
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
+## Unreleased - 2026-12-08
+- 新增本仓自检闸门 `doc-test-count`（不进消费者起步考卷，install.sh 单源生成不受影响）：README×2 的测试计数须等于 harness_test.sh 套件实际 T 组数——计数漂移已三处实锤（CI 注释 25→27、USAGE 计数页、CONTRIBUTING T1–T25 残留），第三次上考卷。
+- 文档纠偏：README×2 六道闸环节的枚举改为 USAGE §2.3 指针（环节顺序 2026-12-04 曾被 fail-fast 重写翻转过，枚举=第二份真相）；CI 注释去计数；CONTRIBUTING 计数去化；README×2 贡献节补 CONTRIBUTING.md 链接（merge bar 单源在那边）。
+
 ## 0.1.2 - 2026-12-08
 - README/README.en 按开源首屏纪律重构：GIF 前置、"你会得到什么"四条卖点先行、安装收敛为两行命令+四步对话；deliver 控制台走查移入 USAGE §2，测试计数同步 27 组。
 - USAGE 瘦身为纯操作手册（245→约 160 行）：设计理念全部迁出至 `docs/design.md`（四层防线对四缺陷 + 七个为什么）；安装器与 npm 发布物同步携带 docs/（T27 新增安装断言）；README×2 与扩展内提示的节号引用同步更新。
