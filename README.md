@@ -12,7 +12,7 @@
 
 Agent 写代码，能力上限由模型决定，质量下限由流程决定。这套 harness 就是把流程兜底做成模板：拷进任意编码项目，"任务算不算完成"不再由 agent 自己宣布，而是由退出码、独立评审和两道人工审批判定。日常使用你只需要跟 pi 对话。
 
-> 🧭 本页回答"这是什么、凭什么信、怎么装上"。完整的新手手册（第一个任务逐句走查、卡住了去哪查）在 [`USAGE.md`](USAGE.md)。
+> 🧭 本页回答"这是什么、凭什么信、怎么装上"。完整新手手册（第一个任务逐句走查、卡住了去哪查）在 [`USAGE.md`](USAGE.md)；设计原理（为什么这样搭）在 [`docs/design.md`](docs/design.md)。
 
 ![真实 pi agent 会话实录：提需求 → 先写会失败的测试 → 收口被拦 → 自愈 → 全绿 → 提交归档 → 证据化汇报（实测 31 秒，模型真实调用）](assets/demo.gif)
 
@@ -149,7 +149,7 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 2. **可选微调**。对 pi 说："把验收测试目录加进必交清单"，或者"把 `terraform apply` 加进禁区"。它写 `required-files.txt` 和 `forbidden.txt`，你确认。
 3. **验证装好了**。对 pi 说："跑一下 harness 自测。" 它执行 `bash tests/harness_test.sh`（临时工程里跑通全链路）并回报，通过即生效。想亲手抽查，跑同一条命令。
 
-推荐第 4 步（终端里跑，属会话外动作）：`pi install npm:pi-subagents`。不装的话，qa 和 code-reviewer 独立验收层只是文档（见 USAGE 5.5）。
+推荐第 4 步（终端里跑，属会话外动作）：`pi install npm:pi-subagents`。不装的话，qa 和 code-reviewer 独立验收层只是文档（原理见 [`docs/design.md`](docs/design.md)）。
 
 快速预览版：`pi install npm:pi-coding-harness` 只带扩展和 skills。闸门、审批、记忆的完整闭环需要按上面的安装器拷入，模板的价值在整套流程层，不只是扩展。
 
@@ -169,7 +169,7 @@ AGENTS.md 解决"agent 该知道什么"，这套解决"它忘了、绕了、谎�
 
 ## 诚实的边界
 
-这套东西防的是无意违规，不是恶意对抗。拦截层是速度 bump，不是沙箱：agent 刻意用 bash 绕过 deny 矩阵在软约束层是可能的，兜底靠 verify 硬判和独立验收，不是靠拦。数值类阈值（如上下文长度对规则遗忘的影响）是经验值，不是定律。模板定位"追求简单"，八成本地场景不需要重型流水线，但如果你要的是安全边界级别的隔离，这里没有，别指望给每把刀加护栏把速度 bump 变成围墙。已知限制和取舍都写在 [`USAGE.md`](USAGE.md) 和 [`SECURITY.md`](SECURITY.md)。
+这套东西防的是无意违规，不是恶意对抗。拦截层是速度 bump，不是沙箱：agent 刻意用 bash 绕过 deny 矩阵在软约束层是可能的，兜底靠 verify 硬判和独立验收，不是靠拦。数值类阈值（如上下文长度对规则遗忘的影响）是经验值，不是定律。模板定位"追求简单"，八成本地场景不需要重型流水线，但如果你要的是安全边界级别的隔离，这里没有，别指望给每把刀加护栏把速度 bump 变成围墙。已知限制和取舍：机制边界的原理见 [`docs/design.md`](docs/design.md)，安全表述见 [`SECURITY.md`](SECURITY.md)。
 
 ## Roadmap
 

@@ -43,6 +43,7 @@
     ".harness/tasks/ROADMAP.md",
     ".harness/tasks/task-template.md",
     "tools",
+    "docs",
     "AGENTS.md",
     "README.md",
     "README.en.md",

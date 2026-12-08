@@ -12,7 +12,7 @@
 
 **Copy it into any coding project: from then on, whether pi's code counts as "done" is decided by a machine, not by the agent itself.** The quality floor is held up by process, not by model self-discipline — delivery is only valid when `bash scripts/verify.sh` exits 0.
 
-> 🧭 The full newcomer manual lives in [`USAGE.md`](USAGE.md) (install → configure → daily workflow → FAQ; currently Chinese-only). This document gets you running and explains why it can be trusted.
+> 🧭 The full newcomer manual (first-task walkthrough, troubleshooting) lives in [`USAGE.md`](USAGE.md); the design rationale — why it is built this way — in [`docs/design.md`](docs/design.md) (currently Chinese-only). This document gets you running and explains why it can be trusted.
 
 ![Real pi agent session: user request → agent reproduces red → HC evidence trail → fix → deliver gate catches a miss and self-heals → all green → commit + archive → evidence-backed report (measured 31s, live model calls)](assets/demo.gif)
 
@@ -84,7 +84,7 @@ The installer copies only the harness machinery, with four guarantees:
 2. **Optionally fine-tune** — tell pi: "add the acceptance-test directory to the must-have list" / "add `terraform apply` to the forbidden zone" (the agent writes `.harness/required-files.txt` / `.harness/forbidden.txt`; you approve).
 3. **Restart the pi session** (requires pi ≥1.5.2 `tool_call` / `agent_before_settle` event contracts) — extensions load automatically; harness status (check count / baseline / unticked items) is injected every turn.
 
-Recommended step 4 (run in your terminal — it lives outside the pi session): `pi install npm:pi-subagents` — without it the qa / code-reviewer independent-acceptance layer is documentation only (see USAGE 5.5).
+Recommended step 4 (run in your terminal — it lives outside the pi session): `pi install npm:pi-subagents` — without it the qa / code-reviewer independent-acceptance layer is documentation only (rationale in docs/design.md).
 
 Want proof it's wired up — tell pi: "run the harness self-test" (the agent executes `bash tests/harness_test.sh` and reports back) → green means live; to audit yourself, run the same command.
 
@@ -97,7 +97,7 @@ Want proof it's wired up — tell pi: "run the harness self-test" (the agent exe
    in doubt? run bash scripts/deliver.sh yourself and audit against it
 ```
 
-Every gate command in the report can be re-run independently — "done" is decided by exit codes, not by the agent's word, and you can verify at any time. Full workflow walkthrough: [`USAGE.md`](USAGE.md) section 2; the checklist is section 8.
+Every gate command in the report can be re-run independently — "done" is decided by exit codes, not by the agent's word, and you can verify at any time. Full workflow walkthrough: [`USAGE.md`](USAGE.md) section 2; the checklist is section 7.
 
 ## What makes it different from adjacent approaches
 
@@ -139,13 +139,13 @@ Byte-level verdicts       scripts/verify.sh exit codes    fact arbitration (can'
 Independent acceptance    qa + code-reviewer subagents    author ≠ inspector (mandatory for high-risk delivery)
 ```
 
-The five extensions each hold one temporal checkpoint (status injection / forbidden-command guard / post-edit diagnostics / per-turn snapshot + `/restore` rollback / pre-stop verification) — details in [`USAGE.md`](USAGE.md) section 5; the 8 skills and their triggers: section 3 there. The format authority for the six-section task spec (including Diagnostics) is [`.harness/tasks/task-template.md`](.harness/tasks/task-template.md). Design lineage and all invariants: [`AGENTS.md`](AGENTS.md) — note that file is **for the agent**; README is for humans; each serves its audience without duplicating the other.
+The five extensions each hold one temporal checkpoint (status injection / forbidden-command guard / post-edit diagnostics / per-turn snapshot + `/restore` rollback / pre-stop verification) — the why behind every layer: [`docs/design.md`](docs/design.md); the 8 skills and their triggers: [`USAGE.md`](USAGE.md) section 3. The format authority for the six-section task spec (including Diagnostics) is [`.harness/tasks/task-template.md`](.harness/tasks/task-template.md). Design lineage and all invariants: [`AGENTS.md`](AGENTS.md) — note that file is **for the agent**; README is for humans; each serves its audience without duplicating the other.
 
 ## FAQ
 
 - **I don't use Go/Node — does it work?** Yes. checks.tsv only knows "command + exit code" — any language, any toolchain.
 - **Will it slow me down?** During development only the narrowest focused check runs; wrap-up is one deliver.sh; deterministic checks are fingerprint-cached so PASS never re-runs.
-- **Will extensions block false positives?** Only on hits: a built-in deny matrix (`rm -rf` / `git push --force` / `reset --hard`, unremovable at code level) plus your own forbidden.txt additions; separate ask-class commands (e.g. `git push`) surface pi's native confirmation and you decide. More in [`USAGE.md`](USAGE.md) sections 4 and 6.
+- **Will extensions block false positives?** Only on hits: a built-in deny matrix (`rm -rf` / `git push --force` / `reset --hard`, unremovable at code level) plus your own forbidden.txt additions; separate ask-class commands (e.g. `git push`) surface pi's native confirmation and you decide. More in [`USAGE.md`](USAGE.md) sections 4 and 5.
 
 ## Roadmap
 

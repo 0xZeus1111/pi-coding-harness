@@ -4,6 +4,7 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
 ## 0.1.2 - 2026-12-08
+- USAGE 瘦身为纯操作手册（245→约 160 行）：设计理念全部迁出至 `docs/design.md`（四层防线对四缺陷 + 七个为什么）；安装器与 npm 发布物同步携带 docs/（T27 新增安装断言）；README×2 与扩展内提示的节号引用同步更新。
 - 新增 `tools/install.sh` 白名单安装器，替代旧 `cp -r` 全拷（评审发现：全拷会覆盖消费者 README/LICENSE/package.json/.gitignore，且泄入模板私有物与本仓 9 条踩坑记忆——M000 检测在消费者仓开箱必红）。契约：既有文件永不覆盖（已有 AGENTS.md 并存为 AGENTS.harness.md 供人工合并）；.gitignore 只追加运行态三行；验证矩阵下发起步版（机构自检项，harness-test 注释位）；memory 从空开始；非 git 目标拒绝；重跑幂等。新增 T27 钉住该契约（非模板仓自动跳过）；T26/T27 同步改为模板专属探针，消费者仓开箱全绿。README/README.en/USAGE 安装节同步。
 
 ## 0.1.1 - 2026-12-08
