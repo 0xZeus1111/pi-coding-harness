@@ -212,7 +212,7 @@ bash scripts/baseline.sh check
 bash scripts/deliver.sh
 ```
 
-它会依次做 1/5 验证闸门、2/5 回归对比、3/5 Human Confirmation 机械校验（含勾选的「用户回复」证据与 **Diagnostics 声明存在性**，缺节/空节即阻塞）、4/5 append-only 合规、5/5 变更摘要；全过后写验证指纹缓存（harness-stop 据此免重复全量）。全过就是真的可以交付了。
+它会依次做 1/6 审批与合规预检（Human Confirmation 机械校验含勾选的「用户回复」证据与 **Diagnostics 声明存在性**，缺节/空节即阻塞；含 append-only 合规——纯文本判定秒级前置，不过则不浪费后续构建/测试时间）、2/6 构建面（可选：消费者项目把重构建/预热命令填进 `.harness/build-step.sh`，失败=阻塞，纯注释/缺省=跳过）、3/6 验证闸门、4/6 回归对比、5/6 变更摘要，全过后写验证指纹缓存（harness-stop 据此免重复全量）。全过就是真的可以交付了。
 
 ### 第 7 步：提交
 

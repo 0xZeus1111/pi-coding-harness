@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # harness 小测试 —— 在临时工程跑通 verify/baseline/memory/compliance，断言退出码。
 # 用法：bash tests/harness_test.sh
+# cache 前提约定（真仓 checks.tsv 把本套件标了 mode=cache）：新增用例禁止引入对 gitignored
+#   输入的行为依赖——缓存键只覆盖 git 可见内容，漏依赖 = 假绿方向。
 set -eu
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T=$(mktemp -d)
@@ -229,7 +231,7 @@ echo "  ✅ PASS hc-gate-and-cache-defense-present"
 echo "== T15: mode=cache 逐项内容指纹缓存（命中/FAIL不缓存/失效/绕过）=="
 printf '.harness/verify-cache*\n.runs\n.harness/baseline/\n.harness/checkpoints/\n' > .gitignore   # 缓存产物/哨兵文件不进指纹域（真实项目同理，模板 .gitignore 已带；checkpoints=T-G3 套件级预防）
 # 逐路径摘除：git rm 多 pathspec 全有或全无（任一路径不在索引即整条 fatal，其余不摘）；
-# tracked 的缓存产物改写必进指纹域 → 缓存永不命中（2026-12-03 对齐日 onchain-mev 实测病发）
+# tracked 的缓存产物改写必进指纹域 → 缓存永不命中（2026-12-03 跨仓对齐日实测病发）
 for _p in .harness/verify-cache .harness/verify-cache.checks .harness/baseline; do git rm -r --cached --quiet "$_p" >/dev/null 2>&1 || true; done
 rm -f .runs
 printf 'slow\tprintf x >> .runs\tcache\n' > .harness/checks.tsv
@@ -794,6 +796,66 @@ grep -q '证据可定位性' "$ROOT/.pi/skills/code-review-expert/SKILL.md" || {
 grep -qE 'Diagnostics|证据可定位性' "$ROOT/.pi/agents/code-reviewer.md" || { echo "  ❌ FAIL code-reviewer agent 未挂钩新评审轴（运行时角色不自知，评审 P1-4）"; exit 1; }
 [ "$(grep -c 'Diagnostics' "$ROOT/AGENTS.md")" -ge 2 ] || { echo "  ❌ FAIL AGENTS.md deliver 枚举两处（三段式 apply + 不变式 7）须同短语，遗漏=文档内漂移（评审 P2-1）"; exit 1; }
 echo "  ✅ PASS deliver-diagnostics-gate"
+
+echo "== T24: 失败详情首轮捕获零重跑 + --quiet 全静默（2026-12-08 引擎回灌）=="
+# 失败命令若为分钟级（如全量测试），旧引擎「判定丢弃输出 + 失败重跑取详情」= 双倍墙钟；
+# 首轮捕获后详情零重跑。--quiet 承诺静默：汇总行/失败行/告警全抑制，只留退出码。
+rm -f .runs2
+printf 'boom\tprintf oops >&2; printf x >> .runs2; false\n' > .harness/checks.tsv
+rc=0; out=$(bash scripts/verify.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 失败项应 exit 1"; exit 1; }
+echo "$out" | grep -q 'oops' || { echo "  ❌ FAIL 失败详情应来自首轮捕获（stderr 可见）"; exit 1; }
+[ "$(wc -c < .runs2 | tr -d ' ')" = 1 ] || { echo "  ❌ FAIL 失败命令不得重跑取详情（应恰好执行 1 次）"; exit 1; }
+outq=$(bash scripts/verify.sh --quiet 2>&1) || true
+[ -z "$outq" ] || { echo "  ❌ FAIL --quiet 应全静默（含汇总/失败行）: $outq"; exit 1; }
+rc=0; bash scripts/verify.sh --quiet >/dev/null 2>&1 || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL --quiet 仅静默，不得绕退出码"; exit 1; }
+# --quiet 全称承诺的反例（评审 P2-1 实证两处击穿）：空命令告警 / 空矩阵告警也必须静默，退出码不变
+printf 'broken\n' > .harness/checks.tsv
+rc=0; outg=$(bash scripts/verify.sh --quiet 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 空命令 --quiet 下仍应 exit 1"; exit 1; }
+[ -z "$outg" ] || { echo "  ❌ FAIL --quiet 下空命令告警应静默: $outg"; exit 1; }
+: > .harness/checks.tsv
+rc=0; oute=$(bash scripts/verify.sh --quiet 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 空矩阵 --quiet 下仍应 exit 1"; exit 1; }
+[ -z "$oute" ] || { echo "  ❌ FAIL --quiet 下空矩阵告警应静默: $oute"; exit 1; }
+# 后台进程泄漏 stdout fd 不得挂死判定（评审 P2-2：命令替换管道要等所有写端关闭才返回）：
+# 文件捕获路径 bash -c 一退即取 rc，泄漏的孤儿持有 fd 不影响返回，秒级收敛
+printf 'leaky\t(sleep 30 & printf x); true\n' > .harness/checks.tsv
+rc=0; t0=$SECONDS; outl=$(bash scripts/verify.sh 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ "$((SECONDS-t0))" -lt 5 ] || { echo "  ❌ FAIL 泄漏后台 fd 不应阻塞判定（rc=$rc 用时$((SECONDS-t0))s）: $outl"; exit 1; }
+# 顺序纪律防线存在性（仿 T14：防被静默移除）——真仓 checks.tsv 须声明按失败暴露速度排序
+grep -q '失败暴露速度' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv 缺顺序纪律声明（快检查在前、慢检查垫底）"; exit 1; }
+echo "  ✅ PASS fail-detail-zero-rerun"
+
+echo "== T25: deliver 顺序优化——合规/构建面 fail-fast 前置（2026-12-04 实测重写回灌）=="
+# 探针检查记录 verify 是否被执行；旧版 verify 排 1/5——审批不全时先烧全量闸门才被阻塞。
+# 新语义：HC 未齐 → 1/6 就阻塞，verify 探针不得落盘（纯文本判定零成本前置）。
+printf 't25probe\ttouch .t25-ran\n' > .harness/checks.tsv
+printf '# Task\ndemo\n# Human Confirmation\n- [ ] 待确认 | 用户回复：无\n' > .harness/tasks/current.md
+rm -f .t25-ran
+rc=0; bash scripts/deliver.sh >/dev/null 2>&1 || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 未勾选 HC 应阻塞 deliver"; exit 1; }
+[ ! -e .t25-ran ] || { echo "  ❌ FAIL HC 预检应先于 verify 阻塞（fail-fast：探针不应被执行）"; exit 1; }
+rm -f .harness/tasks/current.md
+# 可选构建面 .harness/build-step.sh（语言中立钩子，消费者项目自填重构建命令）：失败=阻塞且不再跑 verify
+printf 'exit 7\n' > .harness/build-step.sh
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 构建面失败应阻塞 deliver"; exit 1; }
+echo "$out" | grep -q '构建面失败' || { echo "  ❌ FAIL 应打印构建面失败末尾详情: $out"; exit 1; }
+[ ! -e .t25-ran ] || { echo "  ❌ FAIL 构建面失败时不得再跑 verify（重步骤前廉价失败）"; exit 1; }
+printf 'touch .t25-built\n' > .harness/build-step.sh
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 构建面通过时 deliver 应放行"; exit 1; }
+[ -e .t25-built ] || { echo "  ❌ FAIL 构建面钩子应被执行"; exit 1; }
+[ -e .t25-ran ] || { echo "  ❌ FAIL 构建面过后应继续 verify 全量闸门"; exit 1; }
+# 启用判定须容忍缩进（评审 P1：旧判定只认行首非空白，缩进命令被静默跳过 = 假绿面）
+printf '  touch .t25-indent\n' > .harness/build-step.sh
+rm -f .t25-ran
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 缩进命令构建面应启用且通过"; exit 1; }
+[ -e .t25-indent ] || { echo "  ❌ FAIL 缩进命令也应启用构建面（静默跳过=假绿面）"; exit 1; }
+rm -f .harness/build-step.sh .t25-built .t25-ran .t25-indent
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 无 build-step.sh 应跳过构建面（存量消费者零改动兼容）"; exit 1; }
+echo "  ✅ PASS deliver-fail-fast-order"
 
 echo
 echo "== 全部测试通过 =="
