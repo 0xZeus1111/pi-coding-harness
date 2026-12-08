@@ -3,8 +3,13 @@
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
-## Unreleased
-- CI 首跑抓到两处"我机器上能跑"类环境依赖并修复（消费项目零影响，模板自洽性）：
+## 0.1.1 - 2026-12-08
+- **0.1.0 发布物携带已知红测试，本版为首个含修复的发布**（独立审计 P0）：0.1.0 tarball/tag 快照早于 CI 可移植性修复——干净 Linux（默认 quotePath）或无全局 git user 的机器上跑文档承诺的验收命令必红。请 0.1.0 用户升级。
+- 发布物卫生：package.json files 白名单对 .harness 改为显式枚举（npm 实测 files 优先于 .npmignore，整目录收录时本地态 baseline/checkpoints/verify-cache 随包漏出）；新增 T26 双向钉防漂移（新配置必进白名单 + 禁退回整目录）
+- engines：node `>=18` → `>=22.6`（diag.sh .ts 检查真实下限，与 pi 运行环境要求一致）
+- README/README.en：GIF 时长修正为实测 31s；删除无物可兑的"文字版 transcript 已保留"承诺（如实改为：收口环节文字兜底=console 输出，会话实录不设钉死文字版）；安装节补 `git clone` 步；配置第 1 步改对话口径（与 USAGE §2 对齐）
+- CONTRIBUTING：question 入口改指 Discussions（issue 模板无 question 标签且 blank issues 已禁，原路径走不通）
+- CI 首跑抓到两处"我机器上能跑"类环境依赖并修复：
   T22 CJK 断言显式 `-c core.quotePath=false`（此前依赖宿主机 git 配置）；
   M005/M006 Detection 沙箱补 repo 级 git identity（干净机器 Author identity unknown 必红）；
   diag.sh 对 node<22.6 给明确提示（rc 语义不变）。ubuntu24.04+git+node22 容器全量 20/20 复验。

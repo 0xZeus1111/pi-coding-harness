@@ -14,7 +14,7 @@
 
 > 🧭 The full newcomer manual lives in [`USAGE.md`](USAGE.md) (install → configure → daily workflow → FAQ; currently Chinese-only). This document gets you running and explains why it can be trusted.
 
-![Real pi agent session: user request → agent reproduces red → HC evidence trail → fix → deliver gate catches a miss and self-heals → all green → commit + archive → evidence-backed report (60s, live model calls)](assets/demo.gif)
+![Real pi agent session: user request → agent reproduces red → HC evidence trail → fix → deliver gate catches a miss and self-heals → all green → commit + archive → evidence-backed report (measured 31s, live model calls)](assets/demo.gif)
 
 > The GIF is recorded by `tools/record-demo.sh` (real model calls, real gate blocks; re-recording yields different content — honesty rules in the script header).
 
@@ -63,11 +63,12 @@ Above: the agent's real wrap-up output in a demo project (translated for readabi
 > Quick preview (extensions + skills only, not the full template): `pi install npm:pi-coding-harness`. The complete gate/approval/memory loop requires the copy-in install below — the template's value is the whole process layer, not just the extensions.
 
 ```bash
+git clone https://github.com/0xZeus1111/pi-coding-harness.git
 cd <your-project>
-cp -r <pi-harness dir>/. .     # if you already have AGENTS.md / .pi/, back up and merge — don't overwrite
+cp -r pi-coding-harness/. .     # if you already have AGENTS.md / .pi/, back up and merge — don't overwrite
 ```
 
-1. **Fill the verification matrix** `.harness/checks.tsv` — each line `name<TAB>command`. This is your exam paper:
+1. **Set the verification matrix** — tell pi: "read my project's stack and test commands, fill in `.harness/checks.tsv`" (the agent drafts, you approve each line — exam-paper changes to `.harness/` config require your sign-off by design). Typical lines:
    ```
    go-test	go test ./...
    lint	npm run lint
@@ -150,6 +151,6 @@ The five extensions each hold one temporal checkpoint (status injection / forbid
 
 1. Open an Issue describing the scenario and expected behavior (for defects, attach `bash scripts/verify.sh` output).
 2. Fork, change code, keep `bash tests/harness_test.sh` green (this repo holds itself to its own rules: behavioral changes start with a test that goes red first).
-3. Open a PR — one sentence on what and why; consumer-visible behavioral breaks get one line in [`CHANGELOG.md`](CHANGELOG.md) (append-only). Merge bar: no fake green (always-0 passes / silent skips = REJECT). Our own bar: 25 test groups (T1–T25) pin each gate's real behavior, including anti-fake-green counterexamples; the HC verdict semantics live in tasklist.sh (shared single implementation by status/stop) / guard / deliver across three places with **equal semantics** — tests forbid implementation drift.
+3. Open a PR — one sentence on what and why; consumer-visible behavioral breaks get one line in [`CHANGELOG.md`](CHANGELOG.md) (append-only). Merge bar: no fake green (always-0 passes / silent skips = REJECT). Our own bar: 26 test groups (T1–T26) pin each gate's real behavior, including anti-fake-green counterexamples; the HC verdict semantics live in tasklist.sh (shared single implementation by status/stop) / guard / deliver across three places with **equal semantics** — tests forbid implementation drift.
 
 MIT licensed.

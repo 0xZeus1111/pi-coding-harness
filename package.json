@@ -1,6 +1,6 @@
 {
   "name": "pi-coding-harness",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Unofficial quality-gate harness template for the pi coding agent — verification gates (exit 0 = done, not the agent's word), approval trails, guardrail memory, tool-call interception. Language-neutral.",
   "keywords": [
     "pi-package",
@@ -32,7 +32,16 @@
     ".pi",
     "scripts",
     "tests",
-    ".harness",
+    ".harness/append-only.txt",
+    ".harness/architecture.md",
+    ".harness/build-step.sh",
+    ".harness/checks.tsv",
+    ".harness/diag.tsv",
+    ".harness/forbidden.txt",
+    ".harness/memory.tsv",
+    ".harness/required-files.txt",
+    ".harness/tasks/ROADMAP.md",
+    ".harness/tasks/task-template.md",
     "tools",
     "AGENTS.md",
     "README.md",
@@ -44,6 +53,6 @@
     "assets"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22.6"
   }
 }
