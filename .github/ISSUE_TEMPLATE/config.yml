@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question / discussion
+    url: https://github.com/0xZeus1111/pi-coding-harness/discussions
+    about: How-tos, setup help, "does it fit my stack" — ask before filing an issue.
+  - name: Security report (private)
+    url: https://github.com/0xZeus1111/pi-coding-harness/security/advisories/new
+    about: Vulnerabilities go here, not to public issues. See SECURITY.md.

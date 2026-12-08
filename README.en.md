@@ -4,9 +4,19 @@
 
 > ⚠️ Unofficial community harness template for the [pi coding agent](https://pi.dev) — not affiliated with or endorsed by earendil-works.
 
+[![npm version](https://img.shields.io/npm/v/pi-coding-harness)](https://www.npmjs.com/package/pi-coding-harness)
+[![CI](https://github.com/0xZeus1111/pi-coding-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/0xZeus1111/pi-coding-harness/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+[![pi ≥1.5.2](https://img.shields.io/badge/pi--ver-%E2%89%A51.5.2-blue)](https://pi.dev)
+[![3rd-party deps: 0](https://img.shields.io/badge/deps-0-brightgreen)](#what-makes-it-different-from-adjacent-approaches)
+
 **Copy it into any coding project: from then on, whether pi's code counts as "done" is decided by a machine, not by the agent itself.** The quality floor is held up by process, not by model self-discipline — delivery is only valid when `bash scripts/verify.sh` exits 0.
 
 > 🧭 The full newcomer manual lives in [`USAGE.md`](USAGE.md) (install → configure → daily workflow → FAQ; currently Chinese-only). This document gets you running and explains why it can be trusted.
+
+![Real pi agent session: user request → agent reproduces red → HC evidence trail → fix → deliver gate catches a miss and self-heals → all green → commit + archive → evidence-backed report (60s, live model calls)](assets/demo.gif)
+
+> The GIF is recorded by `tools/record-demo.sh` (real model calls, real gate blocks; re-recording yields different content — honesty rules in the script header).
 
 ## What it defends against
 
@@ -47,10 +57,6 @@ Current failures:
 ```
 
 Above: the agent's real wrap-up output in a demo project (translated for readability — the script's actual labels are currently Chinese; the commands are re-runnable and byte-verifiable). The order itself is an optimization: approval/compliance checks are pure text verdicts, so they run in seconds **before** any expensive build or test (measured in a consumer project 2026-12-04, backported to the template 2026-12-08). Stage 1 shows this harness's character: the agent ticked `[x]` in the task spec but can't produce a "User reply: …" trail → **flagged as self-approval, delivery blocked**. The interception is mechanical, not advisory.
-
-![Real pi agent session: user request → agent reproduces red → HC evidence trail → fix → deliver gate catches a miss and self-heals → all green → commit + archive → evidence-backed report (60s, live model calls)](assets/demo.gif)
-
-> The GIF is recorded by `tools/record-demo.sh` (real model calls, real gate blocks; re-recording yields different content — honesty rules in the script header).
 
 ## Install (3 steps, clone and run)
 

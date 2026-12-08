@@ -4,9 +4,19 @@
 
 > ⚠️ 面向 pi 编码 agent 的非官方社区 harness 模板——与 earendil-works 无隶属、无背书关系。
 
+[![npm version](https://img.shields.io/npm/v/pi-coding-harness)](https://www.npmjs.com/package/pi-coding-harness)
+[![CI](https://github.com/0xZeus1111/pi-coding-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/0xZeus1111/pi-coding-harness/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+[![pi ≥1.5.2](https://img.shields.io/badge/pi--ver-%E2%89%A51.5.2-blue)](https://pi.dev)
+[![3rd-party deps: 0](https://img.shields.io/badge/deps-0-brightgreen)](#特色和在相近做法差在哪)
+
 **拷进任意编码项目，pi 写的代码从此"能不能算完成"由机器判定，不由它自己说。** 质量下限靠流程兜底，不靠模型自觉——`bash scripts/verify.sh` 退出码为 0 才算交付。
 
 > 🧭 完整新手手册见 [`USAGE.md`](USAGE.md)（安装 → 配置 → 日常流程 → FAQ）。本文只讲到你能跑起来、并看懂它凭什么可信。
+
+![真实 pi agent 会话实录：提需求 → agent 复现红 → HC 证据 → 修复 → deliver 拦截自愈 → 全绿 → commit+归档 → 证据化汇报（60s，模型真实调用）](assets/demo.gif)
+
+> GIF 由 `tools/record-demo.sh` 实录生成（真实模型调用、真实闸门拦截；重录内容随 agent 行为变化——诚实性纪律见脚本头注释）。
 
 ## 它防的是什么
 
@@ -48,11 +58,7 @@ $ bash scripts/deliver.sh
 
 以上为示例项目（3 列 checks.tsv）内 agent 收口时的实跑输出（非你要敲的命令，但可独立复跑验证），仅省略 git 文件列表行。顺序本身就是优化：审批/合规是纯文本判定，秒级前置——旧版先烧分钟级全量闸门才被审批拦下，回灌后不过预检不浪费任何构建/测试时间（2026-12-04 消费者项目实测依据，2026-12-08 回灌上模）。第 1 步是这套 harness 的性格：Agent 在规格里勾了 `[x]` 但拿不出「用户回复：」证据 → **判自勾，阻塞交付**。拦截靠的是机械校验，不是叮嘱。
 
-![真实 pi agent 会话实录：提需求 → agent 复现红 → HC 证据 → 修复 → deliver 拦截自愈 → 全绿 → commit+归档 → 证据化汇报（60s，模型真实调用）](assets/demo.gif)
-
-> GIF 由 `tools/record-demo.sh` 实录生成（真实模型调用、真实闸门拦截；重录内容随 agent 行为变化——诚实性纪律见脚本头注释）。
-
-下面文字版保留作可读性/无障碍兑底，内容与 GIF 同源。
+文字版 transcript 与 GIF 同源，保留作可读性/无障碍兑底。
 
 ## 安装（3 步，clone 即跑）
 
