@@ -32,7 +32,7 @@
 
 # Context / Inputs
 
-- 项目路径：/Users/shouhewu/Downloads/pi-harness
+- 项目路径：pi-harness（绝对路径已脱敏）
 - 相关文件：`scripts/deliver.sh` L33-57（HC 校验状态流挂载点）；`tests/harness_test.sh`（现 T1-T22 编号，沙箱 mktemp 模式）；`.pi/skills/review/SKILL.md`（与 code-review-expert 的分层：评审轴细则放 expert，review 只挂钩）
 - 相关文档：AGENTS.md 不变式 5/7/8、禁区 3；`.harness/architecture.md` §5 编码规约（注释原则相容，不改）
 - 知识库：上述三篇 concepts 笔记（价值排序、五要素判据、端到端推演）；本评审整改基线：code-reviewer 独立评审（2026-12-07，ACCEPT-WITH-FIXES：P0-1/P1-1..4/P2-1..4 已全部吸收进上文）

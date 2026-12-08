@@ -23,7 +23,7 @@
 # Context / Inputs
 
 - 实测数据：`bm` 笔记《onchain-mev 收口耗时实测与二次提速方案（nextest + clippy cache，待批）》——rust-test 串行冷跑 184s、动 lib 收口 15–20min、无改动重跑 ~7s
-- 既有实现参考：`/Users/shouhewu/Downloads/onchain-mev/scripts/verify.sh`（mode=cache / VERIFY_TIMING / --no-cache 已实战两月）
+- 既有实现参考：消费者项目本地 clone 的 `scripts/verify.sh`（绝对路径已脱敏；mode=cache / VERIFY_TIMING / --no-cache 已实战两月）
 - **反向教训**：onchain-mev 头部注释——2026-11-19 曾做 verify 检查项**并行引擎**，因并发互抢工具链全局锁、失败详情被 "Blocking waiting for file lock" 噪音污染，11-20 用户裁决回滚为串行，结论"可诊断性优先于 wall 提速"。模板保持逐项串行，并行化只发生在**单条检查命令内部**（由项目自选工具链 runner），这是本方案与教训的一致性所在
 - 已知缺陷参考：onchain-mev 版 `fp_cached_state "$name"` 在 `run_one` 内引用了外层变量（函数签名只有 cmd/mode）——模板实现须无此类残留，参数显式传递
 - 本仓库现状：`scripts/verify.sh` 只有 exit/silent 两模式；`scripts/deliver.sh` 全绿后写整体指纹到 `.harness/verify-cache`（单行文件）；`scripts/fingerprint.sh` 为指纹单一实现（HEAD + tracked diff + untracked 内容，已处理改名/空文件/自指问题）
