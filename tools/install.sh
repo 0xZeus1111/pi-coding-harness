@@ -40,8 +40,10 @@ for f in required-files.txt forbidden.txt append-only.txt diag.tsv build-step.sh
 done
 [ -f "$TGT/.harness/tasks/task-template.md" ] || cp "$SRC/.harness/tasks/task-template.md" "$TGT/.harness/tasks/"
 
-# 文档：USAGE 直装；AGENTS.md 有则并存为 AGENTS.harness.md 供人工合并（规则是你的考卷的一部分）
+# 文档：USAGE/docs 直装；AGENTS.md 有则并存为 AGENTS.harness.md 供人工合并（规则是你的考卷的一部分）
 [ -f "$TGT/USAGE.md" ] || cp "$SRC/USAGE.md" "$TGT/USAGE.md"
+mkdir -p "$TGT/docs"
+[ -f "$TGT/docs/design.md" ] || cp "$SRC/docs/design.md" "$TGT/docs/design.md"
 if [ -f "$TGT/AGENTS.md" ]; then
   [ -f "$TGT/AGENTS.harness.md" ] || cp "$SRC/AGENTS.md" "$TGT/AGENTS.harness.md"
   echo "  ℹ️ 已有 AGENTS.md：模板规约放至 AGENTS.harness.md，请人工合并"
@@ -85,6 +87,6 @@ for line in '.harness/baseline/' '.harness/verify-cache*' '.harness/checkpoints/
   grep -qxF "$line" "$TGT/.gitignore" || echo "$line" >> "$TGT/.gitignore"
 done
 
-echo "  ✅ 机构就位：scripts/ .pi/ .harness/（起步考卷+空记忆）tests/ USAGE.md"
+echo "  ✅ 机构就位：scripts/ .pi/ .harness/（起步考卷+空记忆）tests/ USAGE.md docs/"
 echo "  ⏭️ 下一步：重启 pi 会话 → 对它说\"读我项目的技术栈和测试命令，把 .harness/checks.tsv 考卷填好\""
 echo "     → 对 pi 说\"跑一下 harness 自测\"（bash tests/harness_test.sh）"

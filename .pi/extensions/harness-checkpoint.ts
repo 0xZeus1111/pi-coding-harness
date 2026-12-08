@@ -64,7 +64,7 @@ export default function (pi: ExtensionAPI) {
       if (String((e as Error)?.message ?? "").includes("未找到")) {
         if (!warnedNoScript) {
           warnedNoScript = true;
-          ctx.ui?.notify?.("harness-checkpoint: 未找到 scripts/checkpoint.sh，本会话无回合快照保险（见 USAGE 5.6）", "warning");
+          ctx.ui?.notify?.("harness-checkpoint: 未找到 scripts/checkpoint.sh，本会话无回合快照保险（设计原理见 docs/design.md）", "warning");
         }
         return;
       }
