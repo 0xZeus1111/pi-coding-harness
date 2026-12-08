@@ -17,7 +17,7 @@
 
 ## 10 秒看效果
 
-收口一条命令，六个环节依次过闸（全绿才能交付，任何一步红就阻塞）：
+agent 收口时自动跑一条命令，六个环节依次过闸（全绿才能交付，任何一步红就阻塞；你可随时亲手复跑对账）：
 
 ```console
 $ bash scripts/deliver.sh
@@ -29,7 +29,7 @@ $ bash scripts/deliver.sh
   （未声明构建面：跳过——按需填 .harness/build-step.sh，纯注释=未启用）
 
 == 3/6 验证闸门（单次全量，状态文件复用给 4/6 回归对比）==
-  ✅ verify：3 项通过 / 0 失败
+  ✅ verify：4 项通过 / 0 失败（含 required 检查）
 
 == 4/6 回归对比（baseline check，复用 3/6 状态文件）==
 当前失败项：
@@ -42,9 +42,13 @@ $ bash scripts/deliver.sh
 ==> deliver 通过：可交付（exit 0）
 ```
 
-以上为示例项目（3 列 checks.tsv）内的实跑输出，仅省略 git 文件列表行。顺序本身就是优化：审批/合规是纯文本判定，秒级前置——旧版先烧分钟级全量闸门才被审批拦下，回灌后不过预检不浪费任何构建/测试时间（2026-12-04 消费者项目实测依据，2026-12-08 回灌上模）。第 1 步是这套 harness 的性格：Agent 在规格里勾了 `[x]` 但拿不出「用户回复：」证据 → **判自勾，阻塞交付**。拦截靠的是机械校验，不是叮嘱。
+以上为示例项目（3 列 checks.tsv）内 agent 收口时的实跑输出（非你要敲的命令，但可独立复跑验证），仅省略 git 文件列表行。顺序本身就是优化：审批/合规是纯文本判定，秒级前置——旧版先烧分钟级全量闸门才被审批拦下，回灌后不过预检不浪费任何构建/测试时间（2026-12-04 消费者项目实测依据，2026-12-08 回灌上模）。第 1 步是这套 harness 的性格：Agent 在规格里勾了 `[x]` 但拿不出「用户回复：」证据 → **判自勾，阻塞交付**。拦截靠的是机械校验，不是叮嘱。
 
-<!-- TODO: 此处替换为录屏 GIF（安装 → 首次 deliver 全绿），见 Roadmap -->
+![真实 pi agent 会话实录：提需求 → agent 复现红 → HC 证据 → 修复 → deliver 拦截自愈 → 全绿 → commit+归档 → 证据化汇报（60s，模型真实调用）](assets/demo.gif)
+
+> GIF 由 `tools/record-demo.sh` 实录生成（真实模型调用、真实闸门拦截；重录内容随 agent 行为变化——诚实性纪律见脚本头注释）。
+
+下面文字版保留作可读性/无障碍兑底，内容与 GIF 同源。
 
 ## 安装（3 步，clone 即跑）
 
@@ -67,13 +71,13 @@ cp -r <pi-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份合并�
 
 ## 第一次闭环（日常就这三下）
 
-```bash
-bash scripts/baseline.sh snap   # 改代码前：拍快照
-# ……正常让 pi 干活……
-bash scripts/deliver.sh         # 收口：一条命令 = verify + 回归对比 + 审批校验 + 合规
+```text
+① 提需求："propose" 起草规格 → 逐条回复 Human Confirmation 清单（审批 1）
+② 让 pi 干活：它自动拍快照、先写测试、跑闸门、被拦自愈
+③ 读报告：四段结构+真实执行证据（审批 2）；存疑就自己跑 bash scripts/deliver.sh 对账
 ```
 
-全绿 → commit；某步红 → 定位单项窄重跑，别叠加全量。完整流程走查见 [`USAGE.md`](USAGE.md) 第 3 节，照着打勾的清单在第 7 节。
+报告里的闸门命令全部可独立复跑——agent 说"完成"由退出码判定，不由它说了算，你随时可验证。完整流程走查见 [`USAGE.md`](USAGE.md) 第 3 节，照着打勾的清单在第 7 节。
 
 ## 特色：和"相近做法"差在哪
 
@@ -125,7 +129,7 @@ bash scripts/deliver.sh         # 收口：一条命令 = verify + 回归对比 
 
 ## Roadmap
 
-- [ ] 首次运行录屏 GIF（替换上面的文字 transcript）
+- [x] 首次运行录屏 GIF（`assets/demo.gif`：安装→四拍拦截→全绿，35s/1.1MB；文字 transcript 保留作兑底）
 - [ ] 开箱即用模板集：go / node / python 三套 checks.tsv 起点
 - [ ] 示例项目：一个仓库演示 propose → apply → archive 全链路
 - [ ] English README
