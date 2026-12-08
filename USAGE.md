@@ -46,7 +46,26 @@ lint	npm run lint
 
 ## 2. 第一个任务（走查）
 
-用一段对话流走完整个闭环。场景：一个 Go HTTP 服务，把重复的输入校验抽成独立包。
+用一段对话流走完整个闭环。场景：一个 Go HTTP 服务，把重复的输入校验抽成独立包。先看全图，细节逐节展开：
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as 你
+    participant Ag as Agent
+    participant G as 闸门
+    U->>Ag: propose：把重复输入校验抽成独立包
+    Ag-->>U: 六段式规格 + 待确认清单
+    U->>Ag: 逐条回复清单（= 审批 1）
+    Note over G: HC-GATE：未勾项存在时，源码 edit/write 被拦（文档不受限）
+    U->>Ag: 开工
+    Ag->>G: 拍基线 → 先写会失败的测试（红）→ 实现（绿）→ 期间只跑最窄验证
+    Ag->>G: 说收口 → deliver.sh 逐环节 fail-fast（环节契约单源在 scripts/deliver.sh 头注释）
+    G-->>Ag: 任一红 → 阻塞 + 回灌警告，续跑修复
+    Ag-->>U: 固定四段报告（完成/改动/验证记录/未完成项）
+    U->>G: 亲手复跑 deliver.sh，看退出码（= 审批 2，不必相信转述）
+    U->>Ag: 通过，提交并归档
+```
 
 ### 2.1 你说："propose：把重复的输入校验抽成独立包"
 
@@ -128,6 +147,21 @@ agent 起草任务规格（`.harness/tasks/current.md`），六段式：背景�
 `/restore` 是扩展注册进 pi 斜杠菜单的命令；其余是自然语言触发词。没装 pi-subagents 时 review 一行退化为 skill 自审，日常闭环不受影响。
 
 ## 4. 卡住了，查这里
+
+先对号，再往下翻对应条目：
+
+```mermaid
+flowchart TD
+    Q{"卡在哪？"}
+    Q -->|"编辑源码被拦"| S1["→ 条目 1：HC 未勾齐"]
+    Q -->|"deliver 红在 1/6"| S2["→ 条目 1：审批证据缺失 / 纯追加违规"]
+    Q -->|"deliver 红在 2/6"| S3["→ 条目 2：构建面钩子"]
+    Q -->|"deliver 红在 3/6"| S4["→ 条目 4：verify 单项，--test 窄重跑"]
+    Q -->|"deliver 红在 4/6"| S5["→ 条目 3：新增回归，修码或重拍基线"]
+    Q -->|"弹了确认框"| S6["→ 条目 7：ask 禁区命中，放行是设计"]
+    Q -->|"想撤销 / 回退"| S7["→ 条目 8：/restore"]
+    Q -->|"CI 与本地不一致"| S8["→ 条目 5：git 环境差异"]
+```
 
 **"edit 被拦截 / 编辑源码需要确认"。** 先查：`cat .harness/tasks/current.md`，看 Human Confirmation 节有没有未勾项。解法：回会话逐条回复，让 agent 记录"用户回复"后勾选。只想改文档的话，文档编辑不受 HC-GATE 限制，看拦截提示第二行的原因。别去改 guard 源码——那正是它防的行为。
 

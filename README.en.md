@@ -75,7 +75,7 @@ Hard verdicts   scripts/verify.sh exit codes         facts decide, evidence chai
 Independent     qa + code-reviewer (2)               producer ≠ acceptor
 ```
 
-No single layer suffices — the argument, layer responsibilities, and mechanics live in [docs/design.md](docs/design.md) (that diagram is the canonical copy; change it there).
+This is the compact view. The full diagram (four layers mapped to four defects, with the backstop chain) and the "no single layer suffices" argument live canonically in [docs/design.md](docs/design.md) §2.
 
 ## FAQ
 
