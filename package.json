@@ -17,11 +17,11 @@
   "author": "0xZeus1111",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0xZeus1111/pi-harness.git"
+    "url": "git+https://github.com/0xZeus1111/pi-coding-harness.git"
   },
-  "homepage": "https://github.com/0xZeus1111/pi-harness#readme",
+  "homepage": "https://github.com/0xZeus1111/pi-coding-harness#readme",
   "bugs": {
-    "url": "https://github.com/0xZeus1111/pi-harness/issues"
+    "url": "https://github.com/0xZeus1111/pi-coding-harness/issues"
   },
   "pi": {
     "extensions": ["./.pi/extensions/*.ts"],
