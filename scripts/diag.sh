@@ -87,7 +87,9 @@ else
       elif ! command -v node >/dev/null 2>&1; then
         echo "诊断未完成：缺检查器 node（.ts 语法检查依赖 pi 运行环境自带的 node）" >&2
         result=2
-      elif out=$(node -e 'const {stripTypeScriptTypes}=require("node:module"),fs=require("node:fs");
+      elif out=$(node -e 'const m=require("node:module"),fs=require("node:fs");
+if(typeof m.stripTypeScriptTypes!=="function"){console.error("node "+process.version+" 过旧：.ts 检查需 ≥22.6（与 pi 运行环境要求一致）");process.exit(1)}
+const {stripTypeScriptTypes}=m;
 const src=fs.readFileSync(process.argv[1],"utf8");
 try{stripTypeScriptTypes(src,{mode:"strip"})}catch(e){
   if(/strip-only/.test(String(e.message))){try{stripTypeScriptTypes(src,{mode:"transform"})}catch(e2){console.error(String(e2.message));process.exit(1)};process.exit(0)}

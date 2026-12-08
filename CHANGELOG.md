@@ -3,6 +3,12 @@
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
+## Unreleased
+- CI 首跑抓到两处"我机器上能跑"类环境依赖并修复（消费项目零影响，模板自洽性）：
+  T22 CJK 断言显式 `-c core.quotePath=false`（此前依赖宿主机 git 配置）；
+  M005/M006 Detection 沙箱补 repo 级 git identity（干净机器 Author identity unknown 必红）；
+  diag.sh 对 node<22.6 给明确提示（rc 语义不变）。ubuntu24.04+git+node22 容器全量 20/20 复验。
+
 ## 0.1.0 - 2026-12-08
 
 ### Changed（升级迁移注意）
