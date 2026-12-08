@@ -66,7 +66,7 @@ $ bash scripts/deliver.sh
 
 ```bash
 cd <你的项目>
-cp -r <pi-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份合并，勿覆盖
+cp -r <pi-coding-harness 目录>/. .     # 已有 AGENTS.md / .pi/ 请先备份合并，勿覆盖
 ```
 
 1. **填验证矩阵** `.harness/checks.tsv`——每行 `检查名<TAB>命令`，这是你的考卷：
