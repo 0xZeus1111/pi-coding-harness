@@ -6,3 +6,5 @@
 .harness/verify-cache*
 # 回合快照索引/状态（T-G3 本地产物；快照对象在 .git/refs/harness-checkpoint，同样不入库）
 .harness/checkpoints/
+# 技术 Wiki 产出（write-technical-wiki 输出目录，本地文档产物不入库，2026-12-09 裁决）
+.wiki/
