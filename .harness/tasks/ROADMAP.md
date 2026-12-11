@@ -3,10 +3,10 @@
 > 本文件只放**未完成**任务；完结台账随批归档（上一批 → `archive/2026-12-03-ROADMAP-时序层补强-完成台账.md`）。
 > 新一批立项由 propose 任务分解模式（design.md → ROADMAP.md）重新生成，不往本文件回填历史。
 
-## 待立项：Show HN 发布票（前置已就绪）
+## 待立项：Show HN 发布票（前置就绪中，2026-12-11 更新）
 
-- 素材就位：模板仓 README×2（npx 一行安装 + 诚实边界）+ 示例仓 `~/Downloads/pi-harness-example`（装机→工单→归档全留痕，五锚点导览）。
-- 人工动作：示例 GitHub 建仓+push；发布后把本仓 README「实例」占位替换为真实 URL（本票一并做）。
+- 已完成：CI 假红根因修复（taskid-leak quotePath 跨环境误报，T32 双向钉）；v0.1.4 tag + GitHub Release 已发；示例仓已公开 push（github.com/0xZeus1111/pi-harness-example），本仓 README Roadmap 实例链接已替换。
+- 人工动作：npm publish 0.1.4（registry 不可逆发布，维持留人工决定）。
 - 刷新依赖：示例装的是 v0.1.3——0.1.4（HC 单源+hygiene 闸）发布后示例重跑 `npx -y pi-coding-harness .` 幂等升级，工单机构形态随之变绿。
 - 观察登记（非缺陷）：装机链路实测零摩擦；消费者侧唯一坎是自己填考卷时用了 `node --test .`（node 24 不接受该形态，属用户手册范畴）。
 
