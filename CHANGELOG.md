@@ -4,6 +4,7 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
 ## Unreleased - 2026-12-11
+- 修复 taskid-leak 闸门跨环境误报（本仓 CI 假红实锤）：扫描域路径取用改为强制 `git -c core.quotePath=false`，不再受运行者 git 配置影响——此前 CI runner 默认 quotePath=true 把非 ASCII 路径输出为带引号转义串，排除前缀失配使任务文档域文件误入扫描（本地绿/CI 红的结构性差异面）；拦截强度不变（真泄漏在转义语境仍红，双向钉入 T32）；README×2 计数 31→32。消费者若已装旧版 taskid-leak.sh，重跑安装器不覆盖既有文件——需手动同步 scripts/taskid-leak.sh 或留待同步票（同 HC 单源三件同步面）。
 - 版本 0.1.3 → **0.1.4**：随包发布 HC 判定单源（消费者同步要点：tasklist.sh + deliver.sh + harness-guard.ts 三件必须同代，重跑安装器不覆盖旧文件——见上条断点说明）与 hygiene 增量卫生闸（新增文件 scripts/hygiene.sh；消费者若无本文件，deliver 对缺失静默跳过属兼容态）。发布动作由维护者手动 `npm publish` 执行。
 - 存量注释流程坐标清理（ROADMAP 待立项销账）：代码域（scripts/ tests/ tools/ .pi/extensions/）约 50 处「评审 P<x-y>/裁决 B<n>/F1/G1/QA 实证 P0/回灌/AC<n> 引用」历史渗漏注释全部改写为自包含领域语言（删编号、理由全保留；`裁决`作领域动词用法不动）；`scripts/hygiene.sh` 增 `--full` 全域模式并钉入 T31（存量清零后闸升级为全局有效——新增即红，不再只拦增量）。零行为变更（纯注释/文案），T1–T31 全绿兜底。
 - 新增闸门 `scripts/hygiene.sh`（流程坐标增量卫生，silent 口径，挂在 deliver 1/6 fail-fast 段）：本批新增行（diff vs HEAD + 未跟踪，扫描域 scripts/ tests/ tools/ .pi/extensions/）命中「评审 P<数字>/审批裁决/裁决格/见规格/规格 X<数字>/回灌」类渗漏即阻塞；记录域（CHANGELOG/.harness/tasks）不扫，行含 `hygiene-ignore` 豁免（钉违例形态的测试夹具自解）；非 git 仓/无变更静默过。存量约 15 处历史渗漏注释不在增量面（清理另票，见 ROADMAP）；新增 T31（tracked/未跟踪双红 + 干净/豁免/记录域/非 git 四绿 + deliver 挂钩存在钉）；README×2 计数 30→31。
