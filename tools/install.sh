@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/install.sh —— 消费者项目白名单安装器（2026-12-08 评审回灌）
+# tools/install.sh —— 消费者项目白名单安装器
 # 用法：bash pi-coding-harness/tools/install.sh /path/to/你的项目
 # 背景：旧安装法 cp -r 全拷有两类事故——
 #   ① 覆盖同名文件：消费者 README.md/LICENSE/package.json/.gitignore 直接没了；

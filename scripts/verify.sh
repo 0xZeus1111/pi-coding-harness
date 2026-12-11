@@ -50,7 +50,7 @@ rep() {
 #   且 .gitignore 必须排除 .harness/verify-cache*（缓存产物自身不得进指纹域，否则永不命中）。
 #   FAIL 永不缓存；--no-cache / --test 聚焦 / 非 git 仓（指纹空）一律绕过（fail-safe = 重跑，绝不静默放行）。
 #   局限：工具链版本不进键——升级编译器/linter 后应 --no-cache 强制跑一次；
-#   键含 HEAD 哈希（F1 已修，2026-12-02 裁决 B）：提交/切分支后指纹必变 → 首轮设意失效重跑，非缺陷。
+#   键含 HEAD 哈希：提交/切分支后指纹必变 → 首轮设意失效重跑，非缺陷。
 CACHE_F="$ROOT/.harness/verify-cache.checks"
 WS_FP=""; WS_FP_READY=0
 ensure_fp() { # 惰性：仅当真的出现 cache 行才付一次全量指纹（baseline --state 在大仓不该白跑 diff）
@@ -88,10 +88,10 @@ run_check() {
   fi
   total=$((total+1))
   local t0=$SECONDS
-  # 首轮捕获输出写临时文件（2026-12-08 回灌：失败详情零重跑裁决，但换掉命令替换）：
+  # 首轮捕获输出写临时文件（失败详情零重跑，故不用命令替换）：
   #   out=$(cmd 2>&1) 是管道，须等所有持写端 fd 的进程关闭才返回——闸门命令若泄漏
   #   不自行重定向的后台进程，verify 永久挂起；文件变体 bash -c 一退即取 rc，
-  #   孤儿持 fd 不影响返回，失败详情仍零重跑（评审 P2-2，T24 leaky 用例钉）。
+  #   孤儿持 fd 不影响返回，失败详情仍零重跑（T24 leaky 用例钉）。
   local outf="" rc
   outf=$(mktemp "${TMPDIR:-/tmp}/harness-verify.XXXXXX" 2>/dev/null) || outf=""
   if [ -n "$outf" ]; then
@@ -104,7 +104,7 @@ run_check() {
   if [ "$rc" -eq 0 ] && { [ "$mode" != "silent" ] || [ ! -s "$outf" ]; }; then ok=1; fi
   [ "${VERIFY_TIMING:-0}" = 1 ] && [ "$QUIET" -eq 0 ] && [ "$STATE" -eq 0 ] && echo "   [$name] $((SECONDS-t0))s" >&2
   # 结果落盘：cache 项 PASS 才记。--state 路径同样落盘——deliver 的"单次 verify --state
-  # + baseline check --from"依赖此预热逐项缓存，否则交付主路径永不填缓存（2026-12-03 回灌）
+  # + baseline check --from"依赖此预热逐项缓存，否则交付主路径永不填缓存
   if [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && [ "$mode" = "cache" ]; then
     if [ "$ok" -eq 1 ]; then fp_store "$name" PASS; else fp_store "$name" FAIL; fi
   fi

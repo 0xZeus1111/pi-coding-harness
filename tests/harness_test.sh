@@ -154,7 +154,7 @@ else
 fi
 printf '# Task\nGET user by id\n# Scope\n只改 handler\n# Human Confirmation\n- [x] 假设 1 已确认（无回复证据）\n' > .harness/tasks/current.md
 if bash scripts/deliver.sh >/dev/null 2>&1; then
-  echo "  ❌ FAIL 无痕自勾应阻塞（- [x] 无「用户回复：」证据 = 不算审批，P1-2）"; exit 1
+  echo "  ❌ FAIL 无痕自勾应阻塞（- [x] 无「用户回复：」证据 = 不算审批）"; exit 1
 else
   echo "  ✅ PASS deliver-blocks-traceless-selfcheck"
 fi
@@ -198,7 +198,7 @@ FP2=$(cat .harness/verify-cache)
 bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 重复 deliver 应通过"; exit 1; }
 [ "$(cat .harness/verify-cache)" = "$FP2" ] || { echo "  ❌ FAIL 工作区未变时指纹应稳定（才能命中）"; exit 1; }
 echo "  ✅ PASS verify-cache-stable-when-unchanged"
-# fingerprint.sh 存在性敏感（P1-1）：先提交基线使 tracked 半边干净，再验证空文件增删/tracked 变更
+# fingerprint.sh 存在性敏感：先提交基线使 tracked 半边干净，再验证空文件增删/tracked 变更
  git add -A >/dev/null 2>&1 && git commit -qm t13-base >/dev/null 2>&1
 FPA=$(bash scripts/fingerprint.sh)
 touch empty_scratch.rs
@@ -210,7 +210,7 @@ echo x >> app2.md   # tracked 文件（git diff 半边，基线已干净→check
 git checkout -- app2.md
 [ "$(bash scripts/fingerprint.sh)" = "$FPA" ] || { echo "  ❌ FAIL 还原 tracked 变更后指纹应复原"; exit 1; }
 echo "  ✅ PASS fingerprint-sensitive-to-existence-and-tracked-diff"
-# F1 根治（裁决 B）：指纹域含 HEAD 自身——提交新内容后工作区仍干净，指纹必须变（缓存不得假命中）
+# 缓存失效根本钉：指纹域含 HEAD 自身——提交新内容后工作区仍干净，指纹必须变（缓存不得假命中）
 FP_BEFORE=$(bash scripts/fingerprint.sh)
 echo new_content > fresh_committed.rs && git add fresh_committed.rs && git commit -qm t13-head-domain >/dev/null 2>&1
 [ "$(bash scripts/fingerprint.sh)" != "$FP_BEFORE" ] || { echo "  ❌ FAIL commit 后干净树指纹未变（HEAD 不在键内 → 提交内容绕过验证假命中）"; exit 1; }
@@ -226,7 +226,7 @@ grep -q '用户回复' "$ROOT/.pi/extensions/harness-guard.ts" || { echo "  ❌ 
 grep -q '用户回复' "$ROOT/scripts/deliver.sh" || { echo "  ❌ FAIL deliver 缺 HC 回复证据校验"; exit 1; }
 grep -q 'tasklist.sh' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL harness-stop 待人工判定未复用 tasklist.sh 单源（内联重实现=漂移源，同 fingerprint 教训）"; exit 1; }
 ! grep -q '用户回复' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL harness-stop 仍自含 HC 伪勾选解析（判定口径单源在 tasklist.sh）"; exit 1; }
-grep -q '探针' "$ROOT/AGENTS.md" || { echo "  ❌ FAIL AGENTS 缺数值断言探针先行规则（T3b 返工教训）"; exit 1; }
+grep -q '探针' "$ROOT/AGENTS.md" || { echo "  ❌ FAIL AGENTS 缺数值断言探针先行规则"; exit 1; }
 echo "  ✅ PASS hc-gate-and-cache-defense-present"
 
 echo "== T15: mode=cache 逐项内容指纹缓存（命中/FAIL不缓存/失效/绕过）=="
@@ -320,7 +320,7 @@ n=0
 out3=$(TASKLIST_MAX=3 bash scripts/tasklist.sh)
 cnt=$(printf '%s\n' "$out3" | grep -c '^- \[ \]') || true
 [ "$cnt" = 3 ] || { echo "  ❌ FAIL 上限截断应只剩3条，实际 $cnt"; exit 1; }
-printf '%s\n' "$out3" | grep -q 'omitted=2' || { echo "  ❌ FAIL 截断后应标注剩余计数 omitted=2（AC3 长度有界）"; exit 1; }
+printf '%s\n' "$out3" | grep -q 'omitted=2' || { echo "  ❌ FAIL 截断后应标注剩余计数 omitted=2（长度有界契约）"; exit 1; }
 printf '%s\n' "$out3" | grep -qx 'pending=5' || { echo "  ❌ FAIL 计数应为截断前全量5"; exit 1; }
 [ -s "$ROOT/scripts/tasklist.sh" ] || { echo "  ❌ FAIL 提取逻辑缺单一实现脚本"; exit 1; }
 grep -q 'tasklist.sh' "$ROOT/.pi/extensions/harness-status.ts" || { echo "  ❌ FAIL harness-status 未引用 tasklist.sh（解析双实现=漂移源，T14 同款）"; exit 1; }
@@ -347,7 +347,7 @@ if command -v node >/dev/null 2>&1; then
   [ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 干净 .ts 应 rc0 零输出，实际 rc=$rc out=$out"; exit 1; }
   rc=0; out=$(bash scripts/diag.sh broken.ts 2>&1) || rc=$?
   [ "$rc" = 1 ] && [ -n "$out" ] || { echo "  ❌ FAIL 坏 .ts 应 rc1 带报错，实际 rc=$rc"; exit 1; }
-  printf '%s' "$out" | grep -q 'broken.ts' || { echo "  ❌ FAIL 报错应含文件名（syntax-ts 全量路径可诊断性，评审 P2）"; exit 1; }
+  printf '%s' "$out" | grep -q 'broken.ts' || { echo "  ❌ FAIL 报错应含文件名（syntax-ts 全量路径可诊断性）"; exit 1; }
   printf 'enum E { A, B }\nconst v: E = E.A\n' > enum_ts.ts
   rc=0; out=$(bash scripts/diag.sh enum_ts.ts 2>&1) || rc=$?
   [ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 合法 enum（strip-only 不支持）应 transform 回退后通过，实际 rc=$rc out=$out"; exit 1; }
@@ -372,7 +372,7 @@ if (nofile === undefined) { console.error("FAIL 不存在文件应注入未完�
 console.log("ext-ok")
 EOF
   node --experimental-strip-types --no-warnings ext_probe.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL 扩展功能断言未通过（可先手跑 node ext_probe.mjs 看详情）"; exit 1; }
-  # AC4 超时半支回归钉（QA 验收阻塞项）：临时慢 diag 载体（仅 $T 副本）→ 5s 预算内应 SIGTERM → 注入未完成
+  # 超时半支回归钉（验收阻塞项）：临时慢 diag 载体（仅 $T 副本）→ 5s 预算内应 SIGTERM → 注入未完成
   cat > ext_probe2.mjs <<EOF
 const m = await import("file://$ROOT/.pi/extensions/harness-diag.ts")
 let h
@@ -398,40 +398,40 @@ echo "  ✅ PASS diag-edit-feedback-loop"
 
 echo "== T20: diag.tsv 多语言映射表（T-G4 项目侧声明式接入）=="
 mkdir -p .harness
-# 无表 = 内置零回归（AC2，T19 同断言再钉一次关键路径）
+# 无表 = 内置零回归（T19 同断言再钉一次关键路径）
 rm -f .harness/diag.tsv
 printf '#!/usr/bin/env bash\necho ok\n' > g2_clean.sh
 rc=0; out=$(bash scripts/diag.sh g2_clean.sh 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 无表时内置路径应同 9b8905c（rc0 零输出）"; exit 1; }
-# AC1+AC3：表行命令被执行；检查器缺失 rc2 fail-visible
+# 表行命令被执行；检查器缺失 rc2 fail-visible
 printf '*.okx\ttrue\n*.missx\tnosuch-checker-xyz\n' > .harness/diag.tsv
 touch q.okx q.missx
 rc=0; out=$(bash scripts/diag.sh q.okx 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ -z "$out" ] || { echo "  ❌ FAIL 表行通过应 rc0，实际 rc=$rc out=$out"; exit 1; }
 rc=0; out=$(bash scripts/diag.sh q.missx 2>&1) || rc=$?
 [ "$rc" = 2 ] && printf '%s' "$out" | grep -q '诊断未完成' || { echo "  ❌ FAIL 检查器缺失应 rc2 诊断未完成，实际 rc=$rc out=$out"; exit 1; }
-# 表命令 rc0 但输出非空 → FAIL（gofmt -l 类假绿防线，AC1 语义细化）
+# 表命令 rc0 但输出非空 → FAIL（gofmt -l 类假绿防线)
 printf '*.noisy\tprintf oops\n' > .harness/diag.tsv
 touch q.noisy
 rc=0; out=$(bash scripts/diag.sh q.noisy 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'oops' || { echo "  ❌ FAIL 输出即失败语义应 rc1 带输出，实际 rc=$rc out=$out"; exit 1; }
-# AC5：表覆盖内置（坏 .sh 被表 true 放行 = 内置 bash -n 未执行）
+# 表覆盖内置（坏 .sh 被表 true 放行 = 内置 bash -n 未执行）
 printf '*.sh\ttrue\n' > .harness/diag.tsv
 printf 'if true\n' > g2_broken.sh
 rc=0; out=$(bash scripts/diag.sh g2_broken.sh 2>&1) || rc=$?
 [ "$rc" = 0 ] || { echo "  ❌ FAIL 表同 glob 应优先覆盖内置，实际 rc=$rc out=$out"; exit 1; }
-# AC6：多 glob 命中取表序首行（次行不执行）
+# 多 glob 命中取表序首行（次行不执行）
 printf '*.dupx\ttrue\n*.dupx\tprintf second-wins\n' > .harness/diag.tsv
 touch q.dupx
 rc=0; out=$(bash scripts/diag.sh q.dupx 2>&1) || rc=$?
 [ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q second-wins || { echo "  ❌ FAIL 应首行生效次行不执行，实际 rc=$rc out=$out"; exit 1; }
-# AC4：坏行 = 本轮 rc2 带行号；底层失败时 rc1 与行号提示并存；内置不被击穿
+# 坏行 = 本轮 rc2 带行号；底层失败时 rc1 与行号提示并存；内置不被击穿
 printf '*.bad \nbroken-no-tab\n*.goodx\ttrue\n' > .harness/diag.tsv
 touch q.goodx
 rc=0; out=$(bash scripts/diag.sh q.goodx 2>&1) || rc=$?
 [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'diag.tsv' || { echo "  ❌ FAIL 坏行应降 rc2 并提示表文件，实际 rc=$rc out=$out"; exit 1; }
 printf '%s' "$out" | grep -qE '第[ 0-9,]+行|line' || { echo "  ❌ FAIL 坏行提示应含行号，实际: $out"; exit 1; }
-# AC4 后半支（评审 P2-1）：底层失败 rc1 与坏行提示并存；内置规则不被坏行击穿
+# 后半支：底层失败 rc1 与坏行提示并存；内置规则不被坏行击穿
 printf '*.sh\tfalse\nbroken-no-tab\n' > .harness/diag.tsv
 rc=0; out=$(bash scripts/diag.sh g2_clean.sh 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q '坏行' || { echo "  ❌ FAIL rc1 应与坏行提示并存（表覆盖内置+坏行共存），实际 rc=$rc out=$out"; exit 1; }
@@ -447,7 +447,7 @@ touch "a b.spacex"
 rc=0; out=$(bash scripts/diag.sh "a b.spacex" 2>&1) || rc=$?
 [ "$rc" = 0 ] || { echo "  ❌ FAIL 空格文件名尾参传递应 rc0，实际 rc=$rc out=$out"; exit 1; }
 rm -f "a b.spacex"
-# AC7 功能级：真扩展——无表匹配且非内置→零注入零执行；表命中→执行
+# 功能级：真扩展——无表匹配且非内置→零注入零执行；表命中→执行
 echo ok > plain.md
 printf '*.probex\ttouch .probe-ran\n' > .harness/diag.tsv
 touch v.probex
@@ -461,7 +461,7 @@ m.default({ on: (ev, fn) => { if (ev === "tool_result") h = fn } })
 const ev = (p) => ({ type: "tool_result", toolCallId: "t4", toolName: "edit", isError: false, input: { path: p }, content: [{ type: "text", text: "ok" }] })
 const md = await h(ev("plain.md"), {})
 if (md !== undefined) { console.error("FAIL 不受检文件应零注入"); process.exit(1) }
-if (fs.existsSync(".probe-ran")) { console.error("FAIL 不受检文件不得执行表命令（AC7 marker 缺席断言）"); process.exit(1) }
+if (fs.existsSync(".probe-ran")) { console.error("FAIL 不受检文件不得执行表命令（marker 缺席断言）"); process.exit(1) }
 const px = await h(ev("v.probex"), {})
 if (px !== undefined) { console.error("FAIL 表行通过应零注入，实际: " + JSON.stringify(px)); process.exit(1) }
 if (!fs.existsSync(".probe-ran")) { console.error("FAIL 表命中应执行声明命令（marker 未生成）"); process.exit(1) }
@@ -471,12 +471,12 @@ node --experimental-strip-types --no-warnings ext_probe4.mjs >/dev/null 2>&1 || 
 else
   echo "  （无 node 环境：跳过表功能探针，sh 层断言已覆盖表语义）"
 fi
-# AC8 防线：受检判定单源——扩展内禁止再现扩展名清单
+# 防线：受检判定单源——扩展内禁止再现扩展名清单
 [ -s "$ROOT/scripts/diag.sh" ]
 grep -q 'diag.tsv' "$ROOT/scripts/diag.sh" || { echo "  ❌ FAIL diag.sh 未读 diag.tsv（表入口缺失）"; exit 1; }
 grep -q 'diag.sh' "$ROOT/.pi/extensions/harness-diag.ts" || { echo "  ❌ FAIL 扩展未接 diag.sh"; exit 1; }
 grep -qE '\(sh\|bash\|ts\)' "$ROOT/.pi/extensions/harness-diag.ts" && { echo "  ❌ FAIL 扩展残留扩展名清单（受检判定应单源在 diag.sh）"; exit 1; } || true
-grep -q 'diag.tsv' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE.md 缺表用法节（AC8）"; exit 1; }
+grep -q 'diag.tsv' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE.md 缺表用法节"; exit 1; }
 rm -f .harness/diag.tsv ext_probe4.mjs g2_clean.sh g2_broken.sh plain.md v.probex q.okx q.missx q.noisy q.dupx q.goodx .probe-ran
 echo "  ✅ PASS diag-tsv-multilang-table"
 
@@ -490,7 +490,7 @@ out=$(bash scripts/checkpoint.sh snap tA) || { echo "  ❌ FAIL 首 snap 应成�
 T1N=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
 [ -s .harness/checkpoints/revs.tsv ] || { echo "  ❌ FAIL snap 应写 revs.tsv"; exit 1; }
 git for-each-ref refs/harness-checkpoint | grep -q "checkpoint/$T1N$" || { echo "  ❌ FAIL snap 应建 refs/harness-checkpoint/${T1N}（GC 安全）"; exit 1; }
-# AC2 增量：无变化再 snap → 零新行零新 ref
+# 增量：无变化再 snap → 零新行零新 ref
 n0=$(wc -l < .harness/checkpoints/revs.tsv | tr -d ' ')
 bash scripts/checkpoint.sh snap tA2 >/dev/null || { echo "  ❌ FAIL 无变化 snap 应 rc0(skip)"; exit 1; }
 [ "$(wc -l < .harness/checkpoints/revs.tsv | tr -d ' ')" = "$n0" ] || { echo "  ❌ FAIL 无变化不得产生新快照（增量）"; exit 1; }
@@ -500,34 +500,34 @@ out=$(bash scripts/checkpoint.sh snap tB) || { echo "  ❌ FAIL 第二 snap 应�
 T2N=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
 [ "$T2N" != "$T1N" ] || { echo "  ❌ FAIL 变化后应新回合号"; exit 1; }
 SNAP2_TREE=$(git rev-parse "refs/harness-checkpoint/$T2N^{tree}")
-git ls-tree -r --name-only "$SNAP2_TREE" | grep -qx created_after.txt || { echo "  ❌ FAIL 快照必须含未跟踪新建文件（stash create 盲区，机制裁决点）"; exit 1; }
-# AC4 预览：无 --yes 零落改动 + 报影响面（含快照外文件清单）
+git ls-tree -r --name-only "$SNAP2_TREE" | grep -qx created_after.txt || { echo "  ❌ FAIL 快照必须含未跟踪新建文件（stash create 盲区——机制关键点）"; exit 1; }
+# 预览：无 --yes 零落改动 + 报影响面（含快照外文件清单）
 printf 'v3\n' > rfile.txt
 out=$(bash scripts/checkpoint.sh restore "$T1N") || { echo "  ❌ FAIL 预览应 rc0: $out"; exit 1; }
 grep -q v3 rfile.txt || { echo "  ❌ FAIL 无 --yes 不得改动工作区"; exit 1; }
-printf '%s' "$out" | grep -q 'created_after.txt' || { echo "  ❌ FAIL 预览应列快照外新建文件（保守裁决）: $out"; exit 1; }
-# AC1 真恢复：tA 内容还原+删失文件找回；快照后新建不删；历史/refs 零变化
+printf '%s' "$out" | grep -q 'created_after.txt' || { echo "  ❌ FAIL 预览应列快照外新建文件（保守语义）: $out"; exit 1; }
+# 真恢复：tA 内容还原+删失文件找回；快照后新建不删；历史/refs 零变化
 ncommit=$(git rev-list --count HEAD)
 bash scripts/checkpoint.sh restore "$T1N" --yes >/dev/null 2>&1 || { echo "  ❌ FAIL 恢复应成功"; exit 1; }
 grep -qx v1 rfile.txt || { echo "  ❌ FAIL 恢复后 rfile 应为 tA 内容 v1"; exit 1; }
 [ -f gone.txt ] || { echo "  ❌ FAIL 删失文件 gone.txt 应被找回"; exit 1; }
 [ -f created_after.txt ] || { echo "  ❌ FAIL 快照后新建文件应保留（只列不删）"; exit 1; }
 [ "$(git rev-list --count HEAD)" = "$ncommit" ] || { echo "  ❌ FAIL 恢复不得改写 commit 历史"; exit 1; }
-# AC4 错回合：明确报错+列可用回合，零部分恢复
+# 错回合：明确报错+列可用回合，零部分恢复
 if out=$(bash scripts/checkpoint.sh restore 999 2>&1); then echo "  ❌ FAIL 不存在回合应 rc1"; exit 1; fi
 printf '%s' "$out" | grep -qE "$T1N|$T2N" || { echo "  ❌ FAIL 报错应列可用回合: $out"; exit 1; }
-# AC3 保留上限：KEEP=3 连造 5 快照→ ref≤3 行≤3（内联 env，不污染后续用例，评审 P3-2）
+# 保留上限：KEEP=3 连造 5 快照→ ref≤3 行≤3（内联 env，不污染后续用例）
 for i in 1 2 3 4 5; do echo "k$i" > keepfile.txt; CHECKPOINT_KEEP=3 bash scripts/checkpoint.sh snap "keep$i" >/dev/null || { echo "  ❌ FAIL keep snap 应成功"; exit 1; }; done
 refc=$(git for-each-ref refs/harness-checkpoint | wc -l | tr -d ' ')
 revc=$(wc -l < .harness/checkpoints/revs.tsv | tr -d ' ')
 [ "$refc" -le 3 ] && [ "$revc" -le 3 ] || { echo "  ❌ FAIL 保留上限应裁 refs+索引至≤3，实际 ref=$refc rev=$revc"; exit 1; }
 rm -f .harness/checkpoints/revs.tsv
-# AC6 mark-fail → status fail-visible
+# mark-fail → status fail-visible
 bash scripts/checkpoint.sh mark-fail "boom-probe" >/dev/null
 bash scripts/checkpoint.sh status 2>&1 | grep -q 'boom-probe' || { echo "  ❌ FAIL status 应暴露上次失败（不冒充正常）"; exit 1; }
 bash scripts/checkpoint.sh snap tC >/dev/null && bash scripts/checkpoint.sh status 2>&1 | grep -q '无失败' || { echo "  ❌ FAIL 成功 snap 后应清失败态"; exit 1; }
 rm -f .harness/checkpoints/revs.tsv
-# AC5 非 git 目录明确报错（须仓库外独立目录：$T 内子目录仍属 $T worktree，rev-parse 会命中父仓）
+# 非 git 目录明确报错（须仓库外独立目录：$T 内子目录仍属 $T worktree，rev-parse 会命中父仓）
 NG=$(mktemp -d)
 rc=0; (cd "$NG" && bash "$T/scripts/checkpoint.sh" snap >/dev/null 2>&1) || rc=$?
 rmdir "$NG"
@@ -569,12 +569,12 @@ m.default({
   registerCommand: (name, def) => { if (name === "restore") cmd = def },
   exec: async () => ({ stdout: "", code: 0 }),
 })
-if (!te || !cmd) { console.error("FAIL 未接 turn_end/未注册 /restore（B2 双入口）"); process.exit(1) }
+if (!te || !cmd) { console.error("FAIL 未接 turn_end/未注册 /restore（双入口）"); process.exit(1) }
 await te({ type: "turn_end", turnIndex: 41, message: {}, toolResults: [], messageEntryId: "e", toolResultEntryIds: [] }, { cwd: "$(pwd)" })
 if (!fs.existsSync(".harness/checkpoints/revs.tsv")) { console.error("FAIL turn_end 应自动 snap"); process.exit(1) }
 const revs1 = fs.readFileSync(".harness/checkpoints/revs.tsv", "utf8")
 revs1.includes("prompt turn 41") || (console.error("FAIL turnIndex 应进 label"), process.exit(1))
-// 评审 P1-1 回归钉：下一 prompt 的 turnIndex 归零/重复不得覆盖既有快照（键=脚本单调序）
+// 回归钉：下一 prompt 的 turnIndex 归零/重复不得覆盖既有快照（键=脚本单调序）
 fs.writeFileSync("p1_seed.txt", "next prompt\n")
 await te({ type: "turn_end", turnIndex: 41, message: {}, toolResults: [], messageEntryId: "f", toolResultEntryIds: [] }, { cwd: "$(pwd)" })
 const lines = fs.readFileSync(".harness/checkpoints/revs.tsv", "utf8").trim().split("\n")
@@ -593,7 +593,7 @@ fi
 [ -s "$ROOT/.pi/extensions/harness-checkpoint.ts" ] || { echo "  ❌ FAIL 缺 harness-checkpoint.ts"; exit 1; }
 grep -q 'checkpoint.sh' "$ROOT/.pi/extensions/harness-checkpoint.ts" || { echo "  ❌ FAIL 扩展未引用 checkpoint.sh（命令双实现=漂移源）"; exit 1; }
 grep -qE 'commit-tree|update-ref' "$ROOT/.pi/extensions/harness-checkpoint.ts" && { echo "  ❌ FAIL 扩展内联快照命令（应单源脚本）"; exit 1; } || true
-grep -q '.harness/checkpoints' "$ROOT/.gitignore" || { echo "  ❌ FAIL .gitignore 未追加快照目录（B5）"; exit 1; }
+grep -q '.harness/checkpoints' "$ROOT/.gitignore" || { echo "  ❌ FAIL .gitignore 未追加快照目录"; exit 1; }
 git -C "$ROOT" check-ignore -q .harness/checkpoints/revs.tsv || { echo "  ❌ FAIL 真实仓 check-ignore 未生效"; exit 1; }
 grep -q 'restore' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE 缺 /restore 用法"; exit 1; }
 rm -f rfile.txt gone.txt created_after.txt keepfile.txt
@@ -605,7 +605,7 @@ mkdir -p .harness/checkpoints
 grep -qx '.harness/checkpoints/' .gitignore 2>/dev/null || echo '.harness/checkpoints/' >> .gitignore
 # T21 探针遗留的 refs 故意不清——撞号探针需要存活旧 ref（revs 已被 T21 末尾删除，从空索引重建正是撞号现场）
 
-# AC① sidecar：快照时未跟踪文件被删→找回后仍不得入索引（P2-N2 收窄；已跟踪 git rm 连索引找回由 T21 grrm 钉保持）
+# sidecar 钉：快照时未跟踪文件被删→找回后仍不得入索引（未跟踪收窄语义；已跟踪 git rm 连索引找回由 T21 grrm 钉保持）
 printf 't22\n' > nrm.txt && git add nrm.txt && git commit -qm t22-base
 printf 'wild\n' > wildfile.txt            # 故意留白的工作垃圾（未跟踪）
 printf 'keepme\n' > link_target.txt && ln -s link_target.txt linkfile.txt   # 未跟踪符号链接：找回禁穿写（重定向跟链接会改到目标，T21 暴露的真实危害）
@@ -622,7 +622,7 @@ grep -qx t22 nrm.txt || { echo "  ❌ FAIL 已跟踪文件应照常还原"; exit
 [ -L linkfile.txt ] || { echo "  ❌ FAIL 未跟踪符号链接应找回为链接（非普通文件）"; exit 1; }
 grep -qx keepme link_target.txt || { echo "  ❌ FAIL 穿写事故钉：链接目标内容不得被找回过程篡改"; exit 1; }
 
-# AC① 降级：跟踪清单缺失（老快照）restore 不得报错，且须声明降级（旧行为=全连索引）
+# 降级：跟踪清单缺失（老快照）restore 不得报错，且须声明降级（旧行为=全连索引）
 rm -f .harness/checkpoints/tracked.*.lst
 printf 'gem2\n' > wildfile.txt
 out=$(bash scripts/checkpoint.sh snap s-old); SO=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
@@ -644,7 +644,7 @@ out=$(bash scripts/checkpoint.sh snap c3); C3T=$(printf '%s' "$out" | sed -n 's/
 if [ "$C3T" = "$C1T" ] || [ "$C3T" = "$C2T" ] || [ "$C3T" = "$SU" ]; then echo "  ❌ FAIL 撞号应自增避让，实际重复编号 $C3T"; exit 1; fi
 [ "$(git rev-parse "refs/harness-checkpoint/$SU^{tree}")" = "$SU_TREE" ] || { echo "  ❌ FAIL 撞号不得覆盖旧快照（revs 手删后首号 ref 被静默改写，历史丢失）"; exit 1; }
 bash scripts/checkpoint.sh restore "$C1T" >/dev/null || { echo "  ❌ FAIL 被撞旧快照应仍可预览"; exit 1; }
-# 评审 P2-1 钉：撞号同树=复用分支（确定性构造：revs 末行+1 的位置埋一个与 C1 同 commit 的 ref）→ 走统一尾部（revs append + ref 零新增）
+# 钉：撞号同树=复用分支（确定性构造：revs 末行+1 的位置埋一个与 C1 同 commit 的 ref）→ 走统一尾部（revs append + ref 零新增）
 LAST=$(awk -F'\t' 'END{print $1}' .harness/checkpoints/revs.tsv)
 TARGET=$((LAST + 1))
 bash scripts/checkpoint.sh restore "$C1T" --yes >/dev/null 2>&1
@@ -669,7 +669,7 @@ bash scripts/checkpoint.sh restore "$MV0" --yes >/dev/null 2>&1 || { echo "  ❌
 [ -f mvA.txt ] || { echo "  ❌ FAIL 改名前的快照路径应被找回"; exit 1; }
 [ -f mvB.txt ] || { echo "  ❌ FAIL 改名产物应保留（只列不删红线）"; exit 1; }
 
-# 评审 P2-3 钉：非 ASCII 路径在默认 git 配置下的找回链（本机 quotePath=false 会掩盖失配，故另加脚本层 quotePath 防线 grep）
+# 钉：非 ASCII 路径在默认 git 配置下的找回链（本机 quotePath=false 会掩盖失配，故另加脚本层 quotePath 防线 grep）
 printf '汉\n' > 中文文件.txt && git add 中文文件.txt && git commit -qm cjk
 out=$(bash scripts/checkpoint.sh snap cjk); CJKT=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
 git rm -q 中文文件.txt
@@ -708,9 +708,9 @@ const m = await import("file://$ROOT/.pi/extensions/harness-checkpoint.ts")
 let te
 m.default({ on: (ev, fn) => { if (ev === "turn_end") te = fn }, registerCommand: () => {}, exec: async () => ({ stdout: "", code: 0 }) })
 await te({ type: "turn_end", turnIndex: 3, message: {}, toolResults: [], messageEntryId: "a", toolResultEntryIds: [] }, { cwd: "$(pwd)/sub22" })
-if (!fs.existsSync(".harness/checkpoints/revs.tsv")) { console.error("FAIL 子目录启动时快照未锚定仓库根（静默失效，P3-④）"); process.exit(1) }
+if (!fs.existsSync(".harness/checkpoints/revs.tsv")) { console.error("FAIL 子目录启动时快照未锚定仓库根（静默失效）"); process.exit(1) }
 if (fs.existsSync("sub22/.harness")) { console.error("FAIL 快照产物错建到子目录"); process.exit(1) }
-// 评审 P1-2 钉：工程目录≠git 根（git 根无脚本）→ 回退工作目录而非静默失效
+// 钉：工程目录≠git 根（git 根无脚本）→ 回退工作目录而非静默失效
 const cp = await import("node:child_process")
 fs.mkdirSync("outer/proj/scripts", { recursive: true })
 cp.execSync("git init -q .", { cwd: "outer", stdio: "ignore" })
@@ -756,7 +756,7 @@ demo 行为变更
 EOF
 rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
 [ "$rc" != 0 ] || { echo "  ❌ FAIL Diagnostics 节空应阻塞"; exit 1; }
-printf '%s' "$out" | grep -q 'Diagnostics 节为空' || { echo "  ❌ FAIL 空节阻塞提示应可辨识（评审 P3-4 消息断言加固）: $out"; exit 1; }
+printf '%s' "$out" | grep -q 'Diagnostics 节为空' || { echo "  ❌ FAIL 空节阻塞提示应可辨识（消息断言加固）: $out"; exit 1; }
 cat > .harness/tasks/current.md <<'EOF'
 # Task
 demo 行为变更
@@ -767,8 +767,8 @@ demo 行为变更
 - [x] 假设 1 | 用户回复：同意
 EOF
 rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
-[ "$rc" != 0 ] || { echo "  ❌ FAIL 节空+豁免字样在节外必须阻塞（限节内判定=防假绿，评审 P1-2）"; exit 1; }
-printf '%s' "$out" | grep -q 'Diagnostics 节为空' || { echo "  ❌ FAIL 反例应走空节阻塞分支（归因可辨识，P3-4）: $out"; exit 1; }
+[ "$rc" != 0 ] || { echo "  ❌ FAIL 节空+豁免字样在节外必须阻塞（限节内判定=防假绿）"; exit 1; }
+printf '%s' "$out" | grep -q 'Diagnostics 节为空' || { echo "  ❌ FAIL 反例应走空节阻塞分支（归因可辨识）: $out"; exit 1; }
 cat > .harness/tasks/current.md <<'EOF'
 # Task
 demo 行为变更
@@ -794,11 +794,11 @@ bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 无 current.md（D
 grep -q 'DIAGNOSTICS-CHECK' scripts/deliver.sh || { echo "  ❌ FAIL deliver.sh 缺 DIAGNOSTICS-CHECK 防线标记"; exit 1; }
 grep -q 'Diagnostics' .harness/tasks/task-template.md || { echo "  ❌ FAIL task-template 缺 Diagnostics 节（规范单源缺失）"; exit 1; }
 grep -q '证据可定位性' "$ROOT/.pi/skills/code-review-expert/SKILL.md" || { echo "  ❌ FAIL code-review-expert 缺证据可定位性轴"; exit 1; }
-grep -qE 'Diagnostics|证据可定位性' "$ROOT/.pi/agents/code-reviewer.md" || { echo "  ❌ FAIL code-reviewer agent 未挂钩新评审轴（运行时角色不自知，评审 P1-4）"; exit 1; }
-[ "$(grep -c 'Diagnostics' "$ROOT/AGENTS.md")" -ge 2 ] || { echo "  ❌ FAIL AGENTS.md deliver 枚举两处（三段式 apply + 不变式 7）须同短语，遗漏=文档内漂移（评审 P2-1）"; exit 1; }
+grep -qE 'Diagnostics|证据可定位性' "$ROOT/.pi/agents/code-reviewer.md" || { echo "  ❌ FAIL code-reviewer agent 未挂钩新评审轴（运行时角色不自知）"; exit 1; }
+[ "$(grep -c 'Diagnostics' "$ROOT/AGENTS.md")" -ge 2 ] || { echo "  ❌ FAIL AGENTS.md deliver 枚举两处（三段式 apply + 不变式 7）须同短语，遗漏=文档内漂移"; exit 1; }
 echo "  ✅ PASS deliver-diagnostics-gate"
 
-echo "== T24: 失败详情首轮捕获零重跑 + --quiet 全静默（2026-12-08 引擎回灌）=="
+echo "== T24: 失败详情首轮捕获零重跑 + --quiet 全静默（引擎行为钉）=="
 # 失败命令若为分钟级（如全量测试），旧引擎「判定丢弃输出 + 失败重跑取详情」= 双倍墙钟；
 # 首轮捕获后详情零重跑。--quiet 承诺静默：汇总行/失败行/告警全抑制，只留退出码。
 rm -f .runs2
@@ -811,7 +811,7 @@ outq=$(bash scripts/verify.sh --quiet 2>&1) || true
 [ -z "$outq" ] || { echo "  ❌ FAIL --quiet 应全静默（含汇总/失败行）: $outq"; exit 1; }
 rc=0; bash scripts/verify.sh --quiet >/dev/null 2>&1 || rc=$?
 [ "$rc" = 1 ] || { echo "  ❌ FAIL --quiet 仅静默，不得绕退出码"; exit 1; }
-# --quiet 全称承诺的反例（评审 P2-1 实证两处击穿）：空命令告警 / 空矩阵告警也必须静默，退出码不变
+# --quiet 全称承诺的反例（实证两处击穿）：空命令告警 / 空矩阵告警也必须静默，退出码不变
 printf 'broken\n' > .harness/checks.tsv
 rc=0; outg=$(bash scripts/verify.sh --quiet 2>&1) || rc=$?
 [ "$rc" = 1 ] || { echo "  ❌ FAIL 空命令 --quiet 下仍应 exit 1"; exit 1; }
@@ -820,7 +820,7 @@ rc=0; outg=$(bash scripts/verify.sh --quiet 2>&1) || rc=$?
 rc=0; oute=$(bash scripts/verify.sh --quiet 2>&1) || rc=$?
 [ "$rc" = 1 ] || { echo "  ❌ FAIL 空矩阵 --quiet 下仍应 exit 1"; exit 1; }
 [ -z "$oute" ] || { echo "  ❌ FAIL --quiet 下空矩阵告警应静默: $oute"; exit 1; }
-# 后台进程泄漏 stdout fd 不得挂死判定（评审 P2-2：命令替换管道要等所有写端关闭才返回）：
+# 后台进程泄漏 stdout fd 不得挂死判定（命令替换管道要等所有写端关闭才返回）：
 # 文件捕获路径 bash -c 一退即取 rc，泄漏的孤儿持有 fd 不影响返回，秒级收敛
 printf 'leaky\t(sleep 30 & printf x); true\n' > .harness/checks.tsv
 rc=0; t0=$SECONDS; outl=$(bash scripts/verify.sh 2>&1) || rc=$?
@@ -829,7 +829,7 @@ rc=0; t0=$SECONDS; outl=$(bash scripts/verify.sh 2>&1) || rc=$?
 grep -q '失败暴露速度' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv 缺顺序纪律声明（快检查在前、慢检查垫底）"; exit 1; }
 echo "  ✅ PASS fail-detail-zero-rerun"
 
-echo "== T25: deliver 顺序优化——合规/构建面 fail-fast 前置（2026-12-04 实测重写回灌）=="
+echo "== T25: deliver 顺序优化——合规/构建面 fail-fast 前置（消费侧实测钉）=="
 # 探针检查记录 verify 是否被执行；旧版 verify 排 1/5——审批不全时先烧全量闸门才被阻塞。
 # 新语义：HC 未齐 → 1/6 就阻塞，verify 探针不得落盘（纯文本判定零成本前置）。
 printf 't25probe\ttouch .t25-ran\n' > .harness/checks.tsv
@@ -849,7 +849,7 @@ printf 'touch .t25-built\n' > .harness/build-step.sh
 bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 构建面通过时 deliver 应放行"; exit 1; }
 [ -e .t25-built ] || { echo "  ❌ FAIL 构建面钩子应被执行"; exit 1; }
 [ -e .t25-ran ] || { echo "  ❌ FAIL 构建面过后应继续 verify 全量闸门"; exit 1; }
-# 启用判定须容忍缩进（评审 P1：旧判定只认行首非空白，缩进命令被静默跳过 = 假绿面）
+# 启用判定须容忍缩进（旧判定只认行首非空白，缩进命令被静默跳过 = 假绿面）
 printf '  touch .t25-indent\n' > .harness/build-step.sh
 rm -f .t25-ran
 bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 缩进命令构建面应启用且通过"; exit 1; }
@@ -858,7 +858,7 @@ rm -f .harness/build-step.sh .t25-built .t25-ran .t25-indent
 bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 无 build-step.sh 应跳过构建面（存量消费者零改动兼容）"; exit 1; }
 echo "  ✅ PASS deliver-fail-fast-order"
 
-echo "== T26: npm 发布白名单覆盖全部 .harness 配置（发布物卫生，审计 P1-2 回灌）=="
+echo "== T26: npm 发布白名单覆盖全部 .harness 配置（发布物卫生钉）=="
 # files 白名单对 ignore 规则优先（.npmignore 实测无效），显式枚举是唯一可信源；
 # 新增配置文件忘进白名单 = 消费者拿不到整套闸门配置且无任何报错。
 is_template_repo() { command -v node >/dev/null 2>&1 && [ "$(node -p "require('$ROOT/package.json').name" 2>/dev/null)" = "pi-coding-harness" ]; }
@@ -932,7 +932,7 @@ rm -rf "$FAKE" "$NG"
 echo "  ✅ PASS installer-whitelist"
 fi
 
-echo "== T28: taskid-leak 闸门——任务编号不出任务文档域（architecture.md §5.3，消费者项目实锤+评审回灌）=="
+echo "== T28: taskid-leak 闸门——任务编号不出任务文档域（architecture.md §5.3，消费者项目实锤）=="
 FAKE=$(mktemp -d)
 OUT=$(mktemp)
 git -C "$FAKE" init -q
@@ -953,13 +953,13 @@ unlink "$FAKE/examples/chain_zq9b_probe.rs"
 printf '/// ZQ9（观测）：链头心跳累计\nfn hb() {}\n' > "$FAKE/src/lib.rs"
 ( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 注释前缀任务编号应被抓"; exit 1; }
 grep -q 'ZQ9' "$OUT" || { echo "  ❌ FAIL 注释命中未列出"; exit 1; }
-# 红4：噪声前置不挤掉真泄漏（head 先于过滤的时序洞，评审 P1-2 回灌）
+# 红4：噪声前置不挤掉真泄漏（head 先于过滤的时序洞）
 { for i in 1 2 3 4 5 6 7 8; do echo "var ZQ9X${i} = 1;"; done; echo 'metrics["zq9_latency"]'; } > "$FAKE/src/noise.rs"
 printf 'fn restart_fastforward() {}\n' > "$FAKE/src/lib.rs"
 ( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 噪声上下文不得掩盖词边界命中"; exit 1; }
 grep -q 'zq9_latency' "$OUT" || { echo "  ❌ FAIL 真泄漏行未列出（噪声挤占）"; exit 1; }
 unlink "$FAKE/src/noise.rs"
-# 红5：边界拼接形（S4FastForward 式，评审 P2-1 回灌）
+# 红5：边界拼接形（S4FastForward 式）
 printf 'fn ZQ9Probe() {}\n' > "$FAKE/src/camel.rs"
 ( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 拼接形任务编号应被抓"; exit 1; }
 grep -q 'ZQ9Probe' "$OUT" || { echo "  ❌ FAIL 拼接形命中未列出"; exit 1; }
@@ -971,7 +971,7 @@ unlink "$FAKE/src/num.rs"
 printf '/// 链头心跳累计（重启快进后仍单调）\nfn heartbeat_from_chain_head() {}\n' > "$FAKE/src/lib.rs"
 unlink "$FAKE/src/camel.rs"
 ( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 领域命名应全绿：$(head -3 "$OUT")"; exit 1; }
-# 绿2：路径限定豁免——历史文件放行，同 ID 新文件仍红（评审 P2-4 回灌）
+# 绿2：路径限定豁免——历史文件放行，同 ID 新文件仍红
 printf 'fn zq9_legacy() {}\n' > "$FAKE/src/legacy.rs"
 printf '# 历史资产\nZQ9\tsrc/legacy.rs\nZQ9b\tsrc/legacy.rs\n' > "$FAKE/.harness/taskid-allow.txt"
 ( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 历史文件豁免应放行：$(head -3 "$OUT")"; exit 1; }
@@ -1003,7 +1003,7 @@ else
   ENTRY=$(node -p "const b=require('$ROOT/package.json').bin; (typeof b==='object'? b['pi-coding-harness'] : b) || ''" 2>/dev/null || echo '')
   [ -n "$ENTRY" ] && [ -f "$ROOT/$ENTRY" ] || { echo "  ❌ FAIL package.json 未声明与包名同名的 bin 或入口文件不存在（npx -y pi-coding-harness 无法自动解析）"; exit 1; }
   head -1 "$ROOT/$ENTRY" | grep -q '^#!/usr/bin/env bash' || { echo "  ❌ FAIL 入口缺 bash shebang（npx 直接 exec 需 shebang）"; exit 1; }
-  # AC4：发布物卫生——入口与 install.sh 真实进包（dry-run 清单，不依赖发布动作）
+  # 发布物卫生——入口与 install.sh 真实进包（dry-run 清单，不依赖发布动作）
   PACK=$(cd "$ROOT" && npm pack --dry-run 2>&1 || true)   # npm notice 行走 stderr，合并捕获
   echo "$PACK" | grep -q 'install\.sh' || { echo "  ❌ FAIL npm pack 清单缺 tools/install.sh（files 白名单漂移）"; exit 1; }
   echo "$PACK" | grep -q 'install-entry\.sh' || { echo "  ❌ FAIL npm pack 清单缺入口脚本"; exit 1; }
@@ -1020,7 +1020,7 @@ else
   BRCT=0; "$BINDIR/pi-coding-harness" >/dev/null 2>&1 || BRCT=$?
   [ "$BRCT" -eq 1 ] || { echo "  ❌ FAIL 经 .bin 符号链接无参调用应报用法退 1，实 rc=${BRCT}（解链失败会退进缺文件分支）"; exit 1; }
   "$BINDIR/pi-coding-harness" 2>&1 | grep -q '用法' || { echo "  ❌ FAIL 符号链接调用未进用法分支（入口未解链，install.sh 定位失败）"; exit 1; }
-  # AC1：合法 git 目标，入口一行装出完整闭环（机构清单含五扩展/八 skill/两子代理）
+  # 合法 git 目标，入口一行装出完整闭环（机构清单含五扩展/八 skill/两子代理）
   FAKE=$(mktemp -d)
   git -C "$FAKE" init -q
   git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
@@ -1031,7 +1031,7 @@ else
     [ -e "$FAKE/$f" ] || { echo "  ❌ FAIL 入口安装缺少 ${f}（闭环机构不完整）"; rm -rf "$FAKE"; exit 1; }
   done
   grep -q DO-NOT-TOUCH "$FAKE/README.md" || { echo "  ❌ FAIL 入口安装不得覆盖既有 README"; rm -rf "$FAKE"; exit 1; }
-  # AC3：失败路径非 0 + 薄壳不吞错（与直调 install.sh 退出码对拍一致）
+  # 失败路径非 0 + 薄壳不吞错（与直调 install.sh 退出码对拍一致）
   NG=$(mktemp -d)
   RC_ENTRY=0; RC_DIRECT=0
   bash "$PKG_ENTRY" "$NG" >/dev/null 2>&1 || RC_ENTRY=$?
@@ -1045,7 +1045,7 @@ else
   [ "$RC_ENTRY" -ne 0 ] || { echo "  ❌ FAIL 不存在目录入口应非 0 退出"; rm -rf "$FAKE" "$NG"; exit 1; }
   [ "$RC_ENTRY" = "$RC_DIRECT" ] || { echo "  ❌ FAIL 不存在目录路径薄壳吞/改错：rc=${RC_ENTRY} ≠ 直调 rc=${RC_DIRECT}"; rm -rf "$FAKE" "$NG"; exit 1; }
   ( bash "$PKG_ENTRY" >/dev/null 2>&1 ) && { echo "  ❌ FAIL 无参应非 0 并给用法"; rm -rf "$FAKE" "$NG"; exit 1; }
-  # AC2：幂等重跑 rc 0 且已装文件字节不变（cksum 而非 md5：BSD/GNU 双可移植）
+  # 幂等重跑 rc 0 且已装文件字节不变（cksum 而非 md5：BSD/GNU 双可移植）
   SUM1=$( cd "$FAKE" && find . -type f ! -path './.git/*' -exec cksum {} \; | sort | cksum | awk '{print $1"_"$2}' )
   bash "$PKG_ENTRY" "$FAKE" >/dev/null || { echo "  ❌ FAIL 入口重跑应幂等成功"; rm -rf "$FAKE" "$NG"; exit 1; }
   SUM2=$( cd "$FAKE" && find . -type f ! -path './.git/*' -exec cksum {} \; | sort | cksum | awk '{print $1"_"$2}' )
@@ -1194,6 +1194,8 @@ NG=$(mktemp -d)
 ( cd "$NG" && bash "$ROOT/scripts/hygiene.sh" ) || { echo "  ❌ FAIL 非 git 仓应静默通过"; exit 1; }
 # 钩子存在钉：deliver 调用单源（防被静默移除，T14 同款）
 grep -q 'hygiene.sh' "$ROOT/scripts/deliver.sh" || { echo "  ❌ FAIL deliver 未挂钩 hygiene 闸"; exit 1; }
+# 全域升级钉：存量已清零，--full 扫代码域全部行必须绿（新渗漏注释即红——增量闸之外的全局兜底）
+bash "$ROOT/scripts/hygiene.sh" --full || { echo "  ❌ FAIL 代码域存量流程坐标未清零（--full）"; exit 1; }
 rm -f "$OUT"; RMW="rm"; $RMW -r -f "$FAKE" "$NG"
 echo "  ✅ PASS comment-hygiene-gate"
 

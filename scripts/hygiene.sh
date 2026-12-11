@@ -12,6 +12,7 @@
 #   边界：消费者仓的新建文件不在未跟踪面（tracked 文件 diff 面照常守），依赖本仓纪律 + 评审轴。
 # 豁免：行含 `hygiene-ignore` 标记的行跳过（钉这些形态的测试必须能写出违例样本，属测试资产）。
 # 已知边界：高置信字面形态才报（语义化转述如"评审结论是…"不判）——治无意渗漏，不防刻意绕路。
+# --full：扫域内全部行（存量清零后由测试钉升级为全局有效；非 git 也可跑）。
 # 非 git 仓 / 无变更 → 静默 exit 0（silent 口径：输出即失败）。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,7 +36,13 @@ added_lines() { # 输出 "file:line" 形态的候选新增行
   done
 }
 
-bad=$(added_lines | { grep -E "$PAT" || true; } | grep -v 'hygiene-ignore' || true)
+if [ "${1:-}" = "--full" ]; then   # 全域模式：存量清零后升级用——扫域内所有文件全部行（非仅本批新增）
+  bad=$( { find scripts tests tools .pi/extensions -type f 2>/dev/null | grep -vxF "$SELF" | while read -r f; do
+            grep -nE "$PAT" "$f" 2>/dev/null | sed "s|^|$f:|"
+          done; } | grep -v 'hygiene-ignore' || true )
+else
+  bad=$(added_lines | { grep -E "$PAT" || true; } | grep -v 'hygiene-ignore' || true)
+fi
 if [ -n "$bad" ]; then
   printf '%s\n' "$bad"
   exit 1
