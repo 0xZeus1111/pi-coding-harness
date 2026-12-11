@@ -56,8 +56,10 @@ for id in $ids; do
   body_hits=$(printf '%s\n' "$cand" | tr '\n' '\0' | xargs -0 grep -IHnE "$pat" 2>/dev/null \
     | sed "s|^|BODY${TAB}|" | sort -u | head -6)
   camel_hits=$(printf '%s\n' "$cand" | tr '\n' '\0' | xargs -0 grep -IHnoE "[^A-Za-z0-9]${id}[A-Za-z0-9]+|^${id}[A-Za-z0-9]+" 2>/dev/null \
-    | awk -v reg=" ${reglower}" '{ m=$0; sub(/^.*:[0-9]+:/,"",m); sub(/^[^A-Za-z0-9]/,"",m); l=tolower(m);
-        if (index(reg, " " l " ") > 0) next; print }' \
+    | awk -v reg=" ${reglower}" -v id="$id" '{ m=$0; sub(/^.*:[0-9]+:/,"",m); sub(/^[^A-Za-z0-9]/,"",m); l=tolower(m);
+        if (index(reg, " " l " ") > 0) next;
+        rest=substr(m, length(id)+1); if (rest ~ /^[0-9]+$/) next;   # 纯数字延续（A12/U128 型）=数值不是任务编号拼接；字母延续才报
+        print }' \
     | while IFS= read -r m; do f=${m%%:*}; ln=$(printf '%s' "$m" | cut -d: -f2); tok=$(printf '%s' "$m" | sed 's/^[^:]*:[^:]*://'); sub=$(printf '%s' "$tok" | sed 's/^[^A-Za-z0-9]//'); printf '%s\n' "$f:$ln:拼接形命中: $sub"; done \
     | sed "s|^|CAMEL${TAB}|" | sort -u | head -6)
   hits=$(printf '%s\n%s\n%s\n' "$name_hits" "$body_hits" "$camel_hits" | grep -v '^[[:space:]]*$' || true)
