@@ -100,7 +100,7 @@ flowchart TB
 - [x] npm 一行安装入口（npx 薄壳转发安装器，两条安装路径收敛为主路径一条；v0.1.3 已发布生效）
 - [ ] 会话内自动 onboarding：扩展检测到项目未装机构时提示一行安装
 - [ ] 开箱即用模板集：go、node、python 三套 checks.tsv 起点
-- [ ] 示例项目：一个仓库演示 propose → apply → archive 全链路
+- [x] 示例项目：一个仓库演示 propose → apply → archive 全链路（[pi-harness-example](https://github.com/0xZeus1111/pi-harness-example)：npx 一行装机 → 真实工单全程留痕，五锚点导览）
 - [ ] USAGE.md 英文版
 
 ## 贡献

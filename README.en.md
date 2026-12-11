@@ -100,7 +100,7 @@ This defends against unintentional violations, not adversarial behavior: interce
 - [x] One-line npm installer (`npx` thin shell forwarding to the installer; install paths converged; live since v0.1.3)
 - [ ] In-session onboarding: extension detects an un-installed project and suggests the one-line install
 - [ ] Starter templates: checks.tsv baselines for go, node, python
-- [ ] Example repo: full propose → apply → archive walkthrough
+- [x] Example repo: full propose → apply → archive walkthrough ([pi-harness-example](https://github.com/0xZeus1111/pi-harness-example): one npx install, one real ticket, audit trail throughout)
 - [ ] USAGE.md English edition
 
 ## Contributing
