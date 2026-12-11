@@ -47,7 +47,7 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 
 ## 凭什么信这套闸门不是摆设
 
-- **27 组验收测试钉的是行为**：每个闸门的拦截与判定都有断言，包括防假绿反例（恒 0 不干活的检查判失败、HC 缺证据判阻塞）。HC 判定三实现（tasklist.sh / harness-guard / deliver）同语义，口径契约在 tasklist.sh 头注释，单源挂钩由测试钉住。
+- **28 组验收测试钉的是行为**：每个闸门的拦截与判定都有断言，包括防假绿反例（恒 0 不干活的检查判失败、HC 缺证据判阻塞）。HC 判定三实现（tasklist.sh / harness-guard / deliver）同语义，口径契约在 tasklist.sh 头注释，单源挂钩由测试钉住。
 - **本仓库自己就跑在这套机构上**：每次提交都走 propose、两道审批、deliver 全绿；CI 只有三行——跑自己的全量闸门。文档承诺的行为，就是这个仓库每天执行的行为。
 
 收口时的真实输出长什么样，走查在 [USAGE.md](USAGE.md) §2。

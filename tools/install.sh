@@ -71,6 +71,10 @@ if [ ! -f "$TGT/.harness/checks.tsv" ]; then
 'syntax-ts	sh -c '"'"'for f in .pi/extensions/harness-*.ts; do bash scripts/diag.sh "$f" || exit 1; done'"'"'	silent' \
 'lang-neutral	sh -c '"'"'! grep -iE "cargo|npm |npx|pytest|go test|mvn|gradle" scripts/*.sh'"'"'	silent' \
 '' \
+'# ── 流程卫生（harness 自带副作用防线）：任务编号不出任务文档域，见 architecture.md §5.3 ──' \
+'# 注册表=任务标题首 token 编号（裸 P0–P3 内置跳过）；无任务文档/注册表空=静默过；撞名进 .harness/taskid-allow.txt 豁免（裸 ID=全域；ID+TAB+路径前缀=仅历史文件）' \
+'task-id-leak	bash scripts/taskid-leak.sh	silent' \
+'' \
 '# ── 按项目启用（取消注释并按你的栈改写；空命令=直接 FAIL）──' \
 '# go-test	go test ./...' \
 '# lint	npm run lint' \

@@ -40,6 +40,7 @@
     ".harness/forbidden.txt",
     ".harness/memory.tsv",
     ".harness/required-files.txt",
+    ".harness/taskid-allow.txt",
     ".harness/tasks/ROADMAP.md",
     ".harness/tasks/task-template.md",
     "tools",

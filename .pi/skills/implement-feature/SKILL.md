@@ -36,6 +36,7 @@ description: 实现功能（Dev + TDD 角色）。当用户说"实现 / 加个�
 ## 禁忌
 
 - **Scope 之外不越界**：规格说"不允许改数据库 schema"，就别动数据库
+- **命名不用任务编号**（architecture.md §5.3）：文件名/标识符/指标名/UI 文案用领域语言；注释不拿编号当前缀；追溯放 commit message——闸门 `task-id-leak` 硬判
 - 发现需求级缺陷 → **停下来打回 propose**，不在 apply 里偷偷改需求
 - 不引入新依赖而不锁版本、不说明理由
 

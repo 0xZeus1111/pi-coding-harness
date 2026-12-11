@@ -32,6 +32,8 @@ syntax-bash	sh -c 'for f in scripts/*.sh tests/*.sh; do bash -n "$f" || exit 1; 
 skill-dir-layout	sh -c 'test -z "$(ls .pi/skills/*.md 2>/dev/null)"'	silent
 skill-has-skillmd	sh -c 'for d in .pi/skills/*/; do [ -f "$d/SKILL.md" ] || { echo "缺 $d/SKILL.md"; exit 1; }; done'	silent
 agents-nonempty	sh -c 'for f in .pi/agents/*.md; do [ -s "$f" ] || { echo "空文件 $f"; exit 1; }; done'	silent
+# §5.3 任务编号不出任务文档域（消费者项目实锤：propose 编号渗透文件名/标识符/注释/指标千余处）；本仓豁免=测试组历史标题
+task-id-leak	bash scripts/taskid-leak.sh	silent
 extensions-present	sh -c 'for f in .pi/extensions/harness-status.ts .pi/extensions/harness-guard.ts .pi/extensions/harness-stop.ts .pi/extensions/harness-diag.ts .pi/extensions/harness-checkpoint.ts; do [ -s "$f" ] || { echo "缺 $f"; exit 1; }; done'	silent
 # 架构自检（阶段 2④ 判据→闸门兑现）：术语纯净 + 文档引用路径存在性
 arch-no-claude-residue	sh -c '! grep -rni "claude" AGENTS.md README.md USAGE.md .pi/ scripts/ .harness/architecture.md'	silent

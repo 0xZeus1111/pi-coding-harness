@@ -1,0 +1,13 @@
+# taskid-leak 豁免清单（architecture.md §5.3）
+# 格式：裸行 `<ID>` = 全域豁免（长期领域撞名词）；`ID<TAB>路径前缀` = 仅该路径前缀下历史文件豁免
+#       （同 ID 的新文件泄漏仍红）。理由写独立注释行；行内注释无效。
+# 本仓初始条目：G 系列四张防御扩展票号钉入测试组标题与脚本注释（历史资产）；
+# 新增测试组标题自 T28 起用领域语言，不再引用票号——新泄漏无豁免。
+T-G1	tests/harness_test.sh
+T-G2	tests/harness_test.sh
+T-G3	tests/harness_test.sh
+T-G3	docs/design.md
+T-G3	scripts/checkpoint.sh
+T-G3F	tests/harness_test.sh
+T-G3F	scripts/checkpoint.sh
+T-G4	tests/harness_test.sh

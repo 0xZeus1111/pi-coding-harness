@@ -906,7 +906,7 @@ bash "$ROOT/tools/install.sh" "$FAKE" >/dev/null || { echo "  ❌ FAIL 合法 gi
 grep -q DO-NOT-TOUCH "$FAKE/README.md" || { echo "  ❌ FAIL 不得覆盖消费者既有 README"; rm -rf "$FAKE"; exit 1; }
 grep -q KEEP-ME "$FAKE/AGENTS.md" || { echo "  ❌ FAIL 既有 AGENTS.md 应跳过保原文件"; rm -rf "$FAKE"; exit 1; }
 grep -q keep-custom "$FAKE/.pi/extensions/mine.ts" || { echo "  ❌ FAIL 既有扩展文件不得被动"; rm -rf "$FAKE"; exit 1; }
-for f in scripts/verify.sh .pi/extensions/harness-guard.ts .harness/checks.tsv .harness/memory.tsv .harness/tasks/task-template.md USAGE.md; do
+for f in scripts/verify.sh scripts/taskid-leak.sh .pi/extensions/harness-guard.ts .harness/checks.tsv .harness/memory.tsv .harness/tasks/task-template.md USAGE.md; do
   [ -e "$FAKE/$f" ] || { echo "  ❌ FAIL 安装缺少 $f"; rm -rf "$FAKE"; exit 1; }
 done
 [ -e "$FAKE/docs/design.md" ] || { echo "  ❌ FAIL 安装缺少 docs/design.md（USAGE 原理外指目标）"; rm -rf "$FAKE"; exit 1; }
@@ -931,6 +931,63 @@ bash "$ROOT/tools/install.sh" "$FAKE" >/dev/null || { echo "  ❌ FAIL 重跑应
 rm -rf "$FAKE" "$NG"
 echo "  ✅ PASS installer-whitelist"
 fi
+
+echo "== T28: taskid-leak 闸门——任务编号不出任务文档域（architecture.md §5.3，消费者项目实锤+评审回灌）=="
+FAKE=$(mktemp -d)
+OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/.harness/tasks" "$FAKE/src" "$FAKE/examples" "$FAKE/scripts"
+cp "$ROOT/scripts/taskid-leak.sh" "$FAKE/scripts/"
+printf '# ZQ9 重启快进\n\n## ZQ9b 分型\n' > "$FAKE/.harness/tasks/ROADMAP.md"
+# 红1：标识符泄漏（去分隔小写形）
+printf 'fn zq9_helper() {}\n' > "$FAKE/src/lib.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 标识符含任务编号应被抓"; exit 1; }
+grep -q 'src/lib.rs' "$OUT" || { echo "  ❌ FAIL 命中未定位到文件"; exit 1; }
+# 红2：文件名泄漏
+: > "$FAKE/examples/chain_zq9b_probe.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 文件名含任务编号应被抓"; exit 1; }
+grep -q 'chain_zq9b_probe' "$OUT" || { echo "  ❌ FAIL 文件名命中未列出"; exit 1; }
+unlink "$FAKE/examples/chain_zq9b_probe.rs"
+# 红3：注释前缀泄漏（大写原形）
+printf '/// ZQ9（观测）：链头心跳累计\nfn hb() {}\n' > "$FAKE/src/lib.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 注释前缀任务编号应被抓"; exit 1; }
+grep -q 'ZQ9' "$OUT" || { echo "  ❌ FAIL 注释命中未列出"; exit 1; }
+# 红4：噪声前置不挤掉真泄漏（head 先于过滤的时序洞，评审 P1-2 回灌）
+{ for i in 1 2 3 4 5 6 7 8; do echo "var ZQ9X${i} = 1;"; done; echo 'metrics["zq9_latency"]'; } > "$FAKE/src/noise.rs"
+printf 'fn restart_fastforward() {}\n' > "$FAKE/src/lib.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 噪声上下文不得掩盖词边界命中"; exit 1; }
+grep -q 'zq9_latency' "$OUT" || { echo "  ❌ FAIL 真泄漏行未列出（噪声挤占）"; exit 1; }
+unlink "$FAKE/src/noise.rs"
+# 红5：边界拼接形（S4FastForward 式，评审 P2-1 回灌）
+printf 'fn ZQ9Probe() {}\n' > "$FAKE/src/camel.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 拼接形任务编号应被抓"; exit 1; }
+grep -q 'ZQ9Probe' "$OUT" || { echo "  ❌ FAIL 拼接形命中未列出"; exit 1; }
+# 绿1：领域语言命名
+printf '/// 链头心跳累计（重启快进后仍单调）\nfn heartbeat_from_chain_head() {}\n' > "$FAKE/src/lib.rs"
+unlink "$FAKE/src/camel.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 领域命名应全绿：$(head -3 "$OUT")"; exit 1; }
+# 绿2：路径限定豁免——历史文件放行，同 ID 新文件仍红（评审 P2-4 回灌）
+printf 'fn zq9_legacy() {}\n' > "$FAKE/src/legacy.rs"
+printf '# 历史资产\nZQ9\tsrc/legacy.rs\nZQ9b\tsrc/legacy.rs\n' > "$FAKE/.harness/taskid-allow.txt"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 历史文件豁免应放行：$(head -3 "$OUT")"; exit 1; }
+printf 'fn zq9_modern() {}\n' > "$FAKE/src/modern.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 豁免路径不得外溢到新文件"; exit 1; }
+grep -q 'modern.rs' "$OUT" || { echo "  ❌ FAIL 新文件命中未列出"; exit 1; }
+unlink "$FAKE/src/legacy.rs"
+# 绿3：裸 ID 全域豁免 + 内置 P0–P3 跳过 + 非首 token 不进注册表（契约边界，声明与实现对齐）
+printf '## P0 阻塞清单\n\n## 待办 ZQ9c 非首token\n' > "$FAKE/.harness/tasks/EXTRA.md"
+printf 'int P0_flag;\nfn zq9c_offregistry() {}\n' > "$FAKE/src/prio.rs"
+printf '# 全域撞名\nZQ9\nZQ9b\n' > "$FAKE/.harness/taskid-allow.txt"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 全域豁免+P0跳过应绿：$(head -3 "$OUT")"; exit 1; }
+# 绿4：注册表空（新仓零起步；防假绿靠上面五组红例）
+unlink "$FAKE/.harness/tasks/ROADMAP.md"
+unlink "$FAKE/.harness/tasks/EXTRA.md"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 注册表空应静默过"; exit 1; }
+[ -s "$OUT" ] && { echo "  ❌ FAIL 静默过不得有输出（silent 口径）"; exit 1; }
+unlink "$OUT"
+rm -rf "$FAKE"
+echo "  ✅ PASS taskid-leak（标识符/文件名/注释/噪声前置/拼接形五红 + 领域命名/路径豁免/全域豁免/空注册表四绿）"
 
 echo
 echo "== 全部测试通过 =="
