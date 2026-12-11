@@ -1056,5 +1056,146 @@ else
   echo "  ✅ PASS npm-one-line-entry"
 fi
 
+echo "== T30: HC 判定单源——audit 等价矩阵 + 调用方接线 + 展示侧口径同步 =="
+mkdir -p .harness/tasks
+# 等价矩阵基准：2026-12-11 判定逻辑收敛单源前，对当时各实现逐格采样钉住；
+# 分叉格（实现间结论不同的样本）一律按更严侧留档——闸门只收紧不放松。
+audit_case() { # $1样本名 $2内容(printf %b，NOFILE=不建文件) $3期望pending $4期望noreply $5期望rc
+  local nm="$1" body="$2" ep="$3" en="$4" er="$5" rc=0 out
+  if [ "$body" = "NOFILE" ]; then rm -f .harness/tasks/current.md; else printf '%b' "$body" > .harness/tasks/current.md; fi
+  out=$(bash scripts/tasklist.sh --audit) || rc=$?
+  [ "$rc" = "$er" ] || { echo "  ❌ FAIL audit ${nm} rc=${rc} ≠ 期望 ${er}：$(printf '%s' "$out" | head -2)"; exit 1; }
+  printf '%s\n' "$out" | grep -qx "pending=$ep" || { echo "  ❌ FAIL audit ${nm} 未勾选计数≠${ep}：$(printf '%s' "$out" | head -2)"; exit 1; }
+  printf '%s\n' "$out" | grep -qx "noreply=$en" || { echo "  ❌ FAIL audit ${nm} 无证据计数≠${en}：$(printf '%s' "$out" | head -2)"; exit 1; }
+}
+audit_case s1 '# Human Confirmation\n- [ ] a 未勾\n' 1 0 1
+audit_case s2 '# Human Confirmation\n- [x] a | 用户回复：同意\n' 0 0 0
+audit_case s3 '# Human Confirmation\n- [x] a | 用户回复：   \n' 0 1 1
+audit_case s4 '# Human Confirmation\n- [x] a | 用户回复: ok\n' 0 0 0
+audit_case s6 '# Task\nx\n# Human Confirmation\n- [x] a | 用户回复：同意\n# Verification\n- [x] 执行自勾无证据\n' 0 0 0
+audit_case s7 '# Human Confirmation\n## 小节\n- [x] a 无证据但小节标题复位\n' 0 0 0
+audit_case s8 '# Human Confirmation\n- [ ]x畸形无空格\n' 1 0 1
+audit_case s9 '# Human Confirmation\r\n- [x] a | 用户回复：同意\r\n' 0 0 0
+audit_case s10 'NOFILE' 0 0 0
+audit_case s11 '' 0 0 0
+audit_case s12 '# Human Confirmation\n- [X] a 大写无证据\n' 0 1 1
+# 分叉格（历史实现间结论不同，统一取更严侧）：
+audit_case s13 '# human confirmation\n- [x] a 节名小写无证据\n' 0 1 1   # 节名大小写不敏感：小写标题同样进 HC 节判定
+audit_case s14 '# Human Confirmation\n- [x] a | 用户回复: ok 以及 用户回复：\n' 0 1 1   # 同行混用半/全角冒号：按首个全角冒号后的内容判证据
+audit_case s15 '# Human Confirmation\n- [x] a | 用户回复：\n' 0 1 1   # 证据完全缺失=无证据
+audit_case s16 '# Human Confirmation\n- [x]a 勾选侧无空格\n' 0 1 1   # 勾选行匹配不要求行内空格（与未勾侧同口径）
+# 混合格：违规原行随 audit 输出原样附带（供调用方直接呈报）
+audit_case sm '# Human Confirmation\n- [ ] u 未勾\n- [x] v 无证据\n' 1 1 1
+printf '%s\n' "$(bash scripts/tasklist.sh --audit)" | grep -qxF -- '- [x] v 无证据' || { echo "  ❌ FAIL audit 应原样附无证据行"; exit 1; }
+# 展示侧口径同步（统一后畸形行也进注入清单——旧行为漏计）
+printf '%b' '- [ ]x畸形\n' > .harness/tasks/current.md
+printf '%s\n' "$(bash scripts/tasklist.sh)" | grep -qx 'pending=1' || { echo "  ❌ FAIL 展示侧应同步统一后口径"; exit 1; }
+# 调用方接线：引用单源，不再复刻判定（提示文案中的「用户回复」字面串保留，存在钉由 T14 守）
+grep -q -- '--audit' "$ROOT/scripts/deliver.sh" || { echo "  ❌ FAIL deliver 未调用单源 audit"; exit 1; }
+grep -q 'NO_REPLY=' "$ROOT/scripts/deliver.sh" && { echo "  ❌ FAIL deliver 残留第二份判定 awk"; exit 1; } || true
+grep -q -- '--audit' "$ROOT/.pi/extensions/harness-guard.ts" || { echo "  ❌ FAIL harness-guard 未调用单源 audit"; exit 1; }
+grep -q 'inHC' "$ROOT/.pi/extensions/harness-guard.ts" && { echo "  ❌ FAIL harness-guard 残留第三份判定循环"; exit 1; } || true
+# used-then-imported 静态钉：被使用的 node API 标识符必须同现于 import 行——漏 import 抛出的
+#   ReferenceError 会被 try/catch 静默吞掉，strip-types 语法检查与存在性 grep 均不报
+for fn in readFileSync statSync execFileSync; do
+  if grep -q "${fn}(" "$ROOT/.pi/extensions/harness-guard.ts"; then
+    grep -E '^[[:space:]]*import' "$ROOT/.pi/extensions/harness-guard.ts" | grep -q "${fn}" || { echo "  ❌ FAIL ${fn} 被使用但未导入（运行时 ReferenceError 会被 try/catch 静默吞）"; exit 1; }
+  fi
+done
+# deliver 端到端：无证据勾选阻塞且原因可定位；畸形行阻塞（统一后）；完整审批放行
+printf '# Task\nGET user\n# Diagnostics\n- 复现：tests\n# Human Confirmation\n- [x] a | 用户回复：   \n' > .harness/tasks/current.md
+if bash scripts/deliver.sh >/dev/null 2>&1; then echo "  ❌ FAIL 无证据勾选应阻塞 deliver"; exit 1; fi
+bash scripts/deliver.sh 2>&1 | grep -q '无用户回复证据' || { echo "  ❌ FAIL 阻塞文案缺可定位原因"; exit 1; }
+printf '# Task\nGET user\n# Diagnostics\n- 复现：tests\n# Human Confirmation\n- [ ]x畸形\n' > .harness/tasks/current.md
+bash scripts/deliver.sh >/dev/null 2>&1 && { echo "  ❌ FAIL 畸形未勾行应阻塞 deliver（统一后口径）"; exit 1; }
+printf '# Task\nGET user\n# Diagnostics\n- 复现：tests\n# Human Confirmation\n- [x] a | 用户回复：同意\n' > .harness/tasks/current.md
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 完整审批应放行 deliver"; exit 1; }
+rm -f .harness/tasks/current.md
+# guard 运行态五态钉：静态 grep 全绿 ≠ 运行时可用——最小桩包剥 pi 依赖后加载真扩展执行 handler（T19 同款桩法）
+if command -v node >/dev/null 2>&1; then
+  mkdir -p ext-stub/node_modules/@earendil-works/pi-coding-agent
+  printf '{"name":"@earendil-works/pi-coding-agent","version":"0.0.0","type":"module","main":"index.js"}' > ext-stub/node_modules/@earendil-works/pi-coding-agent/package.json
+  printf 'export const isToolCallEventType = (n, e) => !!e && (e.name === n || e.toolName === n);\nexport default {};\n' > ext-stub/node_modules/@earendil-works/pi-coding-agent/index.js
+  cp "$ROOT/.pi/extensions/harness-guard.ts" ext-stub/harness-guard.ts
+  cat > ext-stub/probe.mjs <<'EOF'
+import { writeFileSync, unlinkSync, renameSync } from "node:fs"
+const m = await import("./harness-guard.ts")
+let h
+m.default({ on: (ev, fn) => { if (ev === "tool_call") h = fn } })
+const ev = { toolName: "edit", input: { path: "src/app.ts" } }
+const HC = "# Task\nx\n# Human Confirmation\n"
+const fail = (msg) => { console.error(msg); process.exit(1) }
+try {
+  writeFileSync(".harness/tasks/current.md", HC + "- [ ] a 未勾\n")
+  const r1 = await h(ev, {})
+  if (r1?.block !== true || !r1.reason.includes("HC-GATE")) fail("FAIL 未勾选应拦截")
+  writeFileSync(".harness/tasks/current.md", HC + "- [x] a 无证据\n")
+  const r1b = await h(ev, {})
+  if (r1b?.block !== true || !r1b.reason.includes("未通过条目") || !r1b.reason.includes("无证据")) fail("FAIL 无证据勾选应拦截并附违规原行")
+  writeFileSync(".harness/tasks/current.md", HC + "- [x] a | 用户回复：同意\n")
+  if ((await h(ev, {})) !== undefined) fail("FAIL 完整审批应放行源码编辑")
+  unlinkSync(".harness/tasks/current.md")
+  if ((await h(ev, {})) !== undefined) fail("FAIL 无 current.md（Direct）应放行")
+  writeFileSync(".harness/tasks/current.md", HC + "- [x] a | 用户回复：同意\n")
+  renameSync("scripts/tasklist.sh", "scripts/tasklist.sh.gone")
+  const r4 = await h(ev, {})
+  if (!(r4?.block === true && r4.reason.includes("HC_AUDIT_UNAVAILABLE"))) fail("FAIL 判定面不可用应 fail-closed 并给修复码")
+  renameSync("scripts/tasklist.sh.gone", "scripts/tasklist.sh")
+  writeFileSync(".harness/tasks/current.md", HC + "- [ ] a 未勾\n")
+  if ((await h({ toolName: "edit", input: { path: "f.md" } }, {})) !== undefined) fail("FAIL 文档路径不应触发判定/拦截")
+  console.log("guard-runtime-ok")
+} finally {
+  try { renameSync("scripts/tasklist.sh.gone", "scripts/tasklist.sh") } catch {}
+}
+EOF
+  node --experimental-strip-types --no-warnings ext-stub/probe.mjs >/dev/null 2>&1 || { echo "  ❌ FAIL guard 运行态五态断言未通过（可先手跑 node ext-stub/probe.mjs 看详情）"; exit 1; }
+  rm -f .harness/tasks/current.md
+else
+  echo "  （无 node 环境：跳过 guard 运行态探针——静态钉与 deliver 端到端仍判）"
+fi
+echo "  ✅ PASS hc-audit-single-source"
+
+echo "== T31: hygiene 增量卫生闸——本批新增行的流程坐标渗漏拦截（deliver 挂钩）=="
+# 背景：§5.3 只机械扫任务编号首 token；决策号/评审对话号渗注释同属流程坐标，同一坑第二次后上闸
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/tests" "$FAKE/.harness/tasks"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"   # 模板仓标记：未跟踪全量面仅在模板仓启用
+printf '#!/usr/bin/env bash\necho ok\n' > "$FAKE/scripts/clean.sh"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 红1：tracked 新增行带形态（评审对话号）
+printf '# 修了个报错 评审 P1 回灌\n' >> "$FAKE/scripts/clean.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL tracked 新增行含流程坐标应 FAIL"; exit 1; }
+grep -q 'scripts/clean.sh' "$OUT" || { echo "  ❌ FAIL 命中未定位到文件"; exit 1; }
+git -C "$FAKE" checkout -- scripts/clean.sh
+# 绿1：干净新增放行
+printf '# 报错文本包含文件名以便定位\n' >> "$FAKE/scripts/clean.sh"
+( cd "$FAKE" && bash scripts/hygiene.sh ) || { echo "  ❌ FAIL 自包含注释应放行：$(cat "$OUT")"; exit 1; }
+# 红2：未跟踪新文件全量扫描
+printf '# 实现见规格 AC2 口径\n' > "$FAKE/scripts/fresh.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >/dev/null 2>&1 ) && { echo "  ❌ FAIL 未跟踪新文件含流程坐标应 FAIL"; exit 1; }
+# 绿5：消费者态（无模板仓标记）未跟踪面跳过——安装器拷出的机构副本不得当本批新增误拦
+mv "$FAKE/package.json" "$FAKE/package.json.hold"
+( cd "$FAKE" && bash scripts/hygiene.sh ) || { echo "  ❌ FAIL 非模板仓未跟踪面应静默跳过"; exit 1; }
+mv "$FAKE/package.json.hold" "$FAKE/package.json"
+rm -f "$FAKE/scripts/fresh.sh"
+# 绿2：hygiene-ignore 豁免标记（钉这些形态的测试夹具自身必须能写出违例样本）
+printf '# 钉形态示例 评审 P2 回灌  # hygiene-ignore\n' > "$FAKE/tests/fixture.sh"
+( cd "$FAKE" && bash scripts/hygiene.sh ) || { echo "  ❌ FAIL hygiene-ignore 标记行应豁免"; exit 1; }
+rm -f "$FAKE/tests/fixture.sh"
+# 绿3：记录域不在扫描面（任务文档/变更日志携同样字样应放行）
+printf '# 裁决 D2 回灌记录\n' > "$FAKE/.harness/tasks/note.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh ) || { echo "  ❌ FAIL 记录域不应被扫"; exit 1; }
+rm -f "$FAKE/.harness/tasks/note.md"
+# 绿4：非 git 目录静默通过（silent 口径：无 diff 概念即过，不假红不假绿）
+NG=$(mktemp -d)
+( cd "$NG" && bash "$ROOT/scripts/hygiene.sh" ) || { echo "  ❌ FAIL 非 git 仓应静默通过"; exit 1; }
+# 钩子存在钉：deliver 调用单源（防被静默移除，T14 同款）
+grep -q 'hygiene.sh' "$ROOT/scripts/deliver.sh" || { echo "  ❌ FAIL deliver 未挂钩 hygiene 闸"; exit 1; }
+rm -f "$OUT"; RMW="rm"; $RMW -r -f "$FAKE" "$NG"
+echo "  ✅ PASS comment-hygiene-gate"
+
 echo
 echo "== 全部测试通过 =="

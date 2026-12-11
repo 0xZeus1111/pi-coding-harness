@@ -18,18 +18,25 @@ echo "== 1/6 审批与合规预检（秒级；不过则不浪费任何构建/测
 # 审批不完整时，先烧掉全量闸门（分钟级）才被阻塞。纯文本判定前置到构建与 verify 之前，零成本。
 HC_FILE=".harness/tasks/current.md"
 if [ -f "$HC_FILE" ]; then
-  # ① 未勾选确认项 → 阻塞（审批未完成）
-  if grep -qE '^- \[ \]' "$HC_FILE"; then
-    echo "❌ .harness/tasks/current.md 存在未勾选的确认项（- [ ]）——审批未完成，不可交付。"
-    echo "   请与用户逐条确认后勾选，或明确删除该任务文件。"
-    exit 1
-  fi
-  # ② HC 节内已勾选但无「用户回复：」证据 → 阻塞（防“按建议值无痕自勾”；harness-guard HC-GATE 同步）
-  #    仅限 Human Confirmation 节内：Verification 等其它节的 [x] 是执行自勾，不需回复证据
-  NO_REPLY=$(awk '/^#{1,3}[[:space:]]*Human Confirmation/{hc=1; next} /^#/{hc=0} hc && /^- \[[xX]\]/ && !/用户回复[:：][[:space:]]*[^[:space:]]/' "$HC_FILE")
-  if [ -n "$NO_REPLY" ]; then
-    echo "❌ 存在无用户回复证据的勾选项（- [x] 行需含「用户回复：<摘要>」）——自勾不算审批。"
-    printf '%s\n' "$NO_REPLY" | sed 's/^/   /'
+  # 判定①②单源：scripts/tasklist.sh --audit（口径契约在其头注释，本处与 harness-guard 均为调用方，禁复刻）
+  AUDIT=$(bash "$ROOT/scripts/tasklist.sh" --audit "$HC_FILE" 2>/dev/null); ARC=$?
+  if [ "$ARC" -ne 0 ]; then
+    pend=$(printf '%s\n' "$AUDIT" | awk -F= '$1=="pending"{print $2}')
+    norep=$(printf '%s\n' "$AUDIT" | awk -F= '$1=="noreply"{print $2}')
+    # ① 未勾选确认项 → 阻塞（审批未完成）
+    if [ "${pend:-0}" -gt 0 ]; then
+      echo "❌ .harness/tasks/current.md 存在未勾选的确认项（- [ ]）——审批未完成，不可交付。"
+      echo "   请与用户逐条确认后勾选，或明确删除该任务文件。"
+      exit 1
+    fi
+    # ② HC 节内已勾选但无「用户回复：」证据 → 阻塞（防“按建议值无痕自勾”；harness-guard HC-GATE 同源）
+    if [ "${norep:-0}" -gt 0 ]; then
+      echo "❌ 存在无用户回复证据的勾选项（- [x] 行需含「用户回复：<摘要>」）——自勾不算审批。"
+      printf '%s\n' "$AUDIT" | grep -vE '^(pending|noreply)=' | sed 's/^/   /'
+      exit 1
+    fi
+    # audit 报阻塞但两计数均零：判定面自身异常，fail-visible 阻塞不猜
+    echo "❌ HC 判定异常（tasklist.sh --audit exit=1 但 pending/noreply 均为 0）——先修判定面再交付（HC_AUDIT_UNAVAILABLE）。"
     exit 1
   fi
   # ③ 只有勾选框、无任务规格正文 → 阻塞（审批查内容，不只查勾选）
@@ -53,6 +60,13 @@ if [ -f "$HC_FILE" ]; then
   echo "  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + 有规格正文 + Diagnostics 声明）"
 else
   echo "  ✅ 无 current.md（Direct 模式或无需审批）"
+fi
+# 新增注释流程坐标卫生（增量扫描；存量清理另票）——命中即阻塞；追溯放 commit message/任务文档
+HYG=$(bash "$ROOT/scripts/hygiene.sh" 2>&1)
+if [ -n "$HYG" ]; then
+  echo "❌ 本批新增行携带流程坐标（决策号/评审对话号/任务域指针）——注释须自包含领域语言："
+  printf '%s\n' "$HYG" | head -10 | sed 's/^/   /'
+  exit 1
 fi
 APPEND_ONLY=".harness/append-only.txt"
 if [ -f "$APPEND_ONLY" ]; then

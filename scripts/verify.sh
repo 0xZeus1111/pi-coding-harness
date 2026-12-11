@@ -32,6 +32,18 @@ done
 
 pass=0; fail=0; total=0; failed_names=""; test_hit=0
 
+# rep name status [suffix] —— 结果呈报统一出口（normal/--state/required/guard_empty 四分支归并；
+#   --state 只落状态行不动计数=旧口径；suffix 原样拼接含所需空格，输出文案逐字节不变）
+rep() {
+  if [ "$STATE" -eq 1 ]; then printf '%s\t%s\n' "$1" "$2"; return; fi
+  if [ "$2" = "PASS" ]; then
+    pass=$((pass+1)); [ "$QUIET" -eq 0 ] && echo "✅ $1"
+  else
+    fail=$((fail+1)); failed_names="$failed_names $1"
+    [ "$QUIET" -eq 0 ] && echo "❌ $1${3:-}"
+  fi
+}
+
 # mode=cache —— 确定性检查按内容指纹复用上次 PASS（语言无关，与 silent/exit 正交）：
 #   键 = scripts/fingerprint.sh 单一实现（tracked diff + untracked 内容；checks.tsv 属 tracked，改命令即改键）；
 #   命中须工作区对 git 可见——cache 只能标给不读 gitignored 产物（dist/生成物）的确定性检查，
@@ -96,20 +108,10 @@ run_check() {
   if [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && [ "$mode" = "cache" ]; then
     if [ "$ok" -eq 1 ]; then fp_store "$name" PASS; else fp_store "$name" FAIL; fi
   fi
-  if [ "$STATE" -eq 1 ]; then
-    [ "$ok" -eq 1 ] && printf '%s\tPASS\n' "$name" || printf '%s\tFAIL\n' "$name"
-    [ -n "$outf" ] && rm -f "$outf"
-    return
-  fi
-  if [ "$ok" -eq 1 ]; then
-    pass=$((pass+1)); [ "$QUIET" -eq 0 ] && echo "✅ $name"
-  else
-    fail=$((fail+1)); failed_names="$failed_names $name"
-    if [ "$QUIET" -eq 0 ]; then
-      echo "❌ ${name}"
-      # 失败详情首轮捕获零重跑（文件已含 stdout+stderr；exit 与 silent 同路径）
-      if [ -n "$outf" ] && [ -s "$outf" ]; then sed 's/^/   /' "$outf" | head -3; fi
-    fi
+  if [ "$ok" -eq 1 ]; then rep "$name" PASS; else rep "$name" FAIL; fi
+  # 失败详情首轮捕获零重跑（文件已含 stdout+stderr；exit 与 silent 同路径；--state 不呈报详情=旧口径）
+  if [ "$STATE" -eq 0 ] && [ "$ok" -ne 1 ] && [ "$QUIET" -eq 0 ] && [ -n "$outf" ] && [ -s "$outf" ]; then
+    sed 's/^/   /' "$outf" | head -3
   fi
   [ -n "$outf" ] && rm -f "$outf"
 }
@@ -120,12 +122,7 @@ run_check() {
 guard_empty() {
   local name="$1"
   total=$((total+1))
-  if [ "$STATE" -eq 1 ]; then
-    printf '%s\tFAIL\n' "$name"
-  else
-    fail=$((fail+1)); failed_names="$failed_names $name"
-    [ "$QUIET" -eq 0 ] && echo "❌ ${name} （命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
-  fi
+  rep "$name" FAIL " （命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
 }
 
 # 1) 必选文件/目录（--test 聚焦时跳过：目标是单项检查）
@@ -135,13 +132,7 @@ if [ -z "$TEST" ] && [ -f .harness/required-files.txt ]; then
     case "$f" in \#*) continue ;; esac
     name="required:$f"
     total=$((total+1))
-    if [ -e "$f" ]; then
-      if [ "$STATE" -eq 1 ]; then printf '%s\tPASS\n' "$name"
-      else pass=$((pass+1)); [ "$QUIET" -eq 0 ] && echo "✅ $name"; fi
-    else
-      if [ "$STATE" -eq 1 ]; then printf '%s\tFAIL\n' "$name"
-      else fail=$((fail+1)); failed_names="$failed_names $name"; [ "$QUIET" -eq 0 ] && echo "❌ ${name}（先写用例再实现）"; fi
-    fi
+    if [ -e "$f" ]; then rep "$name" PASS; else rep "$name" FAIL "（先写用例再实现）"; fi
   done < .harness/required-files.txt
 fi
 
