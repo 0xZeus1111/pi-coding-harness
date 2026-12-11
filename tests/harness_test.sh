@@ -963,6 +963,10 @@ unlink "$FAKE/src/noise.rs"
 printf 'fn ZQ9Probe() {}\n' > "$FAKE/src/camel.rs"
 ( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 拼接形任务编号应被抓"; exit 1; }
 grep -q 'ZQ9Probe' "$OUT" || { echo "  ❌ FAIL 拼接形命中未列出"; exit 1; }
+# 绿0：纯数字延续不是拼接形（A12/U128 型数值/类型名不误报；字母延续 ZQ9Probe 上面红5已钉）
+printf 'let v = zq9123 + ZQ900;\n' > "$FAKE/src/num.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 纯数字延续不应按拼接形报：$(head -3 "$OUT")"; exit 1; }
+unlink "$FAKE/src/num.rs"
 # 绿1：领域语言命名
 printf '/// 链头心跳累计（重启快进后仍单调）\nfn heartbeat_from_chain_head() {}\n' > "$FAKE/src/lib.rs"
 unlink "$FAKE/src/camel.rs"
