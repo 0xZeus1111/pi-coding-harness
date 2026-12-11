@@ -993,5 +993,68 @@ unlink "$OUT"
 rm -rf "$FAKE"
 echo "  ✅ PASS taskid-leak（标识符/文件名/注释/噪声前置/拼接形五红 + 领域命名/路径豁免/全域豁免/空注册表四绿）"
 
+echo "== T29: npm 一行入口——发布薄壳装出完整闭环（bin 声明/包内就位/失败语义/幂等不覆盖/开箱全绿）=="
+# 背景：npm 路径此前只到"预览版"，完整闭环要求另开终端 git clone——安装转化断点。
+# 本组钉：bin 声明与包名同名（npx 自动解析）；tarball 内含入口；从解包目录执行入口
+# = install.sh 同语义（薄壳不吞错）；失败路径非 0；重跑幂等不覆盖既有文件。
+if ! is_template_repo || ! command -v npm >/dev/null 2>&1; then
+  echo "  （非模板仓或无 npm：跳过一行入口探针）"
+else
+  ENTRY=$(node -p "const b=require('$ROOT/package.json').bin; (typeof b==='object'? b['pi-coding-harness'] : b) || ''" 2>/dev/null || echo '')
+  [ -n "$ENTRY" ] && [ -f "$ROOT/$ENTRY" ] || { echo "  ❌ FAIL package.json 未声明与包名同名的 bin 或入口文件不存在（npx -y pi-coding-harness 无法自动解析）"; exit 1; }
+  head -1 "$ROOT/$ENTRY" | grep -q '^#!/usr/bin/env bash' || { echo "  ❌ FAIL 入口缺 bash shebang（npx 直接 exec 需 shebang）"; exit 1; }
+  # AC4：发布物卫生——入口与 install.sh 真实进包（dry-run 清单，不依赖发布动作）
+  PACK=$(cd "$ROOT" && npm pack --dry-run 2>&1 || true)   # npm notice 行走 stderr，合并捕获
+  echo "$PACK" | grep -q 'install\.sh' || { echo "  ❌ FAIL npm pack 清单缺 tools/install.sh（files 白名单漂移）"; exit 1; }
+  echo "$PACK" | grep -q 'install-entry\.sh' || { echo "  ❌ FAIL npm pack 清单缺入口脚本"; exit 1; }
+  # 模拟 npm 安装布局：真打包→解包→从包目录执行入口（不读仓库路径，钉"发布后可用"）
+  PKGTGZ=$( (cd "$ROOT" && npm pack --pack-destination "$T") 2>/dev/null | tail -1)
+  [ -f "$T/$PKGTGZ" ] || { echo "  ❌ FAIL npm pack 本地产包失败"; exit 1; }
+  mkdir -p "$T/pkg" && tar -xzf "$T/$PKGTGZ" -C "$T/pkg"
+  PKG_ENTRY="$T/pkg/package/$ENTRY"
+  [ -f "$PKG_ENTRY" ] || { echo "  ❌ FAIL 解包后入口不在 $ENTRY"; exit 1; }
+  # npm 安装将 bin 链入 node_modules/.bin/包名：经符号链接调用时 shebang 解析路径不变——
+  # 入口必须自行解链定位 install.sh（实测：不解链则误进缺文件分支报错）
+  BINDIR="$T/pkg/node_modules/.bin"
+  mkdir -p "$BINDIR" && ln -sf "../../package/$ENTRY" "$BINDIR/pi-coding-harness"
+  BRCT=0; "$BINDIR/pi-coding-harness" >/dev/null 2>&1 || BRCT=$?
+  [ "$BRCT" -eq 1 ] || { echo "  ❌ FAIL 经 .bin 符号链接无参调用应报用法退 1，实 rc=${BRCT}（解链失败会退进缺文件分支）"; exit 1; }
+  "$BINDIR/pi-coding-harness" 2>&1 | grep -q '用法' || { echo "  ❌ FAIL 符号链接调用未进用法分支（入口未解链，install.sh 定位失败）"; exit 1; }
+  # AC1：合法 git 目标，入口一行装出完整闭环（机构清单含五扩展/八 skill/两子代理）
+  FAKE=$(mktemp -d)
+  git -C "$FAKE" init -q
+  git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+  echo 'entry DO-NOT-TOUCH' > "$FAKE/README.md"
+  ( cd "$FAKE" && git add README.md && git commit -qm init ) >/dev/null
+  bash "$PKG_ENTRY" "$FAKE" >/dev/null || { echo "  ❌ FAIL 入口对合法 git 仓应安装成功"; rm -rf "$FAKE"; exit 1; }
+  for f in scripts/verify.sh scripts/deliver.sh .pi/extensions/harness-guard.ts .pi/extensions/harness-stop.ts .pi/skills/propose/SKILL.md .pi/agents/qa.md .harness/checks.tsv .harness/tasks/task-template.md AGENTS.md USAGE.md docs/design.md; do
+    [ -e "$FAKE/$f" ] || { echo "  ❌ FAIL 入口安装缺少 ${f}（闭环机构不完整）"; rm -rf "$FAKE"; exit 1; }
+  done
+  grep -q DO-NOT-TOUCH "$FAKE/README.md" || { echo "  ❌ FAIL 入口安装不得覆盖既有 README"; rm -rf "$FAKE"; exit 1; }
+  # AC3：失败路径非 0 + 薄壳不吞错（与直调 install.sh 退出码对拍一致）
+  NG=$(mktemp -d)
+  RC_ENTRY=0; RC_DIRECT=0
+  bash "$PKG_ENTRY" "$NG" >/dev/null 2>&1 || RC_ENTRY=$?
+  bash "$T/pkg/package/tools/install.sh" "$NG" >/dev/null 2>&1 || RC_DIRECT=$?
+  [ "$RC_ENTRY" -ne 0 ] || { echo "  ❌ FAIL 非 git 目标入口应非 0 退出"; rm -rf "$FAKE" "$NG"; exit 1; }
+  [ "$RC_ENTRY" = "$RC_DIRECT" ] || { echo "  ❌ FAIL 薄壳吞/改错：入口 rc=${RC_ENTRY} ≠ 直调 rc=${RC_DIRECT}（对拍偏差）"; rm -rf "$FAKE" "$NG"; exit 1; }
+  # 目录不存在路径也对拍：规格复现命令钉了双失败路径（不存在目录/非 git），测试不得缺半
+  RC_ENTRY=0; RC_DIRECT=0
+  bash "$PKG_ENTRY" "$T/nope-not-here" >/dev/null 2>&1 || RC_ENTRY=$?
+  bash "$T/pkg/package/tools/install.sh" "$T/nope-not-here" >/dev/null 2>&1 || RC_DIRECT=$?
+  [ "$RC_ENTRY" -ne 0 ] || { echo "  ❌ FAIL 不存在目录入口应非 0 退出"; rm -rf "$FAKE" "$NG"; exit 1; }
+  [ "$RC_ENTRY" = "$RC_DIRECT" ] || { echo "  ❌ FAIL 不存在目录路径薄壳吞/改错：rc=${RC_ENTRY} ≠ 直调 rc=${RC_DIRECT}"; rm -rf "$FAKE" "$NG"; exit 1; }
+  ( bash "$PKG_ENTRY" >/dev/null 2>&1 ) && { echo "  ❌ FAIL 无参应非 0 并给用法"; rm -rf "$FAKE" "$NG"; exit 1; }
+  # AC2：幂等重跑 rc 0 且已装文件字节不变（cksum 而非 md5：BSD/GNU 双可移植）
+  SUM1=$( cd "$FAKE" && find . -type f ! -path './.git/*' -exec cksum {} \; | sort | cksum | awk '{print $1"_"$2}' )
+  bash "$PKG_ENTRY" "$FAKE" >/dev/null || { echo "  ❌ FAIL 入口重跑应幂等成功"; rm -rf "$FAKE" "$NG"; exit 1; }
+  SUM2=$( cd "$FAKE" && find . -type f ! -path './.git/*' -exec cksum {} \; | sort | cksum | awk '{print $1"_"$2}' )
+  [ "$SUM1" = "$SUM2" ] || { echo "  ❌ FAIL 入口重跑改动已装文件（非幂等）"; rm -rf "$FAKE" "$NG"; exit 1; }
+  # 开箱全绿：入口装出的项目内 verify 直接绿（等价 clone+install.sh 的硬证据）
+  ( cd "$FAKE" && bash scripts/verify.sh --quiet ) || { echo "  ❌ FAIL 入口安装后开箱 verify 应全绿"; rm -rf "$FAKE" "$NG"; exit 1; }
+  rm -rf "$FAKE" "$NG"
+  echo "  ✅ PASS npm-one-line-entry"
+fi
+
 echo
 echo "== 全部测试通过 =="

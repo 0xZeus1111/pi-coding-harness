@@ -3,6 +3,13 @@
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
+## Unreleased - 2026-12-11
+- 版本 0.1.2 → **0.1.3**：npm 一行安装入口需随新版本发布才在 registry 生效（评审 P1 回灌：代码就位≠命令可用，README×2/USAGE 主路径已标注「需 v0.1.3 已发布」，发布前以 clone 备用行为主）。发布后按上线信号补实录。
+- 新增 npm 一行安装入口：`npx -y pi-coding-harness /path/to/项目`（package.json bin → tools/install-entry.sh 薄壳，转发 tools/install.sh，安装语义单源不变；经 node_modules/.bin 符号链接调用自行解链）。消费者感知：主安装路径去 clone 化（README×2/USAGE 已改，clone 降为离线备用）；入口仅存于模板仓/发布包，**不下发到消费者项目**；新增失败码 E_ENTRY_FILES_MISSING（发布物残缺显式报错，禁止静默半装）。
+- 修复 install.sh 幂等边角（入口重跑实测抓出）：首次安装的 AGENTS.md 在重跑时不再误判为用户自有、多生一份 AGENTS.harness.md；用户自有 AGENTS.md（内容异于模板）仍并存供合并。
+- 文档新增供应链信任面声明（「诚实的边界」）：npx 即信任 registry 发布物完整性，重审计场景走 clone 先读后跑。
+- 新增 T29 钉入口行为（bin 同名声明/shebang、npm pack 清单、解包+符号链接调用、失败 rc 与直调 install.sh 对拍含不存在目录双路径、重跑字节级幂等、开箱 verify 全绿）；README×2 计数 28→29（doc-test-count 同步）。
+
 ## Unreleased - 2026-12-08
 - 新增编码规约 **architecture.md §5.3（任务编号不出任务文档域）**，实锤来自消费者项目 onchain-mev：propose 任务编号渗透文件名/标识符/注释前缀/指标标签千余处，ROADMAP 重编号与归档后引用失联。条文：命名用领域语言；追溯放 commit message + 任务文档交付映射；EIP/RFC 式稳定外部编号为允许例外（指针不腐）。
 - 新增闸门 `task-id-leak`（scripts/taskid-leak.sh，silent 口径）：编号注册表 = .harness/tasks/ 标题**首 token** 编号（裸 P0–P3 内置跳过；propose 同步写入首 token 契约）；一次合并粗筛候选后逐编号精判三形态（大写原形抓注释前缀 / 去分隔小写形抓 snake 与文件名 / 边界拼接形抓 ZQ9Probe 式，拼接命中先过更长在册编号让位判定）；豁免 .harness/taskid-allow.txt 两档：裸 ID=全域（长期领域撞名），ID+TAB+路径前缀=仅历史文件（同 ID 新文件照常红；行内注释无效，理由写独立注释行）；非 git 仓/无任务文档/注册表空 = 静默过。已知覆盖边界（§5.3 声明，评审轴兑底）：非首 token 编号、AC/HC 条目号、字母直拼 camelCase。本仓考卷与 install.sh 起步考卷同步下发；本仓豁免初始条目=G 系列历史票号钉入的测试组标题/脚本/设计文档行。

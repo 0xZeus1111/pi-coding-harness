@@ -3,6 +3,12 @@
 > 本文件只放**未完成**任务；完结台账随批归档（上一批 → `archive/2026-12-03-ROADMAP-时序层补强-完成台账.md`）。
 > 新一批立项由 propose 任务分解模式（design.md → ROADMAP.md）重新生成，不往本文件回填历史。
 
+## 待立项：会话内自动 onboarding（npm 一行收敛后续，2026-12-11 审批拍板另立一票）
+
+- 目标：`pi install npm:pi-coding-harness` 用户进入未装机构的项目时，扩展（如 harness-status）检测到缺 scripts/.harness 机构，提示用户一行 `npx -y pi-coding-harness .` 完成完整安装。
+- 风险层：涉 `.pi/extensions/`（时序强制层，高风险）；检测不得拖慢每轮注入；提示文案需与 HC-GATE 语义一致（预览态禁碰源码闸门文件）。
+- 前置契约：本票（npm 入口）发布后，以真实 `pi install npm:` + 新会话验证 bin/入口可用，再拆本票规格。
+
 ## 待立项：T-G3F 评审 P3 残余（checkpoint 边角，2026-12-03 记）
 
 - ① ref 存在但对象损坏时，撞号循环判"空号"静默覆盖坏 ref（可用 `cat-file -e` 区分损坏/空号）

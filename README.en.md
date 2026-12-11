@@ -30,11 +30,10 @@ Four defense layers against four structural defects (rule forgetting / constrain
 Prerequisites: your project is a git repo; pi ≥1.5.2; node ≥22.6 (only for the `.ts` syntax gate).
 
 ```bash
-git clone https://github.com/0xZeus1111/pi-coding-harness.git
-bash pi-coding-harness/tools/install.sh /path/to/your-project
+npx -y pi-coding-harness /path/to/your-project
 ```
 
-The installer copies only the harness machinery and **never touches your existing files** (an existing AGENTS.md gets the template rules placed alongside as AGENTS.harness.md for manual merge). Idempotent. Don't `cp -r` everything — that overwrites your README and package.json.
+One command fetches the full package from npm and installs it into your project — no clone needed (**requires v0.1.3 published to npm**; until then, or offline/intranet: clone, then `bash pi-coding-harness/tools/install.sh /path/to/your-project`). The installer copies only the harness machinery and **never touches your existing files** (your own AGENTS.md gets the template rules placed alongside as AGENTS.harness.md for manual merge). Idempotent; refuses non-git targets. Don't `cp -r` everything — that overwrites your README and package.json.
 
 The rest is conversation (restart the pi session):
 
@@ -47,7 +46,7 @@ Installer guarantees in detail, the full first-task walkthrough, troubleshooting
 
 ## Why trust these gates
 
-- **28 test groups pin behavior, not vibes**: every gate's blocking and verdict logic has assertions, including anti-fake-green cases (a checker that always exits 0 without doing work must FAIL; HC checks without user-reply evidence must block). HC judgment: one semantics across tasklist.sh / harness-guard / deliver — the contract lives in the tasklist.sh header; tests pin the single-source hooks.
+- **29 test groups pin behavior, not vibes**: every gate's blocking and verdict logic has assertions, including anti-fake-green cases (a checker that always exits 0 without doing work must FAIL; HC checks without user-reply evidence must block). HC judgment: one semantics across tasklist.sh / harness-guard / deliver — the contract lives in the tasklist.sh header; tests pin the single-source hooks.
 - **This repo runs on its own machinery**: every commit passes propose, two approvals, and a green deliver; the CI is three lines — it just runs the full gate suite. What the docs promise is what this repo does daily.
 
 Actual delivery output: walkthrough in [USAGE.md](USAGE.md) §2.
@@ -87,17 +86,19 @@ This is the compact view. The full diagram (four layers mapped to four defects, 
 
 **Will it slow me down?** Development runs the narrowest focused checks only; one deliver command at the end, with content-fingerprint caching. Measured: ~30s per delivery.
 
-**Relation to `pi install npm:pi-coding-harness`?** The npm package is a quick preview: extensions and skills only. The full loop — gates, approvals, memory — needs the installer above. Also recommended: `pi install npm:pi-subagents`, otherwise the independent-acceptance layer is documentation only.
+**Relation to `pi install npm:pi-coding-harness`?** That command only wires extensions and skills into your pi session (quick preview). The full loop — installing gates, approvals, and memory files into your project — is the single `npx` line above, from the same npm package, no clone. Also recommended: `pi install npm:pi-subagents`, otherwise the independent-acceptance layer is documentation only.
 
 ## Honest boundaries
 
-This defends against unintentional violations, not adversarial behavior: interception is a speed bump, not a sandbox — deliberate bypasses fall back to exit codes and independent review. Numeric thresholds are empirical, not laws. Rationale: [docs/design.md](docs/design.md); security wording: [SECURITY.md](SECURITY.md).
+This defends against unintentional violations, not adversarial behavior: interception is a speed bump, not a sandbox — deliberate bypasses fall back to exit codes and independent review. Numeric thresholds are empirical, not laws. The `npx` line means trusting the npm registry for published-artifact integrity (fetch equals run); for stricter supply-chain auditability, use the clone fallback and read the script before running. Rationale: [docs/design.md](docs/design.md); security wording: [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
 - [x] Real-session demo GIF + reproducible recording pipeline (`tools/record-demo.sh`)
 - [x] English README + npm publish + self-hosted CI
 - [x] Whitelist installer (v0.1.2, replaces `cp -r`)
+- [x] One-line npm installer (`npx` thin shell forwarding to the installer; install paths converged; live with v0.1.3 publish)
+- [ ] In-session onboarding: extension detects an un-installed project and suggests the one-line install
 - [ ] Starter templates: checks.tsv baselines for go, node, python
 - [ ] Example repo: full propose → apply → archive walkthrough
 - [ ] USAGE.md English edition

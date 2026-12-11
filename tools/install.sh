@@ -45,8 +45,12 @@ done
 mkdir -p "$TGT/docs"
 [ -f "$TGT/docs/design.md" ] || cp "$SRC/docs/design.md" "$TGT/docs/design.md"
 if [ -f "$TGT/AGENTS.md" ]; then
-  [ -f "$TGT/AGENTS.harness.md" ] || cp "$SRC/AGENTS.md" "$TGT/AGENTS.harness.md"
-  echo "  ℹ️ 已有 AGENTS.md：模板规约放至 AGENTS.harness.md，请人工合并"
+  if cmp -s "$SRC/AGENTS.md" "$TGT/AGENTS.md"; then
+    :	# 内容已是本安装器所装（首次安装产物）：不再并生 AGENTS.harness.md，否则重跑不自洽（T29 实钉）
+  else
+    [ -f "$TGT/AGENTS.harness.md" ] || cp "$SRC/AGENTS.md" "$TGT/AGENTS.harness.md"
+    echo "  ℹ️ 已有 AGENTS.md：模板规约放至 AGENTS.harness.md，请人工合并"
+  fi
 else
   cp "$SRC/AGENTS.md" "$TGT/AGENTS.md"
 fi
