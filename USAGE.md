@@ -16,15 +16,16 @@ Day-1 四步，只有第一步需要你在终端亲手做，其余全是对话�
 
 ```mermaid
 flowchart LR
-    A["① 终端：clone + install.sh<br/>白名单安装，不动你的文件"] --> B["② 重启 pi 会话<br/>5 扩展自动加载，状态块出现"] --> C["③ 对 pi 说：配考卷<br/>checks.tsv 它起草、你拍板"] --> D["④ 对 pi 说：跑自测<br/>全链路真实验证装好了"]
+    A["① 终端：npx 一行安装<br/>白名单安装，不动你的文件"] --> B["② 重启 pi 会话<br/>5 扩展自动加载，状态块出现"] --> C["③ 对 pi 说：配考卷<br/>checks.tsv 它起草、你拍板"] --> D["④ 对 pi 说：跑自测<br/>全链路真实验证装好了"]
 ```
 
 **你亲手做（终端，pi 会话外）：**
 
 ```bash
-git clone https://github.com/0xZeus1111/pi-coding-harness.git
-bash pi-coding-harness/tools/install.sh /path/to/你的项目
+npx -y pi-coding-harness /path/to/你的项目
 ```
+
+（离线备用：clone 本仓后 `bash pi-coding-harness/tools/install.sh /path/to/你的项目`，与 npx 入口同源同语义；npx 一行需 v0.1.3 发布后生效。）
 
 安装器按白名单只拷机构文件，保证四条：既有文件永不覆盖（已有 AGENTS.md 则模板规约并存为 `AGENTS.harness.md` 供人工合并）；`.gitignore` 只追加运行态三行；考卷与记忆从零开始（起步版验证矩阵 + 空 memory.tsv，你的坑由"记坑"自己长出来）；幂等可重跑，非 git 仓库直接拒绝。
 

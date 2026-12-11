@@ -30,11 +30,10 @@ GIF 是一次真实会话的实录，不是演示脚本：模型真实调用、�
 前提：目标项目是 git 仓库；pi ≥1.5.2；node ≥22.6（仅 `.ts` 语法闸门需要）。
 
 ```bash
-git clone https://github.com/0xZeus1111/pi-coding-harness.git
-bash pi-coding-harness/tools/install.sh /path/to/你的项目
+npx -y pi-coding-harness /path/to/你的项目
 ```
 
-安装器只拷 harness 机构，**不动你任何既有文件**（已有 AGENTS.md 会并存为 `AGENTS.harness.md` 供人工合并），可重复执行。别用 `cp -r` 全拷——它会覆盖你的 README 和 package.json。
+一行命令从 npm 拉完整安装包并装入你的项目，无需 clone（**需 v0.1.3 已发布 npm**；未发布或离线/内网用备用行：clone 本仓后 `bash pi-coding-harness/tools/install.sh /path/to/你的项目`）。安装器只拷 harness 机构，**不动你任何既有文件**（你自有的 AGENTS.md 会并存为 `AGENTS.harness.md` 供人工合并），幂等可重跑，非 git 仓库直接拒绝。别用 `cp -r` 全拷——它会覆盖你的 README 和 package.json。
 
 之后全是对话（重启 pi 会话）：
 
@@ -47,7 +46,7 @@ bash pi-coding-harness/tools/install.sh /path/to/你的项目
 
 ## 凭什么信这套闸门不是摆设
 
-- **28 组验收测试钉的是行为**：每个闸门的拦截与判定都有断言，包括防假绿反例（恒 0 不干活的检查判失败、HC 缺证据判阻塞）。HC 判定三实现（tasklist.sh / harness-guard / deliver）同语义，口径契约在 tasklist.sh 头注释，单源挂钩由测试钉住。
+- **29 组验收测试钉的是行为**：每个闸门的拦截与判定都有断言，包括防假绿反例（恒 0 不干活的检查判失败、HC 缺证据判阻塞）。HC 判定三实现（tasklist.sh / harness-guard / deliver）同语义，口径契约在 tasklist.sh 头注释，单源挂钩由测试钉住。
 - **本仓库自己就跑在这套机构上**：每次提交都走 propose、两道审批、deliver 全绿；CI 只有三行——跑自己的全量闸门。文档承诺的行为，就是这个仓库每天执行的行为。
 
 收口时的真实输出长什么样，走查在 [USAGE.md](USAGE.md) §2。
@@ -87,17 +86,19 @@ flowchart TB
 
 **会不会拖慢开发？** 开发期只跑最窄的聚焦验证，收口才跑 deliver 一条命令，确定性检查按指纹缓存。实测收口约 30 秒。
 
-**和装 `pi install npm:pi-coding-harness` 什么关系？** npm 包只带扩展和 skills 的快速预览版；闸门、审批、记忆的完整闭环需要上面的安装器。另推荐装 `pi install npm:pi-subagents`，不装则独立验收层只是文档。
+**和装 `pi install npm:pi-coding-harness` 什么关系？** 那条命令只把扩展和 skills 挂进 pi 会话（快速预览）；完整闭环——把闸门、审批、记忆的机构文件装进你的项目——就是上面那一行 `npx`，同一个 npm 包，不用 clone。另推荐装 `pi install npm:pi-subagents`，不装则独立验收层只是文档。
 
 ## 诚实的边界
 
-这套东西防的是无意违规，不是恶意对抗：拦截是速度 bump，不是沙箱，刻意绕路时兜底靠退出码和独立验收。数值类阈值是经验值，不是定律。边界原理见 [docs/design.md](docs/design.md)，安全表述见 [SECURITY.md](SECURITY.md)。
+这套东西防的是无意违规，不是恶意对抗：拦截是速度 bump，不是沙箱，刻意绕路时兜底靠退出码和独立验收。数值类阈值是经验值，不是定律。`npx` 入口意味着信任 npm registry 对发布物的完整性（拉取即执行安装器脚本）；更重供应链可审计的场景走 clone 备用路径——脚本先读后跑。边界原理见 [docs/design.md](docs/design.md)，安全表述见 [SECURITY.md](SECURITY.md)。
 
 ## Roadmap
 
 - [x] 首次运行实录 GIF + 可复录管线（`tools/record-demo.sh`）
 - [x] English README + npm 发布 + CI 自举
 - [x] 白名单安装器（v0.1.2，替代 `cp -r`）
+- [x] npm 一行安装入口（npx 薄壳转发安装器，两条安装路径收敛为主路径一条；随 v0.1.3 发布生效）
+- [ ] 会话内自动 onboarding：扩展检测到项目未装机构时提示一行安装
 - [ ] 开箱即用模板集：go、node、python 三套 checks.tsv 起点
 - [ ] 示例项目：一个仓库演示 propose → apply → archive 全链路
 - [ ] USAGE.md 英文版
