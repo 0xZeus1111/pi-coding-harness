@@ -46,7 +46,7 @@ Installer guarantees in detail, the full first-task walkthrough, troubleshooting
 
 ## Why trust these gates
 
-- **31 test groups pin behavior, not vibes**: every gate's blocking and verdict logic has assertions, including anti-fake-green cases (a checker that always exits 0 without doing work must FAIL; HC checks without user-reply evidence must block). HC verdict lives in one place — `scripts/tasklist.sh --audit`, with deliver and harness-guard as callers; the contract is its header comment, and the equivalence matrix (grid-sampled from the old three implementations) is pinned by tests.
+- **32 test groups pin behavior, not vibes**: every gate's blocking and verdict logic has assertions, including anti-fake-green cases (a checker that always exits 0 without doing work must FAIL; HC checks without user-reply evidence must block). HC verdict lives in one place — `scripts/tasklist.sh --audit`, with deliver and harness-guard as callers; the contract is its header comment, and the equivalence matrix (grid-sampled from the old three implementations) is pinned by tests.
 - **This repo runs on its own machinery**: every commit passes propose, two approvals, and a green deliver; the CI is three lines — it just runs the full gate suite. What the docs promise is what this repo does daily.
 
 Actual delivery output: walkthrough in [USAGE.md](USAGE.md) §2.

@@ -1199,5 +1199,26 @@ bash "$ROOT/scripts/hygiene.sh" --full || { echo "  ❌ FAIL 代码域存量流�
 rm -f "$OUT"; RMW="rm"; $RMW -r -f "$FAKE" "$NG"
 echo "  ✅ PASS comment-hygiene-gate"
 
+echo "== T32: taskid-leak 跨环境一致性——core.quotePath=true（CI runner 默认语境）下任务文档域不得误判，真泄漏仍须被抓 =="
+FAKE=$(mktemp -d)
+OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+git -C "$FAKE" config core.quotePath true   # 复现 CI 语境：git 把非 ASCII 路径加引号八进制转义，曾使排除前缀失配
+[ "$(git -C "$FAKE" config --local --get core.quotePath)" = true ] || { echo "  ❌ FAIL 夹具 quotePath 设置未生效"; exit 1; }
+mkdir -p "$FAKE/.harness/tasks/archive" "$FAKE/src" "$FAKE/scripts"
+cp "$ROOT/scripts/taskid-leak.sh" "$FAKE/scripts/"
+printf '# XR7 示例仓库实证\n' > "$FAKE/.harness/tasks/ROADMAP.md"
+# 绿：任务文档域归档文件名含在册编号 + 非 ASCII 文件名（.harness/ 本就是排除域，合法命名不得外溢进扫描）
+: > "$FAKE/.harness/tasks/archive/2026-12-11-XR7-示例仓库全流程实证.md"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 转义语境下任务文档域文件名不得误报: $(head -3 "$OUT")"; exit 1; }
+[ -s "$OUT" ] && { echo "  ❌ FAIL 静默过不得有输出（silent 口径）"; exit 1; }
+# 红：同语境下扫描域真实泄漏仍须被抓（修复只治误报，不得降拦截强度）
+printf 'fn xr7_helper() {}\n' > "$FAKE/src/lib.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 转义语境下真泄漏应被抓"; exit 1; }
+grep -q 'src/lib.rs' "$OUT" || { echo "  ❌ FAIL 真泄漏命中未定位到文件"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS taskid-leak 跨环境一致（quotePath 转义误报回归 + 拦截强度双向钉）"
+
 echo
 echo "== 全部测试通过 =="

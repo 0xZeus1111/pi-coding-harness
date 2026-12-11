@@ -10,6 +10,9 @@
 #   core 形不用 -i：否则 s4 类短形误配十六进制/URL（结构性假红）。
 # 扫描域：git tracked + untracked（不含 gitignored），排除任务文档域(.harness)/规则域(.pi)/
 #   模板元文件(CHANGELOG/LICENSE/.gitignore)/构建与运行产物；本脚本自身排除（防自噬）。
+#   路径取用强制 core.quotePath=false：CI runner 默认 true 会把非 ASCII 路径输出为带引号
+#   八进制转义串，使排除前缀与命中匹配双双失配（本地绿/CI 红的跨环境误报根因）；
+#   确定性不依赖运行者 git 配置。
 # 豁免：.harness/taskid-allow.txt —— 裸行 `<ID>` = 全域豁免（长期领域撞名词）；
 #   `ID<TAB>路径前缀` = 仅历史文件豁免（同 ID 新文件泄漏仍红）。理由写独立注释行。
 # 性能：合并 alternation 一次全树粗筛候选，再逐编号精判（无泄漏仓毫秒级）。
@@ -33,7 +36,7 @@ if [ -f "$ALLOW" ] && [ -n "$ids" ]; then
 fi
 [ -n "$ids" ] || exit 0
 
-files=$( { git ls-files; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u | grep -vE "$EXCLUDE" )
+files=$( { git -c core.quotePath=false ls-files; git -c core.quotePath=false ls-files --others --exclude-standard; } 2>/dev/null | sort -u | grep -vE "$EXCLUDE" )
 [ -n "$files" ] || exit 0
 
 # 粗筛 alternation（-i 只为缩小候选集；精判规则见下）
