@@ -5,9 +5,8 @@
 
 ## 待立项：Show HN 发布票（前置就绪中，2026-12-11 更新）
 
-- 已完成：CI 假红根因修复（taskid-leak quotePath 跨环境误报，T32 双向钉）；v0.1.4 tag + GitHub Release 已发；示例仓已公开 push（github.com/0xZeus1111/pi-harness-example），本仓 README Roadmap 实例链接已替换。
-- 人工动作：npm publish 0.1.4（registry 不可逆发布，维持留人工决定）。
-- 刷新依赖：示例装的是 v0.1.3——0.1.4（HC 单源+hygiene 闸）发布后示例重跑 `npx -y pi-coding-harness .` 幂等升级，工单机构形态随之变绿。
+- 已完成：CI 假红根因修复（taskid-leak quotePath 跨环境误报，T32 双向钉）；v0.1.4 tag + GitHub Release 已发；npm 0.1.4 已发布（registry 实测 2026-12-11T14:43Z）；示例仓已公开并幂等升级至 0.1.4（新增 hygiene.sh，verify 13 项全绿），本仓 README Roadmap 实例链接已替换；social preview / Show-and-tell 帖（issue #1，待网页转 Discussion 置顶）/ good-first issues #2–#5 / 推广文案包（~/Downloads/pi-harness-promo/）就绪。
+- 刷新依赖：已销——示例装的是 v0.1.3，npm 0.1.4 发布后示例已重跑 `npx -y pi-coding-harness .` 幂等升级（2026-12-11）；tasklist/deliver/guard 三件同步属既定同步票范畴，不在示例面强推。
 - 观察登记（非缺陷）：装机链路实测零摩擦；消费者侧唯一坎是自己填考卷时用了 `node --test .`（node 24 不接受该形态，属用户手册范畴）。
 
 ## 已完成：存量注释流程坐标清理（2026-12-11 落地）
