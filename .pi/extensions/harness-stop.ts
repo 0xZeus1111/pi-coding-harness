@@ -16,11 +16,11 @@
 // VERIFY-CACHE（2026-11-30 复盘提速；2026-12-03 对齐模板通用上模 1f9e7b1）：
 //   工作区内容指纹单一实现 = scripts/fingerprint.sh（deliver/verify/harness-stop 同调此脚本，
 //   双实现靠人肉纪律对齐 = 漂移源）。绿判定：deliver/上次 verify 全绿写 .harness/verify-cache
-//   （工作区指纹），settle 时指纹命中 = 字节未变且上次全绿 → 跳过重复全量（T3b 教训：同一套
+//   （工作区指纹），settle 时指纹命中 = 字节未变且上次全绿 → 跳过重复全量（教训：同一套
 //   测试一下午跑 3 遍）。红判定：FAIL 按同一指纹另缓存结论 + TTL（字节未变时红是确定性的，
 //   重跑只得同样的红，还触发 continue 循环反复付全价——治"红相每轮 settle 分钟级全量"；
 //   行为仍 fail-closed：复用红结论注入警告，不制造假绿）。超时 = 结果未知，不缓存且作废旧缓存。
-//   前提（评审 P2-2）：verify 只依赖 git 可见文件；若某闸门读 gitignored 产物（state/*.json），
+//   前提：verify 只依赖 git 可见文件；若某闸门读 gitignored 产物（state/*.json），
 //   先重新生成（生成使指纹变→缓存自然失效），否则该项目不适用本缓存。
 //
 // 性能修复（2026-11-27，"对话结束卡顿"根因处理——若本文件被回退为同步 execFileSync 会重新冻住会话）：

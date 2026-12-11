@@ -6,8 +6,7 @@
 //      （pi 原生 ctx.ui.confirm 弹确认框：批准放行，拒绝/超时 = 拦截）
 //   3. .harness/forbidden.txt —— 用户可编辑禁区矩阵，逐行命中即拒
 //   4. HC-GATE —— .harness/tasks/current.md 存在未勾选确认项（- [ ]）时，
-//      拒绝对源码文件的 edit/write（人工审批 1 未过禁止开工——防“按建议值自勾开工 → 回滚重建”，
-//      2026-11-30 T3b 复盘最大单点浪费 ~40min）；文档/规格/.harness/.pi 仍可改，不阻 propose 段
+//      拒绝对源码文件的 edit/write（人工审批 1 未过禁止开工——防“按建议值自勾开工 → 回滚重建”——实测曾为最大单点浪费）；文档/规格/.harness/.pi 仍可改，不阻 propose 段
 // 无 UI（print/json 模式）时 ASK 类 fail-closed：无法弹窗确认 = 拦截。
 // forbidden.txt 加行即生效，无需改代码。
 
@@ -66,7 +65,7 @@ function firstMatch(patterns: RegExp[], cmd: string): RegExp | undefined {
 }
 
 // HC-GATE：人工审批 1 未通过——判定单源在 scripts/tasklist.sh --audit（exit 1 = 未通过），
-// 本处只做调用与呈报，不内联复刻判定循环（复刻实现=漂移源，fingerprint.sh 同款裁决）；
+// 本处只做调用与呈报，不内联复刻判定循环（复刻实现=漂移源，fingerprint.sh 已有同型判例）；
 // 勾选行需带「用户回复：<摘要>」证据，口径契约见 tasklist.sh 头注释。
 // 失败态：current.md 存在而判定面不可用（脚本缺失/执行异常 rc≠1）= fail-closed 拦截，
 // 防坏安装静默解除防线；无 current.md（Direct 模式）仍放行。
@@ -83,7 +82,7 @@ function hcAudit(): { blocked: boolean; detail: string } {
 }
 
 // 受保护面判定：源码/测试/脚本文件的修改需审批先行；文档（*.md）与规格目录（.harness/ .pi/ docs/）放行。
-// 目录用前缀/路径段锚定（评审 P3-1：子串匹配会让 src/docs/render.ts 这类路径误放行）。
+// 目录用前缀/路径段锚定（子串匹配会让 src/docs/render.ts 这类路径误放行）。
 // 已知限制：bash 重定向/sed -i 可绕过——拦 edit/write 是拦无意违规，不防刻意绕过（软约束，AGENTS.md 已声明）。
 function isProtectedSource(p: string): boolean {
   if (!p) return false;

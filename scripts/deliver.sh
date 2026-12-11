@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # harness deliver —— 一条命令收尾
 #
-# 流程（2026-12-04 消费侧实测重写，2026-12-08 回灌上模；实测依据见各段注释）：
+# 流程（按消费侧实测重写；实测依据见各段注释）：
 #   审批/合规秒级前置 fail-fast（HC 机械校验含 Diagnostics 声明 + append-only）→ 构建面（可选钩子）→
 #   verify 单次全量（状态文件复用给回归对比）→ baseline check → 变更摘要 + 验证指纹缓存 → 退出码
 #   0 = 可交付；1 = 阻塞（不声称完成）。闸门集合与判定语义与旧版完全一致，只改顺序与构建面。
@@ -46,7 +46,7 @@ if [ -f "$HC_FILE" ]; then
     exit 1
   fi
   # DIAGNOSTICS-CHECK：④ Diagnostics 声明校验（诊断面前置，行为变更须留排查证据的声明）
-  #   只判存在性、不判质量——质量由 code-review-expert「证据可定位性」轴兜底（规格 A2 裁决）；
+  #   只判存在性、不判质量——质量由 code-review-expert「证据可定位性」轴兜底；
   #   判定限节内（豁免字样在节外不算，T23 反例钉）；拦无意非安全边界，同 HC-GATE 口径；无 current.md 路径零改动。
   if ! grep -qE '^#{1,3}[[:space:]]*Diagnostics' "$HC_FILE"; then
     echo "❌ 任务规格缺 Diagnostics 节——行为变更须按节内要素填写，或列表行「- 豁免：无行为变更：<理由>」（要素与判据单源：.harness/tasks/task-template.md Diagnostics 节）。"
@@ -92,7 +92,7 @@ echo "== 2/6 构建面（可选：.harness/build-step.sh 填入命令即启用�
 # 应在 verify 全量之前独立失败并打印末尾详情——与消费闸门同一构建面预热后，verify 内的构建变 no-op，
 # 消除「两条构建命令互扫重编」的重复 pass。消费者项目把语言专属构建命令填进 .harness/build-step.sh
 # 围栏；纯注释 = 未声明（同 append-only.txt 口径）；模板语言中立（lang-neutral 闸门），scripts/ 不嵌具体工具链命令。
-# 启用判定容忍缩进：行首空白后的非注释命令同样算启用（评审 P1：只认行首非空白会让缩进命令静默跳过 = 假绿面）。
+# 启用判定容忍缩进：行首空白后的非注释命令同样算启用（只认行首非空白会让缩进命令静默跳过 = 假绿面）。
 BUILD_STEP=".harness/build-step.sh"
 if [ -f "$BUILD_STEP" ] && grep -qE '^[[:space:]]*[^#[:space:]]' "$BUILD_STEP"; then
   BUILD_LOG=$(mktemp)
