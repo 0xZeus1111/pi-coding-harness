@@ -33,7 +33,7 @@ Prerequisites: your project is a git repo; pi ≥1.5.2; node ≥22.6 (only for t
 npx -y pi-coding-harness /path/to/your-project
 ```
 
-One command fetches the full package from npm and installs it into your project — no clone needed (**requires v0.1.3 published to npm**; until then, or offline/intranet: clone, then `bash pi-coding-harness/tools/install.sh /path/to/your-project`). The installer copies only the harness machinery and **never touches your existing files** (your own AGENTS.md gets the template rules placed alongside as AGENTS.harness.md for manual merge). Idempotent; refuses non-git targets. Don't `cp -r` everything — that overwrites your README and package.json.
+One command fetches the full package from npm and installs it into your project — no clone needed (offline fallback: clone, then `bash pi-coding-harness/tools/install.sh /path/to/your-project`; same source, same semantics as the npx entry). The installer copies only the harness machinery and **never touches your existing files** (your own AGENTS.md gets the template rules placed alongside as AGENTS.harness.md for manual merge). Idempotent; refuses non-git targets. Don't `cp -r` everything — that overwrites your README and package.json.
 
 The rest is conversation (restart the pi session):
 
@@ -97,7 +97,7 @@ This defends against unintentional violations, not adversarial behavior: interce
 - [x] Real-session demo GIF + reproducible recording pipeline (`tools/record-demo.sh`)
 - [x] English README + npm publish + self-hosted CI
 - [x] Whitelist installer (v0.1.2, replaces `cp -r`)
-- [x] One-line npm installer (`npx` thin shell forwarding to the installer; install paths converged; live with v0.1.3 publish)
+- [x] One-line npm installer (`npx` thin shell forwarding to the installer; install paths converged; live since v0.1.3)
 - [ ] In-session onboarding: extension detects an un-installed project and suggests the one-line install
 - [ ] Starter templates: checks.tsv baselines for go, node, python
 - [ ] Example repo: full propose → apply → archive walkthrough
