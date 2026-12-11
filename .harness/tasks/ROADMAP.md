@@ -3,6 +3,11 @@
 > 本文件只放**未完成**任务；完结台账随批归档（上一批 → `archive/2026-12-03-ROADMAP-时序层补强-完成台账.md`）。
 > 新一批立项由 propose 任务分解模式（design.md → ROADMAP.md）重新生成，不往本文件回填历史。
 
+## 待立项：存量注释流程坐标清理（hygiene 闸升级前置，2026-12-11 记）
+
+- 现状：tests/ 旧组注释约 15 处「评审 P1-1/P2-1 钉」+ scripts/diag.sh 头「（D4）」类历史决策号——hygiene 闸按增量口径不误伤存量，清理后天然升级全域有效。
+- 动作：逐处改写为自包含理由（§5.3 自查问句），保留信息不保留坐标；T31 夹具行带 hygiene-ignore 标记属合法钉形态，不动。
+
 ## 待立项：会话内自动 onboarding（npm 一行收敛后续，2026-12-11 审批拍板另立一票）
 
 - 目标：`pi install npm:pi-coding-harness` 用户进入未装机构的项目时，扩展（如 harness-status）检测到缺 scripts/.harness 机构，提示用户一行 `npx -y pi-coding-harness .` 完成完整安装。
