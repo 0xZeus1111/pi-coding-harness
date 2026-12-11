@@ -33,7 +33,7 @@ GIF 是一次真实会话的实录，不是演示脚本：模型真实调用、�
 npx -y pi-coding-harness /path/to/你的项目
 ```
 
-一行命令从 npm 拉完整安装包并装入你的项目，无需 clone（**需 v0.1.3 已发布 npm**；未发布或离线/内网用备用行：clone 本仓后 `bash pi-coding-harness/tools/install.sh /path/to/你的项目`）。安装器只拷 harness 机构，**不动你任何既有文件**（你自有的 AGENTS.md 会并存为 `AGENTS.harness.md` 供人工合并），幂等可重跑，非 git 仓库直接拒绝。别用 `cp -r` 全拷——它会覆盖你的 README 和 package.json。
+一行命令从 npm 拉完整安装包并装入你的项目，无需 clone（离线/内网备用行：clone 本仓后 `bash pi-coding-harness/tools/install.sh /path/to/你的项目`，与 npx 入口同源同语义）。安装器只拷 harness 机构，**不动你任何既有文件**（你自有的 AGENTS.md 会并存为 `AGENTS.harness.md` 供人工合并），幂等可重跑，非 git 仓库直接拒绝。别用 `cp -r` 全拷——它会覆盖你的 README 和 package.json。
 
 之后全是对话（重启 pi 会话）：
 
@@ -97,7 +97,7 @@ flowchart TB
 - [x] 首次运行实录 GIF + 可复录管线（`tools/record-demo.sh`）
 - [x] English README + npm 发布 + CI 自举
 - [x] 白名单安装器（v0.1.2，替代 `cp -r`）
-- [x] npm 一行安装入口（npx 薄壳转发安装器，两条安装路径收敛为主路径一条；随 v0.1.3 发布生效）
+- [x] npm 一行安装入口（npx 薄壳转发安装器，两条安装路径收敛为主路径一条；v0.1.3 已发布生效）
 - [ ] 会话内自动 onboarding：扩展检测到项目未装机构时提示一行安装
 - [ ] 开箱即用模板集：go、node、python 三套 checks.tsv 起点
 - [ ] 示例项目：一个仓库演示 propose → apply → archive 全链路

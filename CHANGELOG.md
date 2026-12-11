@@ -4,6 +4,7 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
 ## Unreleased - 2026-12-11
+- 上线实录（本批发布信号）：v0.1.3 已于 2026-12-11 发布 npm（含 pending-release 网页确认）；真实环境实测通过——`npx -y pi-coding-harness <git仓>` 正例装出全机构、装后开箱 verify exit 0、不存在目录 rc=1 负例、`pi install npm:pi-coding-harness@0.1.3` 与 bin 字段共存无冲突（发布前标注已全部撤除，README×2/USAGE 主路径生效）。
 - 版本 0.1.2 → **0.1.3**：npm 一行安装入口需随新版本发布才在 registry 生效（评审 P1 回灌：代码就位≠命令可用，README×2/USAGE 主路径已标注「需 v0.1.3 已发布」，发布前以 clone 备用行为主）。发布后按上线信号补实录。
 - 新增 npm 一行安装入口：`npx -y pi-coding-harness /path/to/项目`（package.json bin → tools/install-entry.sh 薄壳，转发 tools/install.sh，安装语义单源不变；经 node_modules/.bin 符号链接调用自行解链）。消费者感知：主安装路径去 clone 化（README×2/USAGE 已改，clone 降为离线备用）；入口仅存于模板仓/发布包，**不下发到消费者项目**；新增失败码 E_ENTRY_FILES_MISSING（发布物残缺显式报错，禁止静默半装）。
 - 修复 install.sh 幂等边角（入口重跑实测抓出）：首次安装的 AGENTS.md 在重跑时不再误判为用户自有、多生一份 AGENTS.harness.md；用户自有 AGENTS.md（内容异于模板）仍并存供合并。
