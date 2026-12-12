@@ -6,7 +6,6 @@
 T-G1	tests/harness_test.sh
 T-G2	tests/harness_test.sh
 T-G3	tests/harness_test.sh
-T-G3	docs/design.md
 T-G3	scripts/checkpoint.sh
 T-G3F	tests/harness_test.sh
 T-G3F	scripts/checkpoint.sh

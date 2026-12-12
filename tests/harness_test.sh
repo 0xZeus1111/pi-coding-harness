@@ -909,7 +909,7 @@ grep -q keep-custom "$FAKE/.pi/extensions/mine.ts" || { echo "  ❌ FAIL 既有�
 for f in scripts/verify.sh scripts/taskid-leak.sh .pi/extensions/harness-guard.ts .harness/checks.tsv .harness/memory.tsv .harness/tasks/task-template.md USAGE.md; do
   [ -e "$FAKE/$f" ] || { echo "  ❌ FAIL 安装缺少 $f"; rm -rf "$FAKE"; exit 1; }
 done
-[ -e "$FAKE/docs/design.md" ] || { echo "  ❌ FAIL 安装缺少 docs/design.md（USAGE 原理外指目标）"; rm -rf "$FAKE"; exit 1; }
+[ -e "$FAKE/docs/harness-design.md" ] || { echo "  ❌ FAIL 安装缺少 docs/harness-design.md（USAGE 原理外指目标）"; rm -rf "$FAKE"; exit 1; }
 for junk in CHANGELOG.md package.json assets .github tools README.en.md .harness/tasks/archive LICENSE SECURITY.md; do
   [ -e "$FAKE/$junk" ] && { echo "  ❌ FAIL 模板私有物 $junk 不应进消费者仓"; rm -rf "$FAKE"; exit 1; }
 done
@@ -1027,7 +1027,7 @@ else
   echo 'entry DO-NOT-TOUCH' > "$FAKE/README.md"
   ( cd "$FAKE" && git add README.md && git commit -qm init ) >/dev/null
   bash "$PKG_ENTRY" "$FAKE" >/dev/null || { echo "  ❌ FAIL 入口对合法 git 仓应安装成功"; rm -rf "$FAKE"; exit 1; }
-  for f in scripts/verify.sh scripts/deliver.sh .pi/extensions/harness-guard.ts .pi/extensions/harness-stop.ts .pi/skills/propose/SKILL.md .pi/agents/qa.md .harness/checks.tsv .harness/tasks/task-template.md AGENTS.md USAGE.md docs/design.md; do
+  for f in scripts/verify.sh scripts/deliver.sh .pi/extensions/harness-guard.ts .pi/extensions/harness-stop.ts .pi/skills/propose/SKILL.md .pi/agents/qa.md .harness/checks.tsv .harness/tasks/task-template.md AGENTS.md USAGE.md docs/harness-design.md; do
     [ -e "$FAKE/$f" ] || { echo "  ❌ FAIL 入口安装缺少 ${f}（闭环机构不完整）"; rm -rf "$FAKE"; exit 1; }
   done
   grep -q DO-NOT-TOUCH "$FAKE/README.md" || { echo "  ❌ FAIL 入口安装不得覆盖既有 README"; rm -rf "$FAKE"; exit 1; }

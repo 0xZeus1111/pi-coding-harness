@@ -5,7 +5,7 @@
 #   ① 覆盖同名文件：消费者 README.md/LICENSE/package.json/.gitignore 直接没了；
 #   ② 泄入模板私有物：assets(GIF)、CHANGELOG/.github/tools/LICENSE/README.en、
 #      本仓踩坑记忆 memory.tsv（M000 检测本仓考卷结构，消费者开箱必红）。
-# 本脚本只装 harness 机构（scripts/.pi/.harness 起步配置/USAGE/AGENTS 模板），
+# 本脚本只装 harness 机制文件（scripts/.pi/.harness 起步配置/USAGE/AGENTS 模板），
 # 永不覆盖既有文件（cp -n + 存在性判定），.gitignore 只追加，可重复执行（幂等）。
 set -eu
 
@@ -34,7 +34,7 @@ copy_merge "$SRC/.pi" "$TGT/.pi"
 copy_merge "$SRC/scripts" "$TGT/scripts"
 [ -e "$TGT/tests/harness_test.sh" ] || cp "$SRC/tests/harness_test.sh" "$TGT/tests/"
 
-# .harness 机构配置（消费者通用）
+# .harness 起步配置（消费者通用）
 for f in required-files.txt forbidden.txt append-only.txt diag.tsv build-step.sh architecture.md; do
   [ -f "$TGT/.harness/$f" ] || cp "$SRC/.harness/$f" "$TGT/.harness/$f"
 done
@@ -43,7 +43,7 @@ done
 # 文档：USAGE/docs 直装；AGENTS.md 有则并存为 AGENTS.harness.md 供人工合并（规则是你的考卷的一部分）
 [ -f "$TGT/USAGE.md" ] || cp "$SRC/USAGE.md" "$TGT/USAGE.md"
 mkdir -p "$TGT/docs"
-[ -f "$TGT/docs/design.md" ] || cp "$SRC/docs/design.md" "$TGT/docs/design.md"
+[ -f "$TGT/docs/harness-design.md" ] || cp "$SRC/docs/harness-design.md" "$TGT/docs/harness-design.md"
 if [ -f "$TGT/AGENTS.md" ]; then
   if cmp -s "$SRC/AGENTS.md" "$TGT/AGENTS.md"; then
     :	# 内容已是本安装器所装（首次安装产物）：不再并生 AGENTS.harness.md，否则重跑不自洽（T29 实钉）
@@ -66,7 +66,7 @@ if [ ! -f "$TGT/.harness/checks.tsv" ]; then
 '# 顺序纪律（失败暴露速度排序）：毫秒级快检查在前、慢检查垫底；改行序前先 VERIFY_TIMING=1 量化。' \
 '# 本文件是你的考卷：按禁区纪律，增删改须经你确认。空矩阵 verify 直接 exit 1（防空转）。' \
 '' \
-'# ── harness 自检（保障这套机构自身完好，建议保留）──' \
+'# ── harness 自检（保障这套机制自身完好，建议保留）──' \
 'syntax-bash	sh -c '"'"'for f in scripts/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'"'"'	silent' \
 'skill-dir-layout	sh -c '"'"'test -z "$(ls .pi/skills/*.md 2>/dev/null)"'"'"'	silent' \
 'skill-has-skillmd	sh -c '"'"'for d in .pi/skills/*/; do [ -f "$d/SKILL.md" ] || { echo "缺 $d/SKILL.md"; exit 1; }; done'"'"'	silent' \
@@ -95,6 +95,6 @@ for line in '.harness/baseline/' '.harness/verify-cache*' '.harness/checkpoints/
   grep -qxF "$line" "$TGT/.gitignore" || echo "$line" >> "$TGT/.gitignore"
 done
 
-echo "  ✅ 机构就位：scripts/ .pi/ .harness/（起步考卷+空记忆）tests/ USAGE.md docs/"
+echo "  ✅ 机制就位：scripts/ .pi/ .harness/（起步考卷+空记忆）tests/ USAGE.md docs/"
 echo "  ⏭️ 下一步：重启 pi 会话 → 对它说\"读我项目的技术栈和测试命令，把 .harness/checks.tsv 考卷填好\""
 echo "     → 对 pi 说\"跑一下 harness 自测\"（bash tests/harness_test.sh）"

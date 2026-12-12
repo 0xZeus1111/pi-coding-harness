@@ -3,6 +3,10 @@
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
+## Unreleased - 2026-12-12
+- 模板机制文档改名 `docs/design.md` → `docs/harness-design.md`（消除与 propose 任务分解模式默认输入位的撞位——该位从此归还消费者设计产物，装机 AGENTS.md/USAGE/README×2/起步考卷注释/装机契约测试引用面已同步）。消费者升级迁移注意：重跑安装器只会新增新名文件，旧 `docs/design.md` 不覆盖不删除——无自定义则直接删旧文件，有改动则自行合并回内容。
+- 判定面三来源设计原理专文新增（docs/checks-design.md / docs/required-files-design.md / docs/memory-design.md，仅仓内文档不随包安装）；README "三分钟跑起来"与安装说明重写（四步→五步对位三来源 + 装机影响面清单）；人可见面措辞统一："机构"改"机制"（含写入消费者起步 checks.tsv 的节标题注释行，纯文案零行为变更，旧文件不覆盖）。
+
 ## Unreleased - 2026-12-11
 - 修复 taskid-leak 闸门跨环境误报（本仓 CI 假红实锤）：扫描域路径取用改为强制 `git -c core.quotePath=false`，不再受运行者 git 配置影响——此前 CI runner 默认 quotePath=true 把非 ASCII 路径输出为带引号转义串，排除前缀失配使任务文档域文件误入扫描（本地绿/CI 红的结构性差异面）；拦截强度不变（真泄漏在转义语境仍红，双向钉入 T32）；README×2 计数 31→32。消费者若已装旧版 taskid-leak.sh，重跑安装器不覆盖既有文件——需手动同步 scripts/taskid-leak.sh 或留待同步票（同 HC 单源三件同步面）。
 - 版本 0.1.3 → **0.1.4**：随包发布 HC 判定单源（消费者同步要点：tasklist.sh + deliver.sh + harness-guard.ts 三件必须同代，重跑安装器不覆盖旧文件——见上条断点说明）与 hygiene 增量卫生闸（新增文件 scripts/hygiene.sh；消费者若无本文件，deliver 对缺失静默跳过属兼容态）。发布动作由维护者手动 `npm publish` 执行。

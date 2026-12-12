@@ -4,7 +4,7 @@
 # 定位：薄壳转发 tools/install.sh——安装语义（白名单/不覆盖/幂等/非 git 拒绝）单源在
 #   install.sh，本壳不复制逻辑、不改写参数、不吞退出码（tests 对拍钉住）。
 # 存在理由：完整闭环此前要求 git clone 后另开终端跑安装器，npm 用户到不了闸门层；
-#   tarball 的 files 白名单已含全部机构文件，缺的只是入口。
+#   tarball 的 files 白名单已含全部机制文件，缺的只是入口。
 set -eu
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -23,7 +23,7 @@ The GIF is a real recording, not a scripted demo: real model calls, real gate bl
 - **Pitfalls become gates**: say "记坑" (log the pit) and it's stored in five fields (definitions single-sourced in the `scripts/memory.sh` header); the Detection command auto-registers into the verification matrix — the same pit recurring is a process failure, not an overtime failure.
 - **High-risk deliveries get independent acceptance**: read-only qa and code-reviewer subagents cross-check "self-report vs evidence" — the producer is never the acceptor.
 
-Four defense layers against four structural defects (rule forgetting / constraint evasion / self-review failure / false completion). Full mechanics: [docs/design.md](docs/design.md) (Chinese); step-by-step walkthrough: [USAGE.md](USAGE.md) (Chinese).
+Four defense layers against four structural defects (rule forgetting / constraint evasion / self-review failure / false completion). Full mechanics: [docs/harness-design.md](docs/harness-design.md) (Chinese); step-by-step walkthrough: [USAGE.md](USAGE.md) (Chinese).
 
 ## Running in three minutes
 
@@ -78,7 +78,7 @@ flowchart TB
     A --- defense
 ```
 
-This is the compact view. The full diagram (four layers mapped to four defects, with the backstop chain) and the "no single layer suffices" argument live canonically in [docs/design.md](docs/design.md) §2.
+This is the compact view. The full diagram (four layers mapped to four defects, with the backstop chain) and the "no single layer suffices" argument live canonically in [docs/harness-design.md](docs/harness-design.md) §2.
 
 ## FAQ
 
@@ -90,7 +90,7 @@ This is the compact view. The full diagram (four layers mapped to four defects, 
 
 ## Honest boundaries
 
-This defends against unintentional violations, not adversarial behavior: interception is a speed bump, not a sandbox — deliberate bypasses fall back to exit codes and independent review. Numeric thresholds are empirical, not laws. The `npx` line means trusting the npm registry for published-artifact integrity (fetch equals run); for stricter supply-chain auditability, use the clone fallback and read the script before running. Rationale: [docs/design.md](docs/design.md); security wording: [SECURITY.md](SECURITY.md).
+This defends against unintentional violations, not adversarial behavior: interception is a speed bump, not a sandbox — deliberate bypasses fall back to exit codes and independent review. Numeric thresholds are empirical, not laws. The `npx` line means trusting the npm registry for published-artifact integrity (fetch equals run); for stricter supply-chain auditability, use the clone fallback and read the script before running. Rationale: [docs/harness-design.md](docs/harness-design.md); security wording: [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
