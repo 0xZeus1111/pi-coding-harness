@@ -244,7 +244,7 @@ memory.tsv 的 Detection 列是可执行命令，写入即成为 verify 的一�
 
 ### 6.4 多语言诊断
 
-`bash scripts/diag.sh --languages` 看支持的扩展名；加新语言写 `.harness/diag.tsv`（扩展名、检查器、命令），缺检查器时明确提示，不冒充通过。
+诊断覆盖单源在 `scripts/diag.sh` 头注释：内置 `.sh/.bash/.ts`；加新语言写 `.harness/diag.tsv`（`glob<TAB>命令模板`，表优先覆盖内置，go/rust/py/ts 示例在注释里），缺检查器时明确提示"诊断未完成"，不冒充通过。
 
 ### 6.5 计时与开关
 
