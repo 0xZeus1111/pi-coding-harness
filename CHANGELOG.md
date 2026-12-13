@@ -3,6 +3,13 @@
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 
+## Unreleased - 2026-12-13
+- 新增闸门 `scripts/confgate.sh`（禁区 3 机械化：配置面证据对账，挂 deliver 1/6 fail-fast 段）——checks.tsv / required-files.txt / forbidden.txt / append-only.txt / memory.tsv 相对 HEAD 有改动且 current.md HC 节无「勾选+用户回复+点名文件」证据即阻塞（CONFIG-UNAPPROVED，逐文件差集非一票通行）；证据判定委托 `tasklist.sh` 新增 `--confirm` 模式（HC 判定仍单源）；非 git 仓/无改动静默过；口径同 HC-GATE（拦无意非安全边界，仅交付时阻塞不拦编辑）。消费者同步面：deliver.sh + tasklist.sh + 新脚本 confgate.sh 三件同代（旧 deliver 无挂钩=无此闸，不报错不阻升级）。新增 T33。
+- verify-cache 升级 v2 三要素（fp/head/at）：新增 `scripts/verify-cache.sh` 作缓存格式读写单源（deliver 调 write，harness-stop 调 match/write，替换两侧内联解析——第三处实现=漂移源同 tasklist 判例）；head=写入时 HEAD sha（验证↔提交审计绑定，**不参与短路判定**，判定仍只看 fp）；三要素不全拒写并报 CACHE-WRITE-DEGRADED（fail-visible 不写残缺）。**行为断点：旧格式单行裸指纹一律视为无缓存——升级后首次全量重跑一次再覆写 v2（用户裁决：单一格式保持干净，不做双格式兼容解析）**；旧版 harness-stop 读 v2 文件不匹配会回退重验并写回旧格式（安全但格式倒退，消费者同步三件升级即可）。新增 T35。
+- 新增编码规约 **architecture.md §5.4（测试以真实完成信号通过，反 flaky）**：禁止用 sleep/retry/skip/调大超时让测试变绿；时间敏感验证按「先注册等待→再触发→等真实完成信号」；skip 不得盖本次验收的失败场景（与禁区 2 同源）。接线：code-review-expert 评审轴第 2 步 + AGENTS.md 索引词/§6 自检表，单源条文在 architecture.md。新增 T34（存在性+接线钉）。
+- AGENTS.md 不变式 7 新增收口纪律：**报告后停**——push/打 tag/触发外部流水线后报告版本与完整 SHA 即结束本轮，禁止轮询 CI/watch 运行/后台定时监控（体例参考成熟 Pi 生态仓库运营纪律）；禁区 3 措辞同步指向 confgate 机械闸门。
+- README×2 计数 32→35（doc-test-count 同步）。
+
 ## Unreleased - 2026-12-12
 - 模板机制文档改名 `docs/design.md` → `docs/harness-design.md`（消除与 propose 任务分解模式默认输入位的撞位——该位从此归还消费者设计产物，装机 AGENTS.md/USAGE/README×2/起步考卷注释/装机契约测试引用面已同步）。消费者升级迁移注意：重跑安装器只会新增新名文件，旧 `docs/design.md` 不覆盖不删除——无自定义则直接删旧文件，有改动则自行合并回内容。
 - 判定面三来源设计原理专文新增（docs/checks-design.md / docs/required-files-design.md / docs/memory-design.md，仅仓内文档不随包安装）；README "三分钟跑起来"与安装说明重写（四步→五步对位三来源 + 装机影响面清单）；人可见面措辞统一："机构"改"机制"（含写入消费者起步 checks.tsv 的节标题注释行，纯文案零行为变更，旧文件不覆盖）。

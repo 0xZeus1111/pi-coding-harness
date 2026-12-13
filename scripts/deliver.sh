@@ -5,13 +5,14 @@
 #   审批/合规秒级前置 fail-fast（HC 机械校验含 Diagnostics 声明 + append-only）→ 构建面（可选钩子）→
 #   verify 单次全量（状态文件复用给回归对比）→ baseline check → 变更摘要 + 验证指纹缓存 → 退出码
 #   0 = 可交付；1 = 阻塞（不声称完成）。闸门集合与判定语义与旧版完全一致，只改顺序与构建面。
-# VERIFY-CACHE：全绿后记录工作区内容指纹（单一实现 scripts/fingerprint.sh，harness-stop.ts 同调此脚本，
-#   双实现 = 漂移源），供 settle 闸门跳过重复全量 verify。只写成功结果；失败不刷新，缓存永不绕闸门。
+# VERIFY-CACHE：全绿后记录工作区内容指纹（格式与读写单源 scripts/verify-cache.sh，内容算法单源
+#   scripts/fingerprint.sh，harness-stop.ts 同调此对脚本，双实现 = 漂移源），供 settle 闸门跳过重复全量
+#   verify。v2 格式含 head/at 审计锚（验证↔提交绑定）；旧格式存量视为无缓存（强制重跑一次）。只写成功结果；失败不刷新，缓存永不绕闸门。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-TMP=$(mktemp); BUILD_LOG=""
-trap 'rm -f "$TMP" "$BUILD_LOG"' EXIT
+TMP=$(mktemp); BUILD_LOG=""; VC_ERR=$(mktemp)   # VC_ERR：5/6 缓存拒写明细收存，入 trap 防 SIGKILL 外异常路径泄漏
+trap 'rm -f "$TMP" "$BUILD_LOG" "$VC_ERR"' EXIT
 
 echo "== 1/6 审批与合规预检（秒级；不过则不浪费任何构建/测试时间）=="
 # fail-fast 依据（2026-12-04 消费者项目实测）：旧版 HC/append-only 排在 verify/baseline 之后——
@@ -61,6 +62,9 @@ if [ -f "$HC_FILE" ]; then
 else
   echo "  ✅ 无 current.md（Direct 模式或无需审批）"
 fi
+# 配置面防篡改对账（禁区 3 机械化）：五件考卷文件相对 HEAD 有改动而 current.md HC 无点名用户
+#   证据即阻塞——改考卷 = 改证据链；判定单源 scripts/confgate.sh（证据口径委托 tasklist.sh --confirm）
+bash "$ROOT/scripts/confgate.sh" || exit 1
 # 新增注释流程坐标卫生（增量扫描；存量清理另票）——命中即阻塞；追溯放 commit message/任务文档
 HYG=$(bash "$ROOT/scripts/hygiene.sh" 2>&1)
 if [ -n "$HYG" ]; then
@@ -128,11 +132,14 @@ bash "$ROOT/scripts/baseline.sh" check --from "$TMP" || exit 1
 echo
 
 echo "== 5/6 变更摘要与验证指纹缓存 =="
-FP=$(bash "$ROOT/scripts/fingerprint.sh" 2>/dev/null || true)
-if [ -n "$FP" ]; then
-  echo "$FP" > .harness/verify-cache
-  echo "  ✅ 验证指纹已缓存（.harness/verify-cache，harness-stop 据此去重）"
+# 缓存格式/写入单源 scripts/verify-cache.sh（v2：fp/head/at；head/at 仅审计，不参与短路判定）
+if bash "$ROOT/scripts/verify-cache.sh" write >"$VC_ERR" 2>&1; then
+  echo "  ✅ 验证指纹已缓存（.harness/verify-cache: fp/head/at，harness-stop 据此去重；head=当前提交供归档对账）"
+else
+  echo "  ⚠️ 缓存拒写——下次停下老实重验（不影响本次交付结论）："
+  tail -2 "$VC_ERR" | sed 's/^/    /'
 fi
+rm -f "$VC_ERR"
 git status --porcelain 2>/dev/null | head -20 || true
 echo
 

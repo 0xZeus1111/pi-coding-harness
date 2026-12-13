@@ -15,7 +15,9 @@
 //
 // VERIFY-CACHE（提速机制，避免同一变更集重复全量验证）：
 //   工作区内容指纹单一实现 = scripts/fingerprint.sh（deliver/verify/harness-stop 同调此脚本，
-//   双实现靠人肉纪律对齐 = 漂移源）。绿判定：deliver/上次 verify 全绿写 .harness/verify-cache
+//   双实现靠人肉纪律对齐 = 漂移源）。缓存文件 v2 格式（fp/head/at）的解析与写入单源
+//   = scripts/verify-cache.sh（内联解析是第二实现=漂移源，同 tasklist 教训；旧格式存量
+//   一律视为无缓存——升级后首次全量重跑即覆写 v2，用户裁决保持格式干净）。绿判定：deliver/上次 verify 全绿写 .harness/verify-cache
 //   （工作区指纹），settle 时指纹命中 = 字节未变且上次全绿 → 跳过重复全量（教训：同一套
 //   测试一下午跑 3 遍）。红判定：FAIL 按同一指纹另缓存结论 + TTL（字节未变时红是确定性的，
 //   重跑只得同样的红，还触发 continue 循环反复付全价——治"红相每轮 settle 分钟级全量"；
@@ -38,8 +40,7 @@ import { tmpdir } from "node:os";
 
 const execFileAsync = promisify(execFile);
 
-// 绿缓存：工作区指纹（模板契约文件，deliver 全绿同写此文件——语义一致，可互认）
-const GREEN_FILE = ".harness/verify-cache";
+// 绿缓存：判定/写入均委托 scripts/verify-cache.sh（模板契约文件，deliver 全绿同写此脚本——格式单源互认）
 // 红缓存：独立文件不污染绿指纹契约；tmpdir 共享给并发会话（互抢构建锁的根因之一）
 const FAIL_FILE = join(
   tmpdir(),
@@ -68,7 +69,8 @@ function worktreeFingerprint(): string | null {
 function greenCacheValid(fp: string | null): boolean {
   if (!fp) return false;
   try {
-    return readFileSync(GREEN_FILE, "utf8").trim() === fp;
+    execFileSync("bash", ["scripts/verify-cache.sh", "match", fp], { encoding: "utf8" });
+    return true;
   } catch {
     return false;
   }
@@ -77,7 +79,7 @@ function greenCacheValid(fp: string | null): boolean {
 function greenCacheStore(fp: string | null): void {
   if (!fp) return;
   try {
-    writeFileSync(GREEN_FILE, fp + "\n");
+    execFileSync("bash", ["scripts/verify-cache.sh", "write", fp]);
     rmSync(FAIL_FILE, { force: true }); // 转绿即清红缓存，不留双结论
   } catch {
     /* 写不了就算了，下次多跑一次全量 */

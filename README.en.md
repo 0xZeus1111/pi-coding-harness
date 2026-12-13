@@ -47,7 +47,7 @@ Restart the pi session afterwards — everything from there is conversation: fil
 
 ## Why trust these gates
 
-- **Reliability of the gates**: 32 test groups pin each gate's blocking behavior, including anti-fake-green counterexamples — a checker that always exits 0 without doing work is itself judged a failure
+- **Reliability of the gates**: 35 test groups pin each gate's blocking behavior, including anti-fake-green counterexamples — a checker that always exits 0 without doing work is itself judged a failure
 - **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh`; CI is three lines that run the same full gate set. What the README promises is what the repo enforces daily
 
 ## Honest limits

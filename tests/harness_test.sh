@@ -14,7 +14,17 @@ cd "$T"
 : > .harness/required-files.txt
 : > .harness/memory.tsv
 rm -f .harness/tasks/current.md
-rm -rf "$T/.harness/checkpoints"   # 真仓 turn_end 自动快照产物会随 cp 入沙箱并被 T13 git add -A tracked（T15 同坑教训）——套件级隔离，非测试逻辑修改
+rm -rf "$T/.harness/checkpoints"   # 真仓 turn_end 自动快照产物会随 cp 入沙箱并被 git add -A tracked（T15 同坑教训）——套件级隔离，非测试逻辑修改
+
+# 配置面释放（deliver 配置面对账为 HEAD 口径：考卷须在 HEAD 诞生前排除，且 checkpoint restore 按
+# sidecar 连索引找回+定点 commit 会把它们带回基线——故按段重申「摘除并 commit 固化」；只提交摘除，
+# 不 add -A（T22 残骸嵌套仓会让 add 全量 fatal）。tracked 改动拦截强度由 T33 自仓实测）
+release_gate_configs() {
+  git rm -r --cached -q --ignore-unmatch -- .harness/checks.tsv .harness/required-files.txt .harness/forbidden.txt .harness/append-only.txt .harness/memory.tsv >/dev/null 2>&1
+  git commit -qm harness-release-gate-configs >/dev/null 2>&1 || true
+  # 红线：本函数用全 index 提交，新调用点必须保证入口无无关 staged 残留（现有三处均段首调用，成立）
+  return 0
+}
 
 echo "== T1: verify 全绿 =="
 printf 'smoke\ttrue\n' > .harness/checks.tsv
@@ -196,10 +206,12 @@ bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 修复后 deliver 
 echo "  ✅ PASS verify-cache-fingerprint-tracks-content"
 FP2=$(cat .harness/verify-cache)
 bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 重复 deliver 应通过"; exit 1; }
-[ "$(cat .harness/verify-cache)" = "$FP2" ] || { echo "  ❌ FAIL 工作区未变时指纹应稳定（才能命中）"; exit 1; }
+# v2 格式：at= 每次写入必变（审计戳），稳定性判据落在参与短路的 fp 键上（格式裁决见 CHANGELOG 2026-12-13）
+[ "$(grep '^fp=' .harness/verify-cache)" = "$(grep '^fp=' <<< "$FP2")" ] || { echo "  ❌ FAIL 工作区未变时 fp 键应稳定（才能命中）"; exit 1; }
 echo "  ✅ PASS verify-cache-stable-when-unchanged"
 # fingerprint.sh 存在性敏感：先提交基线使 tracked 半边干净，再验证空文件增删/tracked 变更
- git add -A >/dev/null 2>&1 && git commit -qm t13-base >/dev/null 2>&1
+git add -A >/dev/null 2>&1 && git commit -qm t13-base >/dev/null 2>&1
+release_gate_configs   # 基线含考卷时立即摘除固化；不含则 no-op
 FPA=$(bash scripts/fingerprint.sh)
 touch empty_scratch.rs
 [ "$(bash scripts/fingerprint.sh)" != "$FPA" ] || { echo "  ❌ FAIL 新增空文件指纹未变（存在性盲区→缓存假绿）"; exit 1; }
@@ -731,6 +743,7 @@ rm -f .harness/checkpoints/tracked.*.lst
 echo "  ✅ PASS g3-followup-tickets"
 
 echo "== T23: deliver Diagnostics 声明校验（诊断面闸门，节内口径）=="
+release_gate_configs
 printf 'smoke\ttrue\n' > .harness/checks.tsv
 bash scripts/baseline.sh snap >/dev/null
 mkdir -p .harness/tasks
@@ -830,6 +843,7 @@ grep -q '失败暴露速度' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL c
 echo "  ✅ PASS fail-detail-zero-rerun"
 
 echo "== T25: deliver 顺序优化——合规/构建面 fail-fast 前置（消费侧实测钉）=="
+release_gate_configs
 # 探针检查记录 verify 是否被执行；旧版 verify 排 1/5——审批不全时先烧全量闸门才被阻塞。
 # 新语义：HC 未齐 → 1/6 就阻塞，verify 探针不得落盘（纯文本判定零成本前置）。
 printf 't25probe\ttouch .t25-ran\n' > .harness/checks.tsv
@@ -1057,6 +1071,7 @@ else
 fi
 
 echo "== T30: HC 判定单源——audit 等价矩阵 + 调用方接线 + 展示侧口径同步 =="
+release_gate_configs
 mkdir -p .harness/tasks
 # 等价矩阵基准：2026-12-11 判定逻辑收敛单源前，对当时各实现逐格采样钉住；
 # 分叉格（实现间结论不同的样本）一律按更严侧留档——闸门只收紧不放松。
@@ -1219,6 +1234,143 @@ printf 'fn xr7_helper() {}\n' > "$FAKE/src/lib.rs"
 grep -q 'src/lib.rs' "$OUT" || { echo "  ❌ FAIL 真泄漏命中未定位到文件"; exit 1; }
 rm -f "$OUT"; rm -rf "$FAKE"
 echo "  ✅ PASS taskid-leak 跨环境一致（quotePath 转义误报回归 + 拦截强度双向钉）"
+
+echo "== T33: confgate 配置面证据对账——禁区 3 文件被改而 current.md 无用户回复证据勾选点名，交付阻塞 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/.harness/tasks"
+cp "$ROOT/scripts/confgate.sh" "$ROOT/scripts/tasklist.sh" "$FAKE/scripts/"
+printf 'smoke\ttrue\n' > "$FAKE/.harness/checks.tsv"
+printf 'DROP TABLE\n' > "$FAKE/.harness/forbidden.txt"
+printf 'M000\t坑\t因\t修\t防\ttrue\n' > "$FAKE/.harness/memory.tsv"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 绿1：干净仓静默放行（exit 0 且无输出，silent 口径同 hygiene）
+( cd "$FAKE" && bash scripts/confgate.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 无改动应放行：$(cat "$OUT")"; exit 1; }
+[ -s "$OUT" ] && { echo "  ❌ FAIL 干净放行不应有输出（silent 口径）"; exit 1; }
+# 红1：forbidden.txt 被改且无 current.md → 阻塞且输出点名文件 + reason code
+printf 'rm -rf /\n' >> "$FAKE/.harness/forbidden.txt"
+( cd "$FAKE" && bash scripts/confgate.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 配置面改动无证据应阻塞"; exit 1; }
+grep -q 'forbidden.txt' "$OUT" || { echo "  ❌ FAIL 输出未点名被改文件（不可定位=验收失败）"; exit 1; }
+grep -q 'CONFIG-UNAPPROVED' "$OUT" || { echo "  ❌ FAIL 缺 reason code CONFIG-UNAPPROVED"; exit 1; }
+# 红2：HC 条目存在但未勾选 → 仍阻塞
+printf '# Task\n\n# Human Confirmation\n- [ ] 同意 forbidden.txt 加一行 | 用户回复：同意\n' > "$FAKE/.harness/tasks/current.md"
+( cd "$FAKE" && bash scripts/confgate.sh >/dev/null 2>&1 ) && { echo "  ❌ FAIL 未勾选不算批准"; exit 1; }
+# 红3：已勾选但无「用户回复：」证据 → 仍阻塞（同 HC-GATE 无痕自勾口径）
+printf '# Task\n\n# Human Confirmation\n- [x] 同意 forbidden.txt 加一行\n' > "$FAKE/.harness/tasks/current.md"
+( cd "$FAKE" && bash scripts/confgate.sh >/dev/null 2>&1 ) && { echo "  ❌ FAIL 无回复证据的勾选不算批准"; exit 1; }
+# 绿2：勾选 + 证据 + 点名文件 → 放行
+printf '# Task\n\n# Human Confirmation\n- [x] 同意 forbidden.txt 加一行 | 用户回复：同意\n' > "$FAKE/.harness/tasks/current.md"
+( cd "$FAKE" && bash scripts/confgate.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 有证据点名应放行"; exit 1; }
+# 红4：双文件改动只确认其一 → 仍阻塞且点名漏网件（逐文件对账，非一票通行）
+printf 'extra-check\ttrue\n' >> "$FAKE/.harness/checks.tsv"
+( cd "$FAKE" && bash scripts/confgate.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 未被点名的改动文件应仍阻塞"; exit 1; }
+grep -q 'checks.tsv' "$OUT" || { echo "  ❌ FAIL 未点名漏网的 checks.tsv"; exit 1; }
+grep -q 'forbidden.txt' "$OUT" && { echo "  ❌ FAIL 已确认文件不得重复报（逐文件差集非全量重报）"; exit 1; }
+# 红5：git rm 删除形（含已 staged）须拦——删考卷是最强篡改，旧版按 index 口径判存在会漏此形
+git -C "$FAKE" rm -q --cached .harness/memory.tsv
+( cd "$FAKE" && bash scripts/confgate.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 暂存删除考卷应阻塞（index 口径盲区回归钉）"; exit 1; }
+grep -q 'memory.tsv' "$OUT" || { echo "  ❌ FAIL 删除形未点名被删文件"; exit 1; }
+# 绿4：补点名证据后删除形也放行（证据链同一条，不区分改写/删除）
+printf '# Task\n\n# Human Confirmation\n- [x] 同意 forbidden.txt 加一行 | 用户回复：同意\n- [x] 同意摘除 memory.tsv | 用户回复：同意\n- [x] 同意 checks.tsv 加行 | 用户回复：同意\n' > "$FAKE/.harness/tasks/current.md"
+( cd "$FAKE" && bash scripts/confgate.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 删除形有证据应放行: $(cat "$OUT")"; exit 1; }
+# tasklist --confirm 单源单元：证据齐全/无证据/非 HC 节三态
+printf '# Human Confirmation\n- [x] 改动 memory.tsv | 用户回复：ok\n# Verification\n- [x] 改动 memory.tsv | 用户回复：假证据在别的节\n' > "$FAKE/.harness/tasks/tl.md"
+( cd "$FAKE" && bash scripts/tasklist.sh --confirm memory.tsv "$FAKE/.harness/tasks/tl.md" >/dev/null 2>&1 ) || { echo "  ❌ FAIL --confirm 有证据应 exit 0"; exit 1; }
+( cd "$FAKE" && bash scripts/tasklist.sh --confirm checks.tsv "$FAKE/.harness/tasks/tl.md" >/dev/null 2>&1 ) && { echo "  ❌ FAIL --confirm 无此证据应 exit 1"; exit 1; }
+printf '# Verification\n- [x] 改动 tlneedle | 用户回复：ok\n' > "$FAKE/.harness/tasks/tl2.md"
+( cd "$FAKE" && bash scripts/tasklist.sh --confirm tlneedle "$FAKE/.harness/tasks/tl2.md" >/dev/null 2>&1 ) && { echo "  ❌ FAIL --confirm 非 HC 节勾选不算证据"; exit 1; }
+# 非 git 目录静默通过（无 diff 概念即过，同 hygiene 口径）
+NG=$(mktemp -d); mkdir -p "$NG/scripts" "$NG/.harness"
+cp "$ROOT/scripts/confgate.sh" "$ROOT/scripts/tasklist.sh" "$NG/scripts/"
+printf 'x\n' > "$NG/.harness/forbidden.txt"
+( cd "$NG" && bash scripts/confgate.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 非 git 仓应静默通过"; exit 1; }
+# 钩子存在钉：deliver 调用单源（防被静默移除，T31 同款）
+grep -q 'confgate.sh' "$ROOT/scripts/deliver.sh" || { echo "  ❌ FAIL deliver 未挂钩配置面对账"; exit 1; }
+# deliver 端到端（接线有效性）：存在钉只证“调了”，本段证“真阻塞”——无证据时 rc≠0 且文案可达，
+# 有证据时同批越过配置面进入后续段（以构建面/验证段标题为前进标志）
+E2E=$(mktemp -d)
+mkdir -p "$E2E/scripts" "$E2E/.harness/tasks"
+for _s in deliver confgate hygiene tasklist verify baseline fingerprint compliance memory; do cp "$ROOT/scripts/$_s.sh" "$E2E/scripts/"; done
+printf 'smoke\ttrue\n' > "$E2E/.harness/checks.tsv"
+printf 'DROP TABLE\n' > "$E2E/.harness/forbidden.txt"
+: > "$E2E/.harness/required-files.txt"
+git -C "$E2E" init -q && git -C "$E2E" config user.email t@t && git -C "$E2E" config user.name t
+git -C "$E2E" add -A && git -C "$E2E" commit -qm e2e-base
+printf 'rm -rf /\n' >> "$E2E/.harness/forbidden.txt"
+bash "$E2E/scripts/baseline.sh" snap >/dev/null 2>&1
+if ( cd "$E2E" && bash scripts/deliver.sh >"$OUT" 2>&1 ); then echo "  ❌ FAIL 无证据的考卷改动应使 deliver 非 0"; exit 1; fi
+grep -q 'CONFIG-UNAPPROVED' "$OUT" || { echo "  ❌ FAIL deliver 未透出 CONFIG-UNAPPROVED（闸门接了没通电）"; exit 1; }
+cat > "$E2E/.harness/tasks/current.md" <<'EOF'
+# Task
+e2e 对账端到端
+# Diagnostics
+- 豁免：无行为变更：夹具
+# Human Confirmation
+- [x] 同意 forbidden.txt 加行 | 用户回复：同意
+EOF
+grep -q '^# Human Confirmation' "$E2E/.harness/tasks/current.md" || { echo "  ❌ FAIL 夹具 HC 节写入失败"; exit 1; }
+( cd "$E2E" && bash scripts/deliver.sh >"$OUT" 2>&1 ) || true
+grep -q 'CONFIG-UNAPPROVED' "$OUT" && { echo "  ❌ FAIL 有证据后 deliver 仍报 CONFIG-UNAPPROVED（未消费点名证据）"; exit 1; }
+grep -q '2/6' "$OUT" || { echo "  ❌ FAIL 有证据后应越过配置面进入后续段（未前进=接线断）: $(tail -3 "$OUT")"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE" "$NG" "$E2E"
+echo "  ✅ PASS confgate-config-tamper-block"
+
+echo "== T34: 反 flaky 测试条款——规约单源 + 评审轴/索引接线 + 收口纪律措辞 =="
+grep -qE '^### 5\.4' "$ROOT/.harness/architecture.md" || { echo "  ❌ FAIL architecture.md 缺 §5.4 节（反 flaky 条款单源）"; exit 1; }
+SEC=$(awk '/^### 5\.4/{f=1; next} /^#{1,3} /{f=0} f' "$ROOT/.harness/architecture.md")
+for kw in sleep retry skip 超时; do
+  printf '%s' "$SEC" | grep -qi -- "$kw" || { echo "  ❌ FAIL §5.4 未覆盖禁止手段：$kw"; exit 1; }
+done
+grep -qiE '完成信号|事件|回调' <<< "$SEC" || { echo "  ❌ FAIL §5.4 缺正向替代（先注册等待→再触发→等真实完成信号）"; exit 1; }
+# 单源纪律：其余位置只引用编号不复刻条文（§5.4 字样接线即可）
+grep -q '5\.4' "$ROOT/.pi/skills/code-review-expert/SKILL.md" || { echo "  ❌ FAIL 评审轴未引用 §5.4"; exit 1; }
+grep -q '5\.4' "$ROOT/AGENTS.md" || { echo "  ❌ FAIL AGENTS.md 索引词未加 §5.4"; exit 1; }
+# 收口纪律：报告后停/禁轮询 一行 + 禁区 3 机械化同步（措辞指向同一闸门）
+grep -qE '禁止轮询|报告后停' "$ROOT/AGENTS.md" || { echo "  ❌ FAIL AGENTS.md 缺「报告后停/禁止轮询」收口纪律"; exit 1; }
+grep -q 'confgate' "$ROOT/AGENTS.md" || { echo "  ❌ FAIL 禁区 3 措辞未与新机械闸门同步（提及 confgate）"; exit 1; }
+# 清单双处同步钉（不变式 5：声明面与判定面不得漂移）——confgate 的文件集须与 AGENTS.md 禁区 3 列举逐件相等
+CONF_SET=$(grep -A3 '^CONFIG_FILES=' "$ROOT/scripts/confgate.sh" | grep -oE '\.harness/[a-z-]+\.(tsv|txt|md)' | sed 's|^.harness/||' | LC_ALL=C sort | tr '\n' ' ')
+DOC_SET=$(awk '/^3\. \*\*禁止静默修改/,/必须经用户确认/' "$ROOT/AGENTS.md" | grep -oE '`[a-z-]+\.(tsv|txt)`' | tr -d '`' | LC_ALL=C sort | tr '\n' ' ')
+[ -n "$CONF_SET" ] || { echo "  ❌ FAIL confgate 清单解析为空（改动格式须同步本钉）"; exit 1; }
+[ "$CONF_SET" = "$DOC_SET" ] || { echo "  ❌ FAIL 清单漂移：confgate=[$CONF_SET] vs AGENTS.md 禁区3=[$DOC_SET]"; exit 1; }
+echo "  ✅ PASS anti-flaky-clause-wired"
+
+echo "== T35: verify-cache v2 三要素（fp/head/at）+ 旧格式视为无缓存 + 单源接线 =="
+FAKE=$(mktemp -d)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/.harness"
+cp "$ROOT/scripts/fingerprint.sh" "$ROOT/scripts/verify-cache.sh" "$FAKE/scripts/"
+printf 'hello\n' > "$FAKE/app.sh" && git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# write：三要素齐全，head 绑定当时提交（审计对账锚点）
+( cd "$FAKE" && bash scripts/verify-cache.sh write ) || { echo "  ❌ FAIL write 应成功"; exit 1; }
+grep -qE '^fp=[0-9a-f]{64}$' "$FAKE/.harness/verify-cache" || { echo "  ❌ FAIL 缺 fp= 键（64hex）"; exit 1; }
+grep -q "^head=$(git -C "$FAKE" rev-parse HEAD)$" "$FAKE/.harness/verify-cache" || { echo "  ❌ FAIL head= 未绑定当前提交"; exit 1; }
+grep -qE '^at=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' "$FAKE/.harness/verify-cache" || { echo "  ❌ FAIL at= 非 UTC ISO 戳"; exit 1; }
+# match：仅 fp 键参与判定；改动后旧结论失效，重写后恢复
+fp0=$( cd "$FAKE" && bash scripts/fingerprint.sh )
+( cd "$FAKE" && bash scripts/verify-cache.sh match "$fp0" ) || { echo "  ❌ FAIL 指纹匹配应短路"; exit 1; }
+printf 'more\n' >> "$FAKE/app.sh"
+fp1=$( cd "$FAKE" && bash scripts/fingerprint.sh )
+( cd "$FAKE" && bash scripts/verify-cache.sh match "$fp1" ) && { echo "  ❌ FAIL 内容已变旧指纹应不短路"; exit 1; }
+( cd "$FAKE" && bash scripts/verify-cache.sh write "$fp1" ) || { echo "  ❌ FAIL 外部传入 fp 的 write 应成功（harness-stop 路径）"; exit 1; }
+( cd "$FAKE" && bash scripts/verify-cache.sh match "$fp1" ) || { echo "  ❌ FAIL 重写后应短路"; exit 1; }
+# 旧格式（单行裸指纹）= 无缓存：不短路不报错（存量作废为用户裁决，不做双格式兼容解析）
+printf '%s\n' "$fp1" > "$FAKE/.harness/verify-cache"
+( cd "$FAKE" && bash scripts/verify-cache.sh match "$fp1" ) && { echo "  ❌ FAIL 旧格式应视为无缓存（不得短路）"; exit 1; }
+rm -f "$FAKE/.harness/verify-cache"
+( cd "$FAKE" && bash scripts/verify-cache.sh match "$fp1" >/dev/null 2>&1 ) && { echo "  ❌ FAIL 无缓存文件应 exit 1"; exit 1; }
+# 三要素不全拒写（非 git 仓 head 不可得）：fail-visible 不写残缺文件，下次老实全量
+NG=$(mktemp -d); mkdir -p "$NG/scripts" "$NG/.harness"
+cp "$ROOT/scripts/fingerprint.sh" "$ROOT/scripts/verify-cache.sh" "$NG/scripts/"
+( cd "$NG" && bash scripts/verify-cache.sh write >/dev/null 2>&1 ) && { echo "  ❌ FAIL 非 git 仓 write 应拒写 exit 非 0"; exit 1; }
+[ ! -f "$NG/.harness/verify-cache" ] || { echo "  ❌ FAIL 拒写不得留下残缺文件"; exit 1; }
+# 钩子存在钉：deliver/harness-stop 均走单源，不内联格式解析（防漂移源复活）
+grep -q 'verify-cache.sh.*write' "$ROOT/scripts/deliver.sh" || { echo "  ❌ FAIL deliver 未改走 verify-cache.sh write（内联写=第二实现）"; exit 1; }
+grep -q 'verify-cache.sh' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL harness-stop 未改走 verify-cache.sh（内联解析=第二实现）"; exit 1; }
+rm -rf "$FAKE" "$NG"
+echo "  ✅ PASS verify-cache-v2"
 
 echo
 echo "== 全部测试通过 =="
