@@ -29,7 +29,9 @@
   "pi": {
     "extensions": ["./.pi/extensions/*.ts"],
     "skills": ["./.pi/skills"],
-    "changelogPath": "./CHANGELOG.md"
+    "changelogPath": "./CHANGELOG.md",
+    "image": "./assets/demo.gif",
+    "video": "./assets/demo.mp4"
   },
   "files": [
     ".pi",
