@@ -295,7 +295,26 @@ echo "  ✅ PASS verify-timing"
 echo "== T17: 语言中立性 + 防线存在性（防被静默移除）=="
 grep -q 'mode=cache' "$ROOT/scripts/verify.sh" || { echo "  ❌ FAIL verify.sh 缺 cache 模式实现"; exit 1; }
 grep -q 'fingerprint.sh' "$ROOT/scripts/verify.sh" || { echo "  ❌ FAIL 逐项缓存未共用 fingerprint.sh 单一实现（双实现=漂移源）"; exit 1; }
-grep -qiE 'cargo|npm |npx|pytest|go test|mvn|gradle' "$ROOT"/scripts/*.sh && { echo "  ❌ FAIL 模板脚本出现语言专属命令字样"; exit 1; } || true
+# 语言中立判定面 = 引擎脚本，不是 scripts/ 目录全量：消费者在 scripts/ 放自有语言脚本属正当
+#（该仓考卷取舍归用户），glob 全扫在消费者仓必假红并中断后续全部用例。
+# 装机标记存在（消费者形态）→ 只判标记登记的引擎清单；不存在（模板仓）→ scripts/ 全量即引擎。
+if [ -f "$ROOT/.harness/harness.lock" ]; then
+  ln_list="$(awk -F'\t' -v r="$ROOT" '$1 ~ /^scripts\// {print r"/"$1}' "$ROOT/.harness/harness.lock")"
+  # 标记半损坏（版本行完好但无 scripts 条目）→ 判定面不得静默清零，回退全量扫
+  if [ -z "$ln_list" ]; then
+    echo "  ⚠️ 装机标记无 scripts/ 引擎条目（标记半损坏？），语言中立回退全量判定"
+    ln_list="$(for f in "$ROOT"/scripts/*.sh; do printf '%s\n' "$f"; done)"
+  fi
+else
+  ln_list="$(for f in "$ROOT"/scripts/*.sh; do printf '%s\n' "$f"; done)"
+fi
+ln_hit=""
+while IFS= read -r lnf; do
+  if [ -n "$lnf" ] && [ -f "$lnf" ] && grep -qiE 'cargo|npm |npx|pytest|go test|mvn|gradle' "$lnf"; then
+    ln_hit="$ln_hit ${lnf##*/}"
+  fi
+done < <(printf '%s\n' "$ln_list")
+[ -z "$ln_hit" ] || { echo "  ❌ FAIL 引擎脚本出现语言专属命令字样:$ln_hit"; exit 1; }
 grep -q 'cache' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv 注释未声明 cache 模式用法"; exit 1; }
 echo "  ✅ PASS lang-neutral-and-defense"
 
@@ -1547,16 +1566,22 @@ else
   ( cd "$D" && git add -A && git commit -qm final >/dev/null ) || true
   ( cd "$E" && sed -E -i.bak 's/^harness-test/# harness-test/' .harness/checks.tsv && rm -f .harness/checks.tsv.bak )
   ( cd "$E" && bash scripts/verify.sh --quiet ) || { echo "  ❌ FAIL 升级后消费者开箱 verify 应全绿"; exit 1; }
-  ( cd "$E" && bash tests/harness_test.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 升级后消费者验收套件应 exit 0（模板专属组自跳过）"; exit 1; }
+  # 语言中立探针：消费者在 scripts/ 放自有语言脚本属正当（装机标记未登记该文件），
+  # 引擎套件不得全量扫目录假红拦死收口——本格必须在插脚本后仍 exit 0
+  printf '%s\n' '#!/bin/sh' 'cargo nextest run' > "$E/scripts/user_lang_helper.sh"
+  ( cd "$E" && bash tests/harness_test.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 消费者仓 scripts/ 含语言字样用户脚本时套件应仍 exit 0（引擎件定向判定）"; exit 1; }
+  rm -f "$E/scripts/user_lang_helper.sh"
 
   rm -f "$OUT" "$OUTD" "$OUTM" "$OUTG" "$OUTI" "$OUTL" "$OUTE" "$OUTX"
   rm -rf "$D" "$E"
   echo "  ✅ PASS installer-upgrade-sync（首轮标记/三态同步/脏仓中止/损坏拒升/降级拒绝/区间命中+空区间兜底/同版幂等/保守采纳两轮）"
 fi
 
-echo "== T37: 机制套件引擎域化——升级随引擎同步 / 存量首轮迁移对照 / tests 其余文件仍用户域 =="
+echo "== T37: 机制套件引擎域化——升级随引擎强制同步（无对照副本）/ tests 其余文件仍用户域 =="
 # 背景：套件旧属用户域，消费者升级后新引擎配旧套件（新机制零覆盖 + 旧格对新形态假红，示例仓实锤）。
-# 本组钉：套件入引擎清单；存量无 tests 基线首轮落对照+迁移说明；处理副本后下轮自动同步；
+# 套件属引擎域且消费者无正当改动面（项目自有测试另文件存放，模板专属格自跳过），且旧落 .new 对照
+# 使改过/无基线两态每轮都要人工采纳，摩擦持续（示例仓复验实锤）。本组钉：套件入引擎清单且升级一律
+# 强制同步不落对照副本（本地版与新版不一致时输出可见提示，旧版依赖消费者 git 历史找回，经人工确认不留副本）；
 # 新装起步考卷 harness-test 默认启用；tests/ 其余文件永不被动。
 if ! is_template_repo || ! [ -f "$ROOT/tools/install.sh" ]; then
   echo "  （非模板仓或无安装器：跳过套件同步探针）"
@@ -1570,50 +1595,60 @@ else
   grep -qE '^harness-test[[:space:]]+bash tests/harness_test\.sh' "$S/.harness/checks.tsv" || { echo "  ❌ FAIL 新装起步考卷 harness-test 应默认启用"; exit 1; }
   awk -F'\t' '$1=="harness-test"{if (NF==3 && $3=="cache") ok=1} END{exit !ok}' "$S/.harness/checks.tsv" || { echo "  ❌ FAIL harness-test 行须为 名称/命令/mode 三字段（mode 精确 cache 才能命中缓存）"; exit 1; }
 
-  # 绿1b：同版本但标记缺 tests 条目（旧标记形态×新安装器）——投对照副本+迁移说明，禁止静默记基线
+  # 绿1b：同版本但标记缺 tests 条目（旧标记形态×新安装器）——直接强制同步补登基线，不落对照副本
   awk -F'\t' -v p='tests/harness_test.sh' '$1!=p' "$S/.harness/harness.lock" > "$S/.harness/harness.lock.tmp" && mv "$S/.harness/harness.lock.tmp" "$S/.harness/harness.lock"
   ( cd "$S" && git add -A && git commit -qm drop-entry ) >/dev/null
   OUTB=$(mktemp)
   bash "$ROOT/tools/install.sh" "$S" >"$OUTB" 2>&1 || { echo "  ❌ FAIL 同版缺条目重跑应成功 rc0"; exit 1; }
-  [ -f "$S/.harness/merge/tests/harness_test.sh.new" ] || { echo "  ❌ FAIL 同版缺条目的套件应投对照副本而非静默记基线"; exit 1; }
-  grep -q '随引擎同步' "$OUTB" || { echo "  ❌ FAIL 同版缺条目投递应输出套件迁移说明"; exit 1; }
+  cmp -s "$ROOT/$SUITE" "$S/$SUITE" || { echo "  ❌ FAIL 同版缺条目的套件应直接同步为新版而非静默记旧基线"; exit 1; }
+  [ ! -f "$S/.harness/merge/tests/harness_test.sh.new" ] || { echo "  ❌ FAIL 套件不再产生对照副本"; exit 1; }
+  grep -qE "^tests/harness_test\.sh\s[0-9]+_[0-9]+$" "$S/.harness/harness.lock" || { echo "  ❌ FAIL 缺条目重跑后应补登 tests 基线条目"; exit 1; }
   rm -f "$OUTB"
+
+  # 绿1c：同版缺条目且本地套件有未提交改动——跳过覆盖不得销毁未提交工作（收窄脏判，非静默）
+  awk -F'\t' -v p='tests/harness_test.sh' '$1!=p' "$S/.harness/harness.lock" > "$S/.harness/harness.lock.tmp" && mv "$S/.harness/harness.lock.tmp" "$S/.harness/harness.lock"
+  printf 'UNCOMMITTED-SUITE-WORK\n' >> "$S/$SUITE"
+  OUTBD=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$S" >"$OUTBD" 2>&1 || { echo "  ❌ FAIL 同版缺条目遇未提交套件改动应可见跳过而非中止 rc0"; exit 1; }
+  grep -q 'UNCOMMITTED-SUITE-WORK' "$S/$SUITE" || { echo "  ❌ FAIL 未提交套件改动不得被强制覆盖销毁"; exit 1; }
+  grep -q '未提交改动' "$OUTBD" || { echo "  ❌ FAIL 跳过覆盖必须可见（点名未提交改动）"; exit 1; }
+  ( cd "$S" && git checkout -- tests/harness_test.sh ) >/dev/null
+  rm -f "$OUTBD"
 
   # 绿2：tests/ 其余文件用户域——消费者项目测试在升级中不动
   echo 'PROJECT OWN TEST' > "$S/tests/project_custom_test.sh"
   ( cd "$S" && git add -A && git commit -qm user-test ) >/dev/null
 
-  # 红1：存量 0.2.0 形（lock 无 tests 条目 + 本地套件旧代字节）——首轮不覆盖，落对照副本+迁移说明
+  # 红1：存量旧代字节（本地套件被改过 + lock 无 tests 条目）——升级直接强制覆盖 + 可见提示，不落对照
   printf 'OLD-SUITE-GEN1\n' > "$S/$SUITE"
   awk -F'\t' -v p='tests/harness_test.sh' '$1!=p' "$S/.harness/harness.lock" > "$S/.harness/harness.lock.tmp" && mv "$S/.harness/harness.lock.tmp" "$S/.harness/harness.lock"
   lock_set_ver "$S" 0.1.1
   ( cd "$S" && git add -A && git commit -qm legacy-suite ) >/dev/null
   OUTS=$(mktemp)
   bash "$ROOT/tools/install.sh" "$S" >"$OUTS" 2>&1 || { echo "  ❌ FAIL 存量迁移升级应成功 rc0：$(tail -3 "$OUTS")"; exit 1; }
-  grep -q 'OLD-SUITE-GEN1' "$S/$SUITE" || { echo "  ❌ FAIL 无基线存量套件首轮不得覆盖"; exit 1; }
-  [ -f "$S/.harness/merge/tests/harness_test.sh.new" ] || { echo "  ❌ FAIL 新版套件应落 .harness/merge/ 对照副本"; exit 1; }
-  cmp -s "$ROOT/$SUITE" "$S/.harness/merge/tests/harness_test.sh.new" || { echo "  ❌ FAIL 对照副本应为新版内容"; exit 1; }
-  grep -q '随引擎同步' "$OUTS" || { echo "  ❌ FAIL 套件迁移应输出专项说明（随引擎同步/处理副本后下轮自动）"; exit 1; }
-  grep -qE "^tests/harness_test\.sh\s[0-9]+_[0-9]+$" "$S/.harness/harness.lock" || { echo "  ❌ FAIL 首轮后标记应补登 tests 条目（新代基线）"; exit 1; }
+  cmp -s "$ROOT/$SUITE" "$S/$SUITE" || { echo "  ❌ FAIL 改过/无基线的套件应被强制同步为新版（不再每轮人工采纳）"; exit 1; }
+  [ ! -f "$S/.harness/merge/tests/harness_test.sh.new" ] || { echo "  ❌ FAIL 强制覆盖路径不得产生对照副本"; exit 1; }
+  grep -q '强制覆盖' "$OUTS" || { echo "  ❌ FAIL 本地版与新版不一致时覆盖必须可见（提示行点名 git 历史找回）"; exit 1; }
+  grep -q 'git 历史' "$OUTS" || { echo "  ❌ FAIL 强制覆盖提示应指明旧版找回途径"; exit 1; }
+  grep -qE "^tests/harness_test\.sh\s[0-9]+_[0-9]+$" "$S/.harness/harness.lock" || { echo "  ❌ FAIL 强制同步后标记应补登 tests 条目（新代基线）"; exit 1; }
   grep -q 'PROJECT OWN TEST' "$S/tests/project_custom_test.sh" || { echo "  ❌ FAIL tests/ 其余文件属用户域不得被动"; exit 1; }
 
-  # 绿3：消费者处理副本（采纳新版）后，下轮升级按未改路径自动同步（不再报套件迁移）
-  cp "$S/.harness/merge/tests/harness_test.sh.new" "$S/$SUITE"
-  rm "$S/.harness/merge/tests/harness_test.sh.new"
-  ( cd "$S" && git add -A && git commit -qm adopt-suite ) >/dev/null
+  # 绿3：强制覆盖后的下一轮升级按未改路径静默同步（无覆盖提示噪声、无对照副本残留）
+  ( cd "$S" && git add -A && git commit -qm forced ) >/dev/null
   lock_set_ver "$S" 0.1.1
   ( cd "$S" && git add -A && git commit -qm retrigger ) >/dev/null
   OUTS2=$(mktemp)
-  bash "$ROOT/tools/install.sh" "$S" >"$OUTS2" 2>&1 || { echo "  ❌ FAIL 采纳后二轮升级应成功"; exit 1; }
-  cmp -s "$ROOT/$SUITE" "$S/$SUITE" || { echo "  ❌ FAIL 处理后套件应按未改路径同步"; exit 1; }
-  grep -q 'tests/harness_test.sh → .harness/merge' "$OUTS2" && { echo "  ❌ FAIL 同步路径不应再报套件迁移对照"; exit 1; }
+  bash "$ROOT/tools/install.sh" "$S" >"$OUTS2" 2>&1 || { echo "  ❌ FAIL 强制覆盖后二轮升级应成功"; exit 1; }
+  cmp -s "$ROOT/$SUITE" "$S/$SUITE" || { echo "  ❌ FAIL 二轮套件应仍与新版一致"; exit 1; }
+  grep -q '强制覆盖' "$OUTS2" && { echo "  ❌ FAIL 套件已与新版一致时不应再报强制覆盖提示"; exit 1; }
+  [ ! -f "$S/.harness/merge/tests/harness_test.sh.new" ] || { echo "  ❌ FAIL 二轮仍不得产生套件对照副本"; exit 1; }
 
   # 绿4：同步后消费者仓套件可跑（自跳过契约不破：套件能装进临时仓并 exit 0——重量验证由 T36 绿格承担，此处钉新代套件可执行入口存在）
   [ -s "$S/$SUITE" ] && bash -n "$S/$SUITE" || { echo "  ❌ FAIL 同步后套件应完整可解析"; exit 1; }
 
   rm -f "$OUTS" "$OUTS2"
   rm -r "$S"
-  echo "  ✅ PASS suite-engine-domain（首装入册/存量迁移对照/处理后自动同步/用户文件隔离）"
+  echo "  ✅ PASS suite-engine-domain（首装入册/改过与缺条目强制覆盖/覆盖提示可见/二轮静默/用户文件隔离）"
 fi
 
 echo
