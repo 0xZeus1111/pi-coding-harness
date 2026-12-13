@@ -6,13 +6,18 @@
 #   commit message / 任务文档 / CHANGELOG（记录域，不在扫描面）。
 # 口径：只扫**本次变更新增行**（git diff vs HEAD 的 + 行；未跟踪新文件全量），存量债不误伤——
 #   存量清理走后续票，清完后本闸天然升级为全域有效。
-# 扫描域：scripts/ tests/ tools/ .pi/extensions/（代码资产）；记录域（CHANGELOG/.harness/tasks）不扫。
+# 扫描域：由 `.harness/hygiene.tsv` 声明（行格式 目录<TAB>PAT(ERE，空=引擎默认词表)<TAB>说明；
+#   行首 # 与空行忽略；目录前缀匹配含子目录；文件命中多行取行序第一个匹配行的词表；
+#   PAT 非空 = 按域完全覆写默认词表，用于剔除领域义误触词）。
+#   文件缺失或无有效域行 → 回退内置默认域（scripts/ tests/ tools/ .pi/extensions/），行为与
+#   历史硬编码逐字一致——已装机消费仓零破坏是配置面成立的前提。
+#   本文件属配置面（禁区 3 六件之一，confgate 对账）。
 # 未跟踪全量面仅模板仓自身启用（package.json name 判定）：安装器/测试沙箱拷出的机构副本
 #   未 commit 前会整批落进未跟踪域——那不是本批新增，扫了必撞存量债（消费者沙箱假红实锤）。
 #   边界：消费者仓的新建文件不在未跟踪面（tracked 文件 diff 面照常守），依赖本仓纪律 + 评审轴。
 # 豁免：行含 `hygiene-ignore` 标记的行跳过（钉这些形态的测试必须能写出违例样本，属测试资产）。
 # 已知边界：高置信字面形态才报（语义化转述如"评审结论是…"不判）——治无意渗漏，不防刻意绕路。
-# --full：扫域内全部行（存量清零后由测试钉升级为全局有效；非 git 也可跑）。
+# --full：扫域内全部行（存量清零后由测试钉升级为全局有效；非 git 也可跑），扫描域与增量同源。
 # 非 git 仓 / 无变更 → 静默 exit 0（silent 口径：输出即失败）。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,28 +25,75 @@ cd "$ROOT" || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
 PAT='评审[[:space:]]*P[0-9]|审批裁决|裁决格|见规格|规格 [ADHC][0-9]|回灌'
-DOMAIN='^(scripts/|tests/|tools/|\.pi/extensions/)'
+HYGIENE_TSV='.harness/hygiene.tsv'
+DEFAULT_DOMAINS=$'scripts/\t\ntests/\t\ntools/\t\n.pi/extensions/\t'
 SELF="scripts/hygiene.sh"
 
-added_lines() { # 输出 "file:line" 形态的候选新增行
+# DOM_ROWS：生效扫描域，每行 "目录/<TAB>PAT"（PAT 空 = 用默认词表）
+DOM_ROWS=""
+if [ -f "$HYGIENE_TSV" ]; then
+  DOM_ROWS=$(awk -F'\t' '{
+    d=$1; p=$2
+    gsub(/\r/, "", d); gsub(/\r/, "", p)                       # CRLF 行尾归一（否则域/词表静默失效）
+    gsub(/^[ \t]+|[ \t]+$/, "", d); gsub(/^[ \t]+|[ \t]+$/, "", p)
+    if (d == "" || d ~ /^#/) next
+    sub(/^\.\//, "", d)                                          # "./src/" 前缀归一（相对仓根匹配）
+    gsub(/\/+$/, "", d)                                          # 多重尾斜杠归一
+    printf "%s\t%s\n", d "/", p
+  }' "$HYGIENE_TSV" 2>/dev/null)
+fi
+[ -n "$DOM_ROWS" ] || DOM_ROWS="$DEFAULT_DOMAINS"
+
+while IFS=$'\t' read -r _d _p; do                              # 非法 ERE fail-visible（退出码 2=语法错）：
+  [ -n "$_p" ] || continue                                      #   静默零命中=配置面 typo 调瞎闸门，与禁区 3 同题
+  grep -E -- "$_p" /dev/null >/dev/null 2>&1 || [ $? -ne 2 ] || {
+    printf 'hygiene: 非法 ERE（域 %s）: %s\n' "$_d" "$_p" >&2
+    exit 1
+  }
+done <<< "$DOM_ROWS"
+
+pat_for() { # $1=文件路径 → 输出该文件的 ERE（不在任何扫描域则无输出）
+  local d p
+  while IFS=$'\t' read -r d p; do
+    [ -n "$d" ] || continue
+    case "$1" in
+      "$d"*) if [ -n "$p" ]; then printf '%s' "$p"; else printf '%s' "$PAT"; fi; return 0 ;;
+    esac
+  done <<< "$DOM_ROWS"
+}
+
+added_lines() { # 输出 "file:line" 形态的候选新增行（按所属域词表过滤）
   git rev-parse --verify HEAD >/dev/null 2>&1 || return 0   # 无 HEAD（初始提交前）：tracked 域无从 diff，跳过
-  for f in $(git diff HEAD --name-only --diff-filter=ACMR 2>/dev/null | grep -E "$DOMAIN"); do
-    git diff HEAD -U0 -- "$f" 2>/dev/null | grep '^+' | grep -v '^+++' | sed "s|^|$f:|"
+  git diff HEAD --name-only --diff-filter=ACMR 2>/dev/null | while IFS= read -r f; do
+    p="$(pat_for "$f")"
+    [ -n "$p" ] || continue
+    git diff HEAD -U0 -- "$f" 2>/dev/null | grep '^+' | grep -v '^+++' | sed "s|^|$f:|" | grep -E -- "$p" || true
   done
   is_template_repo() { grep -q '"name": *"pi-coding-harness"' package.json 2>/dev/null; }
   is_template_repo || return 0
-  for f in $(git ls-files --others --exclude-standard | grep -E "$DOMAIN"); do
+  git ls-files --others --exclude-standard | while IFS= read -r f; do
     [ "$f" = "$SELF" ] && continue   # 自排除：本脚本携带形态字面量（taskid-leak 防自噬同款）
-    grep -nE "$PAT" "$f" | sed "s|^|$f:|"
+    p="$(pat_for "$f")"
+    [ -n "$p" ] || continue
+    grep -nE -- "$p" "$f" 2>/dev/null | sed "s|^|$f:|" || true
   done
 }
 
-if [ "${1:-}" = "--full" ]; then   # 全域模式：存量清零后升级用——扫域内所有文件全部行（非仅本批新增）
-  bad=$( { find scripts tests tools .pi/extensions -type f 2>/dev/null | grep -vxF "$SELF" | while read -r f; do
-            grep -nE "$PAT" "$f" 2>/dev/null | sed "s|^|$f:|"
-          done; } | grep -v 'hygiene-ignore' || true )
+if [ "${1:-}" = "--full" ]; then   # 全域模式：存量清零后升级用——扫声明域内所有文件全部行（非仅本批新增）
+  # 域→词表解析单源 pat_for（与增量同源，重叠域 first-match-wins 语义一致）；文件集去重防双扫
+  bad=$( {
+    while IFS=$'\t' read -r d _p; do
+      [ -n "$d" ] || continue
+      dd="${d%/}"
+      [ -d "$dd" ] && find "$dd" -type f 2>/dev/null
+    done <<< "$DOM_ROWS" | sort -u | grep -vxF "$SELF" | while IFS= read -r f; do
+      p="$(pat_for "$f")"
+      [ -n "$p" ] || continue
+      grep -nE -- "$p" "$f" 2>/dev/null | sed "s|^|$f:|"
+    done
+  } | grep -v 'hygiene-ignore' || true )
 else
-  bad=$(added_lines | { grep -E "$PAT" || true; } | grep -v 'hygiene-ignore' || true)
+  bad=$(added_lines | { grep -v 'hygiene-ignore' || true; })
 fi
 if [ -n "$bad" ]; then
   printf '%s\n' "$bad"

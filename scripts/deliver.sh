@@ -62,7 +62,7 @@ if [ -f "$HC_FILE" ]; then
 else
   echo "  ✅ 无 current.md（Direct 模式或无需审批）"
 fi
-# 配置面防篡改对账（禁区 3 机械化）：五件考卷文件相对 HEAD 有改动而 current.md HC 无点名用户
+# 配置面防篡改对账（禁区 3 机械化）：六件考卷文件相对 HEAD 有改动而 current.md HC 无点名用户
 #   证据即阻塞——改考卷 = 改证据链；判定单源 scripts/confgate.sh（证据口径委托 tasklist.sh --confirm）
 bash "$ROOT/scripts/confgate.sh" || exit 1
 # 新增注释流程坐标卫生（增量扫描；存量清理另票）——命中即阻塞；追溯放 commit message/任务文档

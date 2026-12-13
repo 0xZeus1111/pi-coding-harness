@@ -1650,5 +1650,164 @@ else
   echo "  ✅ PASS suite-engine-domain（首装入册/改过与缺条目强制覆盖/覆盖提示可见/二轮静默/用户文件隔离）"
 fi
 
+echo "== T38: hygiene.tsv 配置面回退——无文件或全注释时扫描域/词表与内置默认完全一致（零破坏前提）=="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/src" "$FAKE/.harness"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"
+printf '#!/usr/bin/env bash\n' > "$FAKE/scripts/a.sh"
+printf 'x\n' > "$FAKE/src/b.sh"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 无 tsv：默认域违例拦（回退 DOMAIN 生效）
+printf '# 裁决 D1 见规格口径\n' >> "$FAKE/scripts/a.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 回退：默认域违例应拦截"; exit 1; }
+git -C "$FAKE" checkout -- scripts/a.sh
+# 无 tsv：非默认域 src/ 违例放行（回退面=历史四域，不多扫）
+printf '# 裁决 D1 见规格口径\n' >> "$FAKE/src/b.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 回退：非默认域应放行：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- src/b.sh
+# 全注释 tsv → 与无文件同语义（回退触发条件之"读后有效域行数为 0"）
+printf '# 头注释\n\n#\t带tab的注释行\n' > "$FAKE/.harness/hygiene.tsv"
+printf '# 裁决 D1 见规格口径\n' >> "$FAKE/scripts/a.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 全注释应回退并拦截默认域"; exit 1; }
+git -C "$FAKE" checkout -- scripts/a.sh
+printf '# 裁决 D1 见规格口径\n' >> "$FAKE/src/b.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 全注释回退：src 应仍放行：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- src/b.sh
+rm -f "$OUT"; rm -rf "$FAKE"
+# 模板仓自带示例面必须是全注释（本仓自扫行为经回退路径逐字不变的声明面）——模板资产格，消费者仓自跳过（T34 判例）
+if is_template_repo; then
+  [ -f "$ROOT/.harness/hygiene.tsv" ] || { echo "  ❌ FAIL 模板仓缺 .harness/hygiene.tsv 示例文件（npm files 白名单分发的载体）"; exit 1; }
+  ACTIVE=$(grep -vE '^(#|$)' "$ROOT/.harness/hygiene.tsv" || true)
+  [ -z "$ACTIVE" ] || { echo "  ❌ FAIL 模板 hygiene.tsv 必须全注释（启用词表属后续独立票）: $ACTIVE"; exit 1; }
+else
+  echo "  （非模板仓：跳过示例面自检格）"
+fi
+echo "  ✅ PASS hygiene-tsv-fallback"
+
+echo "== T39: hygiene.tsv 生效面——配置即替换默认域集（不误带），PAT 空=默认词表、非空=按域完全覆写 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/src" "$FAKE/docs" "$FAKE/.harness"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"
+printf '#!/usr/bin/env bash\n' > "$FAKE/scripts/a.sh"
+printf 'x\n' > "$FAKE/src/b.sh"
+printf 'y\n' > "$FAKE/docs/d.md"
+printf 'src/\t\t默认词表：本仓源码域\n' > "$FAKE/.harness/hygiene.tsv"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 红1：自定义域 src/ 用默认词表命中（PAT 空列=引擎默认词表）
+printf '# 实现见规格口径\n' >> "$FAKE/src/b.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 自定义域违例应拦截"; exit 1; }
+grep -q 'src/b.sh' "$OUT" || { echo "  ❌ FAIL 命中未定位到 src/b.sh"; exit 1; }
+git -C "$FAKE" checkout -- src/b.sh
+# 绿1：默认域 scripts/ 不在配置域集 → 违例放行（tsv 生效时扫描域以配置为准，默认域不误带）
+printf '# 裁决 D1 见规格口径\n' >> "$FAKE/scripts/a.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 非配置域应放行（域集被替换）：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- scripts/a.sh
+# 绿2：docs/ 配自定义 PAT（不含默认词「回灌」→默认词放行，覆写语义=替换非叠加）  # hygiene-ignore
+printf 'docs/\tTODO-FLOW\t领域词表示例\n' >> "$FAKE/.harness/hygiene.tsv"
+printf '# 数据回灌说明\n' >> "$FAKE/docs/d.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 自定义 PAT 应剔除默认词误触：$(cat "$OUT")"; exit 1; }
+# 红2：同域自定义 PAT 违例须拦
+printf '# TODO-FLOW 占位\n' >> "$FAKE/docs/d.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 自定义 PAT 违例应拦截"; exit 1; }
+grep -q 'docs/d.md' "$OUT" || { echo "  ❌ FAIL 自定义 PAT 命中未定位到 docs/d.md"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS hygiene-tsv-domains（替换域集/PAT空=默认/覆写=替换）"
+
+echo "== T40: hygiene.tsv 格式纪律——# 行与空行忽略、说明列不解析；--full 与增量扫描面同源 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/src" "$FAKE/docs" "$FAKE/.harness"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"
+printf 'x\n' > "$FAKE/src/clean.js"
+printf 'y\n' > "$FAKE/docs/note.md"
+cat > "$FAKE/.harness/hygiene.tsv" <<'TSVEOF'
+
+# 注释头
+#docs/	TODO-FLOW	被注释的域行不得生效
+src/		生效域
+TSVEOF
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 绿1：注释行声明的 docs/ 不参与匹配（# 前缀优先于内容形态）
+printf '# TODO-FLOW 在注释域\n' >> "$FAKE/docs/note.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 被注释的域行不应生效：$(cat "$OUT")"; exit 1; }
+# 红1：未注释的 src/ 行正常生效（与注释行仅差一个 #）
+printf '// 见规格 口径\n' >> "$FAKE/src/clean.js"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 有效域行应生效"; exit 1; }
+git -C "$FAKE" checkout -- src/clean.js docs/note.md
+# --full 同源：扫描面=配置目录集合（src 违例红、注释掉的 docs 违例不扫）
+printf '// 见规格 口径\n' > "$FAKE/src/legacy.js"  # hygiene-ignore
+printf '# TODO-FLOW 存量\n' > "$FAKE/docs/legacy.md"  # hygiene-ignore
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm with-violations
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) && { echo "  ❌ FAIL --full 应扫配置域存量违例"; exit 1; }
+grep -q 'src/legacy.js' "$OUT" || { echo "  ❌ FAIL --full 命中未定位到配置域文件"; exit 1; }
+grep -q 'docs/legacy.md' "$OUT" && { echo "  ❌ FAIL --full 不得扫被注释的域目录"; exit 1; }
+git -C "$FAKE" rm -q src/legacy.js && git -C "$FAKE" commit -qm cleanup
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 配置域存量清零后 --full 应绿：$(cat "$OUT")"; exit 1; }
+# 重叠域同源钉：同文件落两域行时，--full 与增量同走行序 first-match-wins（旧 --full 逐行叠加词表会多拦——两处真相回归钉）
+printf 'src/util\tTODO-INNER\t内域（行序在前）\n' > "$FAKE/.harness/hygiene.tsv"
+printf 'src/\tTODO-OUTER\t外域\n' >> "$FAKE/.harness/hygiene.tsv"
+mkdir -p "$FAKE/src/util"
+printf 'z\n' > "$FAKE/src/util/w.js" && git -C "$FAKE" add -A && git -C "$FAKE" commit -qm overlap
+printf '// TODO-OUTER 在外域词表\n' >> "$FAKE/src/util/w.js"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 重叠域增量：内域词表应优先（外域词不误拦）：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" commit -qam overlap-hit
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 重叠域 --full 应与增量同源放行（不得逐行叠加词表多拦）：$(cat "$OUT")"; exit 1; }
+printf '// TODO-INNER 命中内域词\n' >> "$FAKE/src/util/w.js"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 重叠域：内域自身词表仍须拦"; exit 1; }
+# 非法 ERE fail-visible（P3 钉）：坏词表不得静默零命中调瞎闸门
+grep 'src/util' "$FAKE/.harness/hygiene.tsv" >/dev/null
+printf 'src/bad\t(\t非法词表\n' >> "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 非法 ERE 应非零退出（fail-visible）"; exit 1; }
+grep -q '非法 ERE' "$OUT" || { echo "  ❌ FAIL 非法 ERE 报错须可定位（含域名与词表）"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS hygiene-tsv-format（注释/空行忽略 + --full 同源）"
+
+echo "== T41: confgate 第六件——hygiene.tsv 证据对账 + 装机起步件（首装分发全注释示例，用户版不被覆盖）=="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/.harness/tasks"
+cp "$ROOT/scripts/confgate.sh" "$ROOT/scripts/tasklist.sh" "$FAKE/scripts/"
+printf '# 起步示例\n' > "$FAKE/.harness/hygiene.tsv"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 红1：改 hygiene.tsv 无 HC 证据 → 阻塞且点名（第六件入账）
+printf 'src/\t\t用户自配域\n' >> "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/confgate.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL hygiene.tsv 改动无证据应阻塞"; exit 1; }
+grep -q 'hygiene.tsv' "$OUT" || { echo "  ❌ FAIL 输出未点名 hygiene.tsv"; exit 1; }
+grep -q 'CONFIG-UNAPPROVED' "$OUT" || { echo "  ❌ FAIL 缺 reason code CONFIG-UNAPPROVED"; exit 1; }
+# 绿1：勾选+用户回复+点名 → 放行
+printf '# Task\n\n# Human Confirmation\n- [x] 同意 hygiene.tsv 加域 | 用户回复：同意\n' > "$FAKE/.harness/tasks/current.md"
+( cd "$FAKE" && bash scripts/confgate.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 有证据点名应放行：$(cat "$OUT")"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE"
+if is_template_repo && [ -f "$ROOT/tools/install.sh" ]; then
+  # 首装：起步 hygiene.tsv 落地且为全注释示例（回退安全：装机当天行为与旧版逐字一致）
+  S=$(mktemp -d)
+  git -C "$S" init -q && git -C "$S" config user.email t@t && git -C "$S" config user.name t
+  echo 'keep' > "$S/README.md" && ( cd "$S" && git add -A && git commit -qm init ) >/dev/null
+  bash "$ROOT/tools/install.sh" "$S" >/dev/null || { echo "  ❌ FAIL 首装应成功"; exit 1; }
+  [ -f "$S/.harness/hygiene.tsv" ] || { echo "  ❌ FAIL 首装应分发 .harness/hygiene.tsv 起步示例"; exit 1; }
+  ACTIVE=$(grep -vE '^(#|$)' "$S/.harness/hygiene.tsv" || true)
+  [ -z "$ACTIVE" ] || { echo "  ❌ FAIL 分发件必须全注释（消费者自启用）: $ACTIVE"; exit 1; }
+  # 用户改过该文件 → 重跑安装器不覆盖（用户域纪律，同 required-files.txt 等待遇；不入引擎同步清单）
+  printf 'src/\t\t用户自配域\n' >> "$S/.harness/hygiene.tsv"
+  ( cd "$S" && git add -A && git commit -qm user-tsv ) >/dev/null
+  bash "$ROOT/tools/install.sh" "$S" >/dev/null || { echo "  ❌ FAIL 重跑安装器应成功"; exit 1; }
+  grep -q '用户自配域' "$S/.harness/hygiene.tsv" || { echo "  ❌ FAIL 用户版 hygiene.tsv 不得被覆盖"; exit 1; }
+  [ -f "$S/.harness/harness.lock" ] || { echo "  ❌ FAIL 装机标记应存在（本探针前置，防 grep 空转假绿）"; exit 1; }
+  grep -qE '^\.harness/hygiene\.tsv\s' "$S/.harness/harness.lock" && { echo "  ❌ FAIL hygiene.tsv 属用户域，不得进引擎清单"; exit 1; }
+  rm -rf "$S"
+else
+  echo "  （非模板仓或无安装器：跳过装机分发探针）"
+fi
+echo "  ✅ PASS hygiene-tsv-configface（confgate 六件 + 首装示例 + 用户版不覆盖）"
+
 echo
 echo "== 全部测试通过 =="

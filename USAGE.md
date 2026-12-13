@@ -216,7 +216,7 @@ flowchart TD
 
 **两道审批是你的，不能外包。** 审批 1 = HC 清单逐条回复（给答案，不是点"同意"）；审批 2 = 读报告、抽查、决定收不收。"通过"这个词只能你说。
 
-**`.harness/` 配置是考卷，改它要过你。** checks.tsv、required-files.txt、forbidden.txt、append-only.txt、memory.tsv 的增删改未经确认属于禁区（harness-guard 有对应拦截）。让 agent 自己改验证矩阵，等于让考生改答案。
+**`.harness/` 配置是考卷，改它要过你。** checks.tsv、required-files.txt、forbidden.txt、append-only.txt、memory.tsv、hygiene.tsv 的增删改未经确认属于禁区（harness-guard 有对应拦截，deliver 有 confgate 对账）。让 agent 自己改验证矩阵，等于让考生改答案。
 
 **agent 何时必须先问你，由风险分层决定**：文件数是信号不是规则，一个文件的 auth 改动也是高风险：
 
@@ -239,6 +239,8 @@ flowchart LR
 ### 6.2 必交文件与禁区清单
 
 required-files.txt 一行一个 glob（deliver 先做存在性检查，缺即阻塞且不浪费构建）；forbidden.txt 一行一条正则，非法正则只跳过该行并告警。
+
+hygiene.tsv 每行 `目录<TAB>PAT(ERE，空=引擎默认词表)<TAB>说明`，声明注释卫生闸扫哪些目录、按什么词表——消费仓目录结构与模板仓不同时（如源码在 src/）在这里登记，不必改引擎脚本；文件缺失或全注释时引擎回退内置默认域，行为不变。边界措辞：仓内新建（HEAD 尚无）的 hygiene.tsv 不在 confgate 对账面（同其余配置面旧例），首轮启用请人工看一眼域集。
 
 ### 6.3 防复发检测
 

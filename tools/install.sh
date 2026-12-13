@@ -193,7 +193,7 @@ copy_merge "$SRC/scripts" "$TGT/scripts"
 [ -e "$TGT/tests/harness_test.sh" ] || cp "$SRC/tests/harness_test.sh" "$TGT/tests/"
 
 # .harness 起步配置（消费者通用）
-for f in required-files.txt forbidden.txt append-only.txt diag.tsv build-step.sh architecture.md; do
+for f in required-files.txt forbidden.txt append-only.txt diag.tsv build-step.sh architecture.md hygiene.tsv; do
   [ -f "$TGT/.harness/$f" ] || cp "$SRC/.harness/$f" "$TGT/.harness/$f"
 done
 [ -f "$TGT/.harness/tasks/task-template.md" ] || cp "$SRC/.harness/tasks/task-template.md" "$TGT/.harness/tasks/"
