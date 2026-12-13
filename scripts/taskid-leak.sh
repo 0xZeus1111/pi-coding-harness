@@ -3,13 +3,16 @@
 #
 # 编号注册表：.harness/tasks/**/*.md 标题行「首 token」编号（`^#+ <ID>`，含至少一个数字；
 #   裸 P0–P3 为通用严重度词汇内置跳过）。propose 侧契约：任务编号必须写成标题首 token。
-#   已知覆盖边界（§5.3 同步声明，评审轴人工兜底）：非首 token 编号、AC/HC 条目号、
-#   字母直拼 camelCase（TaskS4Handler）不进检测；边界拼接（S4FastForward）已覆盖。
+# 已知覆盖边界（§5.3 同步声明，评审轴人工兜底）：非首 token 编号、AC/HC 条目号、
+#   字母直拼 camelCase（TaskS4Handler）不进检测；边界拼接（S4FastForward）已覆盖；
+#   短编号（归一化 core ≤2）仅大写注册形——小写短形记号歧义高于检出收益，人工判据兜。
 # 精判形态（整行词边界匹配，大小写敏感；先判后截断，防截断处造出假边界）：
 #   大写原形（注释前缀）+ 去分隔小写形（snake/文件名）+ `[非字母数字]ID[A-Z]` 拼接形。
 #   core 形不用 -i：否则 s4 类短形误配十六进制/URL（结构性假红）。
 # 扫描域：git tracked + untracked（不含 gitignored），排除任务文档域(.harness)/规则域(.pi)/
-#   模板元文件(CHANGELOG/LICENSE/.gitignore)/构建与运行产物；本脚本自身排除（防自噬）。
+#   模板元文件(CHANGELOG/LICENSE/.gitignore)/构建与运行产物；本脚本自身与 tests/harness_test.sh
+#   排除（均为引擎件：前者携带形态字面量防自噬，后者拼接形夹具串属不可改的自测资产，
+#   套件随引擎强制同步消费者无从改名——排除面精确到单文件，同形他文件照常红）。
 #   路径取用强制 core.quotePath=false：CI runner 默认 true 会把非 ASCII 路径输出为带引号
 #   八进制转义串，使排除前缀与命中匹配双双失配（本地绿/CI 红的跨环境误报根因）；
 #   确定性不依赖运行者 git 配置。
@@ -25,7 +28,7 @@ ALLOW=".harness/taskid-allow.txt"
 [ -d "$TASKS" ] || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
-EXCLUDE='^(\.harness/|\.pi/|\.github/|scripts/taskid-leak\.sh$|assets/|node_modules/|target/|dist/|build/|vendor/|logs/|\.wiki/)|^(CHANGELOG|LICENSE|\.gitignore)'
+EXCLUDE='^(\.harness/|\.pi/|\.github/|scripts/taskid-leak\.sh$|tests/harness_test\.sh$|assets/|node_modules/|target/|dist/|build/|vendor/|logs/|\.wiki/)|^(CHANGELOG|LICENSE|\.gitignore)'
 
 ids=$(grep -rh --include='*.md' -oE '^#{1,6}[[:space:]]+[A-Z][A-Za-z0-9-]*[0-9][A-Za-z0-9-]*' "$TASKS" 2>/dev/null \
   | sed -E 's/^#+[[:space:]]+//' | grep -vxE 'P[0-3]' | sort -u)
@@ -54,7 +57,14 @@ rc=0
 for id in $ids; do
   core=$(printf '%s' "$id" | tr 'A-Z' 'a-z' | sed 's/[-_ ]//g')
   [ -n "$core" ] || core="$id"
-  pat="(^|[^[:alnum:]])(${id}|${core})([^[:alnum:]]|$)"
+  # 短编号降级：归一化 core ≤2 字符（R1/T0 类）时小写形与数学/协议记号在词法上不可区分
+  # （消费仓 r0/r1/t0 实测误报族），只按大写注册形精判；多字符形（XR7/T-UP1）小写 core 不回归。
+  # 覆盖边界同步声明于 architecture.md §5.3：短编号的 snake/文件名小写残留由人工判据+评审轴兜。
+  if [ "${#core}" -le 2 ]; then
+    pat="(^|[^[:alnum:]])(${id})([^[:alnum:]]|$)"
+  else
+    pat="(^|[^[:alnum:]])(${id}|${core})([^[:alnum:]]|$)"
+  fi
   name_hits=$(printf '%s\n' "$name_cand" | grep -E "$pat" | sed "s|^|FILE${TAB}|" | head -6)
   body_hits=$(printf '%s\n' "$cand" | tr '\n' '\0' | xargs -0 grep -IHnE "$pat" 2>/dev/null \
     | sed "s|^|BODY${TAB}|" | sort -u | head -6)

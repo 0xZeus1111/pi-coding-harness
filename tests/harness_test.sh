@@ -1677,11 +1677,12 @@ printf '# 裁决 D1 见规格口径\n' >> "$FAKE/src/b.sh"  # hygiene-ignore
 ( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 全注释回退：src 应仍放行：$(cat "$OUT")"; exit 1; }
 git -C "$FAKE" checkout -- src/b.sh
 rm -f "$OUT"; rm -rf "$FAKE"
-# 模板仓自带示例面必须是全注释（本仓自扫行为经回退路径逐字不变的声明面）——模板资产格，消费者仓自跳过（T34 判例）
+# 模板仓自带示例面：只允许启用 `*` 词表行、不得有域行（本仓自扫域仍走回退语义，零破坏）——模板资产格，消费者仓自跳过（T34 判例）
 if is_template_repo; then
-  [ -f "$ROOT/.harness/hygiene.tsv" ] || { echo "  ❌ FAIL 模板仓缺 .harness/hygiene.tsv 示例文件（npm files 白名单分发的载体）"; exit 1; }
+  [ -f "$ROOT/.harness/hygiene.tsv" ] || { echo "  ❌ FAIL 模板仓缺 .harness/hygiene.tsv（配置分发载体）"; exit 1; }
   ACTIVE=$(grep -vE '^(#|$)' "$ROOT/.harness/hygiene.tsv" || true)
-  [ -z "$ACTIVE" ] || { echo "  ❌ FAIL 模板 hygiene.tsv 必须全注释（启用词表属后续独立票）: $ACTIVE"; exit 1; }
+  printf '%s' "$ACTIVE" | grep -qE '^\*' || { echo "  ❌ FAIL 模板 hygiene.tsv 应启用星号(*)词表行（加词零发版的本仓自证）: [$ACTIVE]"; exit 1; }
+  printf '%s' "$ACTIVE" | grep -vE '^\*' | grep -q . && { echo "  ❌ FAIL 模板 hygiene.tsv 不得启用域行（域启用属后续独立票）: $ACTIVE"; exit 1; }
 else
   echo "  （非模板仓：跳过示例面自检格）"
 fi
@@ -1794,8 +1795,9 @@ if is_template_repo && [ -f "$ROOT/tools/install.sh" ]; then
   echo 'keep' > "$S/README.md" && ( cd "$S" && git add -A && git commit -qm init ) >/dev/null
   bash "$ROOT/tools/install.sh" "$S" >/dev/null || { echo "  ❌ FAIL 首装应成功"; exit 1; }
   [ -f "$S/.harness/hygiene.tsv" ] || { echo "  ❌ FAIL 首装应分发 .harness/hygiene.tsv 起步示例"; exit 1; }
+  # 分发件：不得携域行（域启用属消费者自主），词表行为模板默认副本（与内置同源=行为零变化）
   ACTIVE=$(grep -vE '^(#|$)' "$S/.harness/hygiene.tsv" || true)
-  [ -z "$ACTIVE" ] || { echo "  ❌ FAIL 分发件必须全注释（消费者自启用）: $ACTIVE"; exit 1; }
+  printf '%s' "$ACTIVE" | grep -vE '^\*' | grep -q . && { echo "  ❌ FAIL 分发件不得含启用域行: $ACTIVE"; exit 1; }
   # 用户改过该文件 → 重跑安装器不覆盖（用户域纪律，同 required-files.txt 等待遇；不入引擎同步清单）
   printf 'src/\t\t用户自配域\n' >> "$S/.harness/hygiene.tsv"
   ( cd "$S" && git add -A && git commit -qm user-tsv ) >/dev/null
@@ -1862,6 +1864,124 @@ else
 fi
 rm -f "$OUT"; rm -rf "$FAKE"
 echo "  ✅ PASS hygiene-config-fail-visible（缺目录/无TAB/非法ERE三形态 + 多错报全 + 回退免检 + deliver 分支）"
+
+echo "== T43: hygiene 星号(*)默认词表行——域行空 PAT 继承、无域行时回退域继承、覆写内置、非法 ERE 同受校验 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/src" "$FAKE/.harness"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"
+printf '#!/usr/bin/env bash\n' > "$FAKE/scripts/a.sh"
+printf 'x\n' > "$FAKE/src/b.sh"
+# 形态1：* 词表 + 空 PAT 域行 → 域行继承 *，且对内置为覆写（旧词不再拦）
+printf '*\tTODO-STAR\t本仓词表\nsrc/\t\t继承星号行\n' > "$FAKE/.harness/hygiene.tsv"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+printf '// TODO-STAR 占位\n' >> "$FAKE/src/b.sh"
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 域行应继承星号词表"; exit 1; }
+grep -q 'src/b.sh' "$OUT" || { echo "  ❌ FAIL 继承命中未定位文件"; exit 1; }
+git -C "$FAKE" checkout -- src/b.sh
+printf '// 见规格 旧内置词不在本仓词表\n' >> "$FAKE/src/b.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 星号行对内置为覆写非叠加：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- src/b.sh
+# 形态2：仅 * 行无域行 → 回退域（默认四域）也继承星号词表
+printf '*\tTODO-STAR\t本仓词表\n' > "$FAKE/.harness/hygiene.tsv"
+printf '# TODO-STAR 注释\n' >> "$FAKE/scripts/a.sh"
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 无域行时回退域应继承星号词表"; exit 1; }
+grep -q 'scripts/a.sh' "$OUT" || { echo "  ❌ FAIL 回退域继承命中未定位文件"; exit 1; }
+git -C "$FAKE" checkout -- scripts/a.sh
+# 形态3：* 行非法 ERE 同受配置校验（复用既有通道，不新增码）
+printf '*\t(\t非法词表\n' > "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 星号行非法 ERE 应非零"; exit 1; }
+grep -q 'E_HYGIENE_CONFIG' "$OUT" || { echo "  ❌ FAIL 星号行校验未走 E_HYGIENE_CONFIG 通道"; exit 1; }
+# 形态4：无 * 行时空 PAT 域行仍回退引擎内置（既有契约不回归）
+printf 'src/\t\t无星号行\n' > "$FAKE/.harness/hygiene.tsv"
+printf '// 见规格 应回退内置\n' >> "$FAKE/src/b.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 无星号行时域行应回退内置词表"; exit 1; }
+git -C "$FAKE" checkout -- src/b.sh
+# 钉自排除面：tracked diff 平面上 hygiene.sh 自身携带形态字面量（改词表行）不得自噬（untracked 面既有口径延伸到 diff 面）
+rm -f "$FAKE/.harness/hygiene.tsv"   # 回到默认域集（含 scripts/），使本钉非平凡：无自排除则必红
+printf '# 本脚本词表含 回灌 形态字面量\n' >> "$FAKE/scripts/hygiene.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 自改词表行不得自噬：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- scripts/hygiene.sh
+# 单源对账钉（不变式 5）：模板 tsv 星号行词表 == 引擎内置 PAT，两处漂移即红
+STAR=$(grep -E '^\*\t' "$ROOT/.harness/hygiene.tsv" | head -1 | cut -f2)
+BUILTIN=$(grep -E "^PAT='" "$ROOT/scripts/hygiene.sh" | sed "s/^PAT='//; s/'$//")
+[ -n "$STAR" ] && [ "$STAR" = "$BUILTIN" ] || { echo "  ❌ FAIL 模板星号行与引擎内置词表漂移：[$STAR] vs [$BUILTIN]"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS hygiene-star-pattern（继承链 域>* >内置 / 覆写非叠加 / 配置校验复用 / 单源对账）"
+
+echo "== T44: hygiene 内置词表形态收编——规格前缀双字母/非 A-D-H-C 字母类决策号不再从缝里漏 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"
+printf '#!/usr/bin/env bash\n' > "$FAKE/scripts/a.sh"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 红：双字母 AC 前缀与非四字母类决策号（旧单字母位词表的实测漏网形）
+printf '# 口径见下 规格 AC5 同款\n' >> "$FAKE/scripts/a.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 规格 AC5 形应收编拦截"; exit 1; }  # hygiene-ignore
+git -C "$FAKE" checkout -- scripts/a.sh
+printf '# 裁决格对齐 规格 B0 同款\n' >> "$FAKE/scripts/a.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 规格 B0 形应收编拦截"; exit 1; }  # hygiene-ignore
+git -C "$FAKE" checkout -- scripts/a.sh
+# 绿：非编号形态不得误伤（字母连拼/纯说明词/无空格粘连）
+printf '# 规格 ABC123 不是编号引用\n' >> "$FAKE/scripts/a.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 三字母连拼不得误判：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- scripts/a.sh
+printf '# 本函数按规格说明处理边界\n' >> "$FAKE/scripts/a.sh"
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 领域词「规格说明」不得误判：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- scripts/a.sh
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS hygiene-pat-widening（双字母/非四字母类收编 + 连拼与领域词双绿）"
+
+echo "== T45: taskid-leak 短编号降级——归一化 core ≤2 字符仅按大写注册形精判，多字符形不回归 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/src" "$FAKE/.harness/tasks"
+cp "$ROOT/scripts/taskid-leak.sh" "$FAKE/scripts/"
+printf '## R1 短编号任务\n\n## XR7 三字符编号任务\n' > "$FAKE/.harness/tasks/ROADMAP.md"
+printf 'fn main() {}\n' > "$FAKE/src/main.rs"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 绿：两字符编号的小写数学/协议记号整词不再误判（消费仓 ~26 处误报族的根因）
+printf 'let r1 = load(); let t0 = now(); let r10 = 5;\n' >> "$FAKE/src/main.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 短编号小写形应放行：$(cat "$OUT")"; exit 1; }
+# 红：大写注册形仍拦（降级只收形态不放宽正主）
+printf '// R1 完成后接线\n' >> "$FAKE/src/main.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 短编号大写原形应拦截"; exit 1; }
+grep -q 'main.rs' "$OUT" || { echo "  ❌ FAIL 大写原形命中未定位文件"; exit 1; }
+git -C "$FAKE" checkout -- src/main.rs
+printf 'let v = R100 + 1;\n' >> "$FAKE/src/main.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 大写短编号纯数字延续（R100 型）不得误判：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- src/main.rs
+# 绿：多字符编号（core≥3）小写形照常拦截——既有能力不回归（T32 xr7 夹具同源）
+printf 'fn xr7_helper() {}\n' >> "$FAKE/src/main.rs"
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 三字符 core 小写形应照常拦截"; exit 1; }
+git -C "$FAKE" checkout -- src/main.rs
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS taskid-short-id-cooldown（≤2 字符仅大写正主 / 纯数字延续不误伤 / 多字符不回归）"
+
+echo "== T46: taskid-leak 引擎套件自排除——拼接形夹具在消费者仓不再不可改地报红，排除面精确到单文件 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/src" "$FAKE/tests" "$FAKE/.harness/tasks"
+cp "$ROOT/scripts/taskid-leak.sh" "$FAKE/scripts/"
+printf '## S4 拼接形样本任务\n' > "$FAKE/.harness/tasks/ROADMAP.md"
+printf '# 套件自身携带违例样本夹具 S4FastForward 属测试资产\n' > "$FAKE/tests/harness_test.sh"
+printf 'x\n' > "$FAKE/src/other.rs"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 绿：套件引擎件强制同步不可改——其夹具串不得在消费仓永红阻断收口（与脚本 SELF 自排除同构）
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 套件夹具应被排除：$(cat "$OUT")"; exit 1; }
+# 红：同形出现在其他文件照常拦（排除面精确到单文件，不是目录）
+printf '// 实现见 S4FastForward 模式\n' >> "$FAKE/src/other.rs"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/taskid-leak.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 非套件文件同形应拦截"; exit 1; }
+grep -q 'src/other.rs' "$OUT" || { echo "  ❌ FAIL 同形拦截未定位文件"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS taskid-suite-selfexclude（夹具串套件零命中 / 同形他文件仍红）"
 
 echo
 echo "== 全部测试通过 =="
