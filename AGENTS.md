@@ -71,7 +71,7 @@
 
 ## 禁区（反向，未经用户确认禁止）
 
-1. **高风险破坏性动作**：`rm -rf` / `git push --force` / `git reset --hard` / 部署生产 / 修改 secrets / DB `DROP`/`DELETE`；且高风险面（权限/密钥/DB/生产）动手前先说明影响面与回滚方案。harness-guard 扩展 deny + `.harness/forbidden.txt` 双重兜底。
+1. **高风险破坏性动作**：`rm -rf` / `git push --force` / `git reset --hard` / `git checkout <path>` 与 `git restore <path>`（对未提交工作等效局部 hard reset，跨仓三次复发实锤：撤销探针/临时改动禁用 git 系还原——改什么用同源精确文本回什么）/ 部署生产 / 修改 secrets / DB `DROP`/`DELETE`；且高风险面（权限/密钥/DB/生产）动手前先说明影响面与回滚方案。harness-guard 扩展 deny + `.harness/forbidden.txt` 双重兜底。
 2. **禁止删除失败测试绕开闸门；禁止修改测试以适配坏实现**。
 3. **禁止静默修改 `.harness/` 配置**：`checks.tsv` / `required-files.txt` / `forbidden.txt` / `append-only.txt` / `memory.tsv` / `hygiene.tsv` 的增删改，是把验证矩阵/禁区/TDD 闸门/防复发防线/卫生扫描面调成看不见违规——**必须经用户确认**。改 checks.tsv 让闸门放行 = 改证据链，等同作弊。机械闸门：deliver 配置面对账（`scripts/confgate.sh`）——六件文件相对 HEAD 有改动而 current.md HC 节无「勾选+用户回复+点名该文件」证据即阻塞交付（拦无意非安全边界，bash 直改仍只靠本禁区软约束兜底）。
 4. **禁止需求级缺陷在 apply 内偷偷修**：你以为在"修 bug"，实际在"改需求"——唯一正确做法：停下来、打回去、重新走 propose。
