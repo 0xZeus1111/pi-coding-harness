@@ -9,15 +9,24 @@
 #   --audit [FILE]  判定模式（deliver 1/6 与 harness-guard HC-GATE 调用）：
 #     输出 pending=<未勾数> / noreply=<无证据数> / 逐条违规原行；
 #     exit 0=审批完整，exit 1=审批未完成（fail-visible 由调用方呈报文案）；无文件=pending=0/noreply=0/exit 0
+#   --confirm <needle> [FILE]  点名证据判定模式（confgate.sh 调用）：HC 节内存在
+#     已勾选 + 证据齐全（同 audit 口径）且含 needle 字串的条目 → exit 0；否则/无文件 → exit 1（fail-closed）
 #   判定边界：未勾行匹配 `^- \[ \]` 不要求行内空格（畸形行 `- [ ]x` 同样计入，展示与判定同一口径，
 #     闸门不被排版空格放松）
 set -u
 AUDIT=0
 if [ "${1:-}" = "--audit" ]; then AUDIT=1; shift; fi
+CONFIRM=""
+if [ "${1:-}" = "--confirm" ]; then
+  CONFIRM="${2:-}"
+  [ -n "$CONFIRM" ] || { echo "用法: tasklist.sh --confirm <needle> [FILE]（needle 必填，fail-closed 不降级）" >&2; exit 2; }
+  shift 2
+fi
 FILE="${1:-.harness/tasks/current.md}"
 MAX="${TASKLIST_MAX:-12}"
 LINE_MAX="${TASKLIST_LINE_MAX:-120}"
 if [ ! -f "$FILE" ]; then
+  [ -n "$CONFIRM" ] && exit 1   # 点名证据判定 fail-closed：无审批链即无证据
   if [ "$AUDIT" -eq 1 ]; then printf 'pending=0\nnoreply=0\n'; exit 0; fi
   exit 0
 fi
@@ -28,6 +37,7 @@ shown=0
 buf=""
 norep=""
 inHC=0
+conf_ok=0
 
 emit() {  # 单条过长截断（注入长度有界）
   local l="$1"
@@ -64,11 +74,19 @@ while IFS= read -r line || [ -n "$line" ]; do
           nNo=$((nNo + 1))
           if [ "$AUDIT" -eq 1 ]; then norep="${norep}${line}
 "; else emit "$line"; fi
+        elif [ -n "$CONFIRM" ]; then
+          # 点名证据：证据齐全的 HC 勾选行含 needle（字面子串匹配非正则，防病态 needle 注入判定面）
+          case "$line" in
+            *"$CONFIRM"*) conf_ok=1 ;;
+          esac
         fi
       fi ;;
   esac
 done < "$FILE"
 
+if [ -n "$CONFIRM" ]; then
+  if [ "$conf_ok" -eq 1 ]; then exit 0; else exit 1; fi
+fi
 if [ "$AUDIT" -eq 1 ]; then
   printf 'pending=%s\nnoreply=%s\n' "$nUn" "$nNo"
   printf '%s' "$norep"
