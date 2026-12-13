@@ -37,7 +37,7 @@ engine_files() {
     [ -d .pi/extensions ] && find .pi/extensions -type f -name 'harness-*.ts'
     [ -d .pi/skills ] && find .pi/skills -type f -not -name '.*'
     [ -d .pi/agents ] && find .pi/agents -type f -not -name '.*'
-    for f in .harness/tasks/task-template.md USAGE.md docs/harness-design.md; do
+    for f in .harness/tasks/task-template.md USAGE.md docs/harness-design.md tests/harness_test.sh; do
       [ -f "$f" ] && echo "$f"
     done
   ) | sort
@@ -124,7 +124,7 @@ engine_sync() {
 
 if [ "$MODE" = upgrade ] && { [ "$LOCK_VER" != "$PKG_VER" ] || [ "$ADOPTED" = 1 ]; }; then
   # 工作区硬判：机制域任何未提交变更（含未跟踪新增与上轮对照副本）= 中止，不自动 commit/stash，不留半升级
-  if [ -n "$(git -C "$TGT" status --porcelain -- scripts .pi USAGE.md docs/harness-design.md .harness/tasks/task-template.md .harness/harness.lock .harness/merge)" ]; then
+  if [ -n "$(git -C "$TGT" status --porcelain -- scripts .pi USAGE.md docs/harness-design.md .harness/tasks/task-template.md tests/harness_test.sh .harness/harness.lock .harness/merge)" ]; then
     echo "❌ 机制文件域存在未提交变更（E_DIRTY_TREE）——升级中止。请先自行提交/暂存这些路径后重跑（harness 不代做 commit/stash）" >&2
     exit 1
   fi
@@ -135,9 +135,14 @@ if [ "$MODE" = upgrade ] && { [ "$LOCK_VER" != "$PKG_VER" ] || [ "$ADOPTED" = 1 
   engine_sync
   echo "  ⇧ 同步 ${SYNC_N} 个未改引擎文件 · ↧ 补装 ${NEW_N} 个缺失文件"
   if [ "$KEEP_N" -gt 0 ]; then
-    echo "  ⚠️ ${KEEP_N} 个引擎文件已被改动，未覆盖，新版落对照副本："
+    echo "  ⚠️ ${KEEP_N} 个引擎文件已被改动或无基线，未覆盖，新版落对照副本："
     while IFS= read -r rel; do
-      [ -n "$rel" ] && echo "     - $rel → .harness/merge/${rel}.new（人工合并后删除副本）"
+      [ -n "$rel" ] || continue
+      echo "     - $rel → .harness/merge/${rel}.new（人工合并后删除副本）"
+      if [ "$rel" = tests/harness_test.sh ]; then
+        echo "       ℹ️ 验收套件已改随引擎同步：本文件无基线指纹（旧装机形态）或已被裁剪——"
+        echo "          未裁剪直接采纳副本（覆盖同名文件后删除副本），下轮升级起自动同步"
+      fi
     done <<EOF
 $MERGE_LIST
 EOF
@@ -157,6 +162,8 @@ copy_merge() {
 mkdir -p "$TGT/.pi" "$TGT/scripts" "$TGT/tests" "$TGT/.harness/tasks"
 copy_merge "$SRC/.pi" "$TGT/.pi"
 copy_merge "$SRC/scripts" "$TGT/scripts"
+# 验收套件属引擎域（升级随引擎同步，消除新引擎+旧套件代差）：首装经此行直装；
+# 升级经三态判定（未改同步/无基线或改过落对照副本）；tests/ 其余文件仍用户域不动
 [ -e "$TGT/tests/harness_test.sh" ] || cp "$SRC/tests/harness_test.sh" "$TGT/tests/"
 
 # .harness 起步配置（消费者通用）
@@ -181,9 +188,10 @@ else
 fi
 
 # 起步考卷：与模板自检矩阵有意不同——
-#   消费者 README.md 不扫（模板残留检查针对模板文档）；harness-test 注释（套件断言模板资产，
-#   裁剪后再启用）；syntax-ts 只扫 harness-*.ts（不拿消费者自加扩展的开箱红）；
-#   memory 从空开始（本仓 9 条坑是本仓历史，消费者的坑由"记坑"自己长出来）。
+#   消费者 README.md 不扫（模板残留检查针对模板文档）；harness-test 默认启用（套件模板专属格
+#   自跳过，消费者仓可直接全绿；项目自有测试写 tests/<项目>_test.sh，引擎同步永不触碰）；
+#   syntax-ts 只扫 harness-*.ts（不拿消费者自加扩展的开箱红）；
+#   memory 从空开始（本仓坑是本仓历史，消费者的坑由"记坑"自己长出来）。
 if [ ! -f "$TGT/.harness/checks.tsv" ]; then
   printf '%s\n' \
 '# 验证矩阵 —— 每行：检查名<TAB>验证命令[<TAB>mode]（退出码 0 = 通过）' \
@@ -208,7 +216,8 @@ if [ ! -f "$TGT/.harness/checks.tsv" ]; then
 '# go-test	go test ./...' \
 '# lint	npm run lint' \
 '# fmt	gofmt -l .	silent' \
-'# harness-test	bash tests/harness_test.sh	cache   # 套件断言含模板资产，裁剪后启用' \
+'# harness-test：默认启用——套件随引擎同步，模板专属格在消费者仓自跳过；项目自有测试另写 tests/*.sh' \
+'harness-test	bash tests/harness_test.sh	cache' \
 > "$TGT/.harness/checks.tsv"
 fi
 [ -f "$TGT/.harness/memory.tsv" ] || : > "$TGT/.harness/memory.tsv"
@@ -242,14 +251,28 @@ case "$MODE" in
       write_lock template
       echo "  ✅ 升级完成：$LOCK_VER → ${PKG_VER}（装机标记已刷新）"
     else
-      # 同版本且非采纳态：已是最新——缺失文件已由白名单合拷补齐；有补装则重算全量指纹基线，无则零改动（幂等）
-      added=0
+      # 同版本且非采纳态：缺失文件由白名单合拷补齐；标记缺条目时——目标已有该文件的
+      # 按"无基线"投对照副本（禁止静默记基线虚报补装），其余重算全量指纹基线；都无则零改动（幂等）
+      added=0; nomig=""
       while IFS= read -r rel; do
-        awk -v p="$rel" '$1==p{f=1} END{exit !f}' "$LOCK" || added=1
+        if ! awk -v p="$rel" '$1==p{f=1} END{exit !f}' "$LOCK"; then
+          added=1
+          if [ -e "$TGT/$rel" ]; then
+            mkdir -p "$TGT/.harness/merge/$(dirname "$rel")"
+            cp "$SRC/$rel" "$TGT/.harness/merge/$rel.new"
+            nomig="$nomig $rel"
+          fi
+        fi
       done < <(engine_files)
       if [ "$added" = 1 ]; then
         write_lock template
-        echo "  ℹ️ 已是最新（${PKG_VER}）：本次补装了缺失文件，已重算全量指纹基线"
+        echo "  ℹ️ 已是最新（${PKG_VER}）：已补装缺失文件/为标记缺条目文件投递对照副本，并重算指纹基线"
+        if [ -n "$nomig" ]; then
+          echo "     - 无基线条目（旧标记形态）：$nomig → .harness/merge/ 对照副本"
+          case "$nomig" in *tests/harness_test.sh*)
+            echo "       ℹ️ 验收套件已改随引擎同步：采纳副本（覆盖同名文件后删除）或手工合并后下轮起自动；仅删副本不采纳则每轮持续提示" ;;
+          esac
+        fi
       else
         echo "  ✅ 已是最新（${PKG_VER}）：未做任何改动（重跑幂等；如需重建标记请删除 $LOCK 后重跑）"
       fi
