@@ -4,7 +4,35 @@
 # cache 前提约定（真仓 checks.tsv 把本套件标了 mode=cache）：新增用例禁止引入对 gitignored
 #   输入的行为依赖——缓存键只覆盖 git 可见内容，漏依赖 = 假绿方向。
 set -eu
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# 套件文件绝对路径锚点：沙箱 cd 后 cwd 变 ${T}，过滤子代理再调用必须按原始文件解析（相对路径会落空）
+SUITE_SELF="${HARNESS_SUITE:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")}"
+
+# 契约：组边界=组头行 ^echo "== T<号> 到下一组头前；首组前序言恒执行（全局函数/沙箱定义跨组共用）；
+# 组级过滤（HARNESS_TEST_GROUPS=ERE，匹配组号 T<number>，整号精确）：置值时只提取「序言 + 匹配组」另跑。
+# 动机：装机探针在消费者仓形态重跑全套件，嵌套自递归占套件墙钟近半（实测 2026-12-13：单组 48s / 全套 101s）；
+# 探针只需钉扫描域判定组，无需重跑全套——执行面收窄，断言语义不变。
+# 契约：组边界=组头行 ^echo "== T<号> 到下一组头前；首组前 preamble 恒执行（全局函数/沙箱定义跨组共用）；
+# 零命中=非零退出 + 点名（防组号打错假绿）；退出码=过滤脚本退出码；子进程守卫 HARNESS_GROUPS_CHILD
+# 防提取脚本再提取；无过滤时引擎自身仍串行全量（原语义不变，T48 钉机制本身）。
+if [ -z "${HARNESS_GROUPS_CHILD:-}" ] && [ -n "${HARNESS_TEST_GROUPS:-}" ]; then
+  GCHUNK=$(awk -v re="$HARNESS_TEST_GROUPS" '
+    /^echo "== T[0-9]+/ { n=$0; sub(/^echo "== T/,"",n); sub(/[^0-9].*/,"",n); cur=(n ~ "^("re")$"); seen=1 }
+    cur || !seen { print }
+  ' "${BASH_SOURCE[0]}")
+  GN=$(printf '%s\n' "$GCHUNK" | grep -cE '^echo "== T[0-9]+' || true)
+  if [ "${GN:-0}" -eq 0 ]; then
+    echo "❌ HARNESS_TEST_GROUPS='${HARNESS_TEST_GROUPS}' 未命中任何组（组号打错？）——零命中 fatal，不放行假绿" >&2
+    exit 1
+  fi
+  GF=$(mktemp)
+  printf '%s\n' "$GCHUNK" > "$GF"
+  grc=0
+  HARNESS_GROUPS_CHILD=1 HARNESS_ROOT="$ROOT" HARNESS_SUITE="$SUITE_SELF" bash "$GF" || grc=$?
+  rm -f "$GF"
+  exit "$grc"
+fi
+
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
@@ -1570,7 +1598,10 @@ else
   # 语言中立探针：消费者在 scripts/ 放自有语言脚本属正当（装机标记未登记该文件），
   # 引擎套件不得全量扫目录假红拦死收口——本格必须在插脚本后仍 exit 0
   printf '%s\n' '#!/bin/sh' 'cargo nextest run' > "$E/scripts/user_lang_helper.sh"
-  ( cd "$E" && bash tests/harness_test.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 消费者仓 scripts/ 含语言字样用户脚本时套件应仍 exit 0（引擎件定向判定）"; exit 1; }
+  # 执行面收窄：断言对象是套件扫描域判定——全套件唯一以 $ROOT/scripts/*.sh 目录面为输入的判定在语言中立组
+  #（锁清单定向 vs glob 全扫假红）；嵌套全量重跑只是对其余无关组的冗余保险，实测占本组墙钟一半（见组过滤块注释）。
+  # 附带最小冒烟组验证装机后套件在新仓形态可独立运行；过滤机制本身另组钉死。
+  ( cd "$E" && HARNESS_TEST_GROUPS='1|17' bash tests/harness_test.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 消费者仓 scripts/ 含语言字样用户脚本时套件应仍 exit 0（引擎件定向判定）"; exit 1; }
   rm -f "$E/scripts/user_lang_helper.sh"
 
   rm -f "$OUT" "$OUTD" "$OUTM" "$OUTG" "$OUTI" "$OUTL" "$OUTE" "$OUTX"
@@ -2046,6 +2077,34 @@ grep -q 'CHANGELOG' "$OUT" && { echo "  ❌ FAIL 记录域 CHANGELOG 不应入�
 ( cd "$FAKE" && git checkout -- TOP.md; bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL TOP.md 回滚后仓根应仅剩记录件零命中：$(cat "$OUT")"; exit 1; }
 rm -f "$OUT"; rm -rf "$FAKE"
 echo "  ✅ PASS hygiene-root-domain（仓根顶层域非递归 / ./ 与 . 同义 / --full 同语义 / 零破坏回退 / 验收形内置收编）"
+
+echo "== T48: 组级过滤 HARNESS_TEST_GROUPS——探针执行面收窄机制（子集提取/整号匹配/零命中 fatal/退出码传播）=="
+# 背景：装机探针在消费者仓形态重跑全套件，嵌套自递归占套件墙钟近半（实测 2026-12-13：
+# 单组 48s / 全套 101s）。过滤机制让外层探针只重跑关心的组而不丢断言语义；本格钉机制本身：
+# 只执行匹配组、整号匹配（1 不误带 10+）、号打错零命中 fatal（防过滤器打错假绿）、
+# 失败组退出码穿过滤层传播、子进程守卫防提取脚本再提取。
+SELF48="$SUITE_SELF"   # 经沙箱 cd/过滤子进程两种语境下均锚定原始套件文件
+OUT48=$(mktemp)
+# 子集执行（注：组间存在沙箱状态衔接，合法过滤集须自洽——本探针用前缀组形；T36 装机探针同理 1|17）
+env -u HARNESS_GROUPS_CHILD HARNESS_TEST_GROUPS='1|2' bash "$SELF48" >"$OUT48" 2>&1 || { echo "  ❌ FAIL 过滤子集执行应 exit 0：$(tail -3 "$OUT48")"; exit 1; }
+grep -q '^== T2' "$OUT48" || { echo "  ❌ FAIL 匹配组应被执行"; exit 1; }
+grep -q '^== T3' "$OUT48" && { echo "  ❌ FAIL 非匹配组不应被执行"; exit 1; }
+grep -q '^== T48' "$OUT48" && { echo "  ❌ FAIL 本组不应被任何过滤拉入（自递归即死环）"; exit 1; }
+grep -q '全部测试通过' "$OUT48" && { echo "  ❌ FAIL 过滤模式不得打出全量总结行"; exit 1; }
+# 整号匹配：'1' 只命中 T1，不得前缀误带 T10–T19（探针集失控的根因）
+env -u HARNESS_GROUPS_CHILD HARNESS_TEST_GROUPS='1' bash "$SELF48" >"$OUT48" 2>&1 || { echo "  ❌ FAIL 整号 1 匹配应成功"; exit 1; }
+grep -q '^== T1:' "$OUT48" || { echo "  ❌ FAIL T1 应被执行"; exit 1; }
+ng=$(grep -c '^== T' "$OUT48" || true)
+[ "$ng" -eq 1 ] || { echo "  ❌ FAIL 过滤输出应恰含 1 个组头（实到 ${ng}）"; exit 1; }
+# 零命中 fatal：不存在的组号必须非零退出 + 点名（假绿防护同 --test 口径）
+env -u HARNESS_GROUPS_CHILD HARNESS_TEST_GROUPS='99999' bash "$SELF48" >"$OUT48" 2>&1 && { echo "  ❌ FAIL 组号打错应非零退出（禁过滤器打错假绿）"; exit 1; }
+grep -q 'HARNESS_TEST_GROUPS' "$OUT48" || { echo "  ❌ FAIL 零命中应 fail-visible 点名过滤器值"; exit 1; }
+# 退出码传播：被选组内失败须穿出过滤层（注入形：仅在被选组头后插失败行）
+F48=$(mktemp -d)
+awk '/^echo "== T1: /{print; print "false"; next} {print}' "$SELF48" > "$F48/s.sh"
+env -u HARNESS_GROUPS_CHILD HARNESS_TEST_GROUPS='1' HARNESS_ROOT="$ROOT" bash "$F48/s.sh" >"$OUT48" 2>&1 && { echo "  ❌ FAIL 失败组退出码应穿过滤层传播"; exit 1; }
+rm -f "$OUT48"; rm -rf "$F48"
+echo "  ✅ PASS test-group-filter（子集执行/整号匹配/零命中 fatal/退出码传播）"
 
 echo
 echo "== 全部测试通过 =="
