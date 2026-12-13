@@ -1483,12 +1483,34 @@ else
   SUM2=$( cd "$D" && find . -type f ! -path './.git/*' -exec cksum {} \; | sort | cksum | awk '{print $1"_"$2}' )
   [ "$SUM1" = "$SUM2" ] || { echo "  ❌ FAIL 版本相同重跑不得改动任何文件（含 .new 噪声）"; exit 1; }
 
-  # ── 红8：区间内无编号断点节 → 兜底句可见（禁止空标题误读为"无行为变化"），同步仍执行 ──
+  # ── 红8a：发版切节后区间真实命中——(旧版, PV] 应打印 PV 编号节，不再落入兜底分支 ──
   lock_set_ver "$D" 0.1.3
-  ( cd "$D" && git add -A && git commit -qm empty-range ) >/dev/null
+  ( cd "$D" && git add -A && git commit -qm range-hit ) >/dev/null
   OUTE=$(mktemp)
-  bash "$ROOT/tools/install.sh" "$D" >"$OUTE" 2>&1 || { echo "  ❌ FAIL 空断点区间升级应成功 rc0"; exit 1; }
-  grep -q '请通读' "$OUTE" || { echo "  ❌ FAIL 区间无编号节时应打印兜底提示而非静默空标题"; exit 1; }
+  bash "$ROOT/tools/install.sh" "$D" >"$OUTE" 2>&1 || { echo "  ❌ FAIL 断点区间升级应成功 rc0"; exit 1; }
+  grep -q "^## $PV" "$OUTE" || { echo "  ❌ FAIL 切节后的当前版本断点节应被打印（发版切节纪律的消费端）"; exit 1; }
+  grep -q '请通读' "$OUTE" && { echo "  ❌ FAIL 区间命中时不得误报兜底句"; exit 1; }
+
+  # ── 红8b：区间内无编号节（发版未切节形）→ 兜底句可见，禁止静默空标题；同步仍执行 ──
+  # 真实 CHANGELOG 随发布演化，不可用作空区间数据源——自造最小假包（安装器取 HEAD 版=本逻辑）
+  P2=$(mktemp -d)
+  ( cd "$ROOT" && git archive HEAD ) | tar -x -C "$P2"
+  printf '{\n  "name": "pi-coding-harness",\n  "version": "0.0.2"\n}\n' > "$P2/package.json"
+  printf '%s\n' '# Changelog' '> 用途：消费者升级行为断点。' '' '## Unreleased - x' '- future-entry' '## 0.0.1 - d' '- old-entry（区间外旧节，不得打印）' > "$P2/CHANGELOG.md"
+  F2=$(mktemp -d)
+  git -C "$F2" init -q
+  git -C "$F2" config user.email t@t && git -C "$F2" config user.name t
+  echo x > "$F2/README.md"; ( cd "$F2" && git add -A && git commit -qm i ) >/dev/null
+  bash "$P2/tools/install.sh" "$F2" >/dev/null 2>&1 || { echo "  ❌ FAIL 假包首次安装应成功"; exit 1; }
+  ( cd "$F2" && git add -A && git commit -qm inst ) >/dev/null
+  lock_set_ver "$F2" 0.0.1
+  ( cd "$F2" && git add -A && git commit -qm back-001 ) >/dev/null
+  OUTX=$(mktemp)
+  bash "$P2/tools/install.sh" "$F2" >"$OUTX" 2>&1 || { echo "  ❌ FAIL 空断点区间升级应成功 rc0：$(tail -3 "$OUTX")"; exit 1; }
+  grep -q '请通读' "$OUTX" || { echo "  ❌ FAIL 区间无编号节时应打印兜底提示而非静默空标题"; exit 1; }
+  grep -q '^## Unreleased' "$OUTX" && { echo "  ❌ FAIL 兜底格不得泄入 Unreleased 节内容"; exit 1; }
+  grep -q '区间外旧节' "$OUTX" && { echo "  ❌ FAIL 区间下界旧节内容不得打印"; exit 1; }
+  rm -rf "$P2" "$F2"
 
   # ── 红9：无标记存量装机→保守采纳（本轮不覆盖仅建基线，提交后下轮未改文件自动同步）──
   E=$(mk_fake)
@@ -1510,9 +1532,9 @@ else
   ( cd "$E" && bash scripts/verify.sh --quiet ) || { echo "  ❌ FAIL 升级后消费者开箱 verify 应全绿"; exit 1; }
   ( cd "$E" && bash tests/harness_test.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 升级后消费者验收套件应 exit 0（模板专属组自跳过）"; exit 1; }
 
-  rm -f "$OUT" "$OUTD" "$OUTM" "$OUTG" "$OUTI" "$OUTL" "$OUTE"
+  rm -f "$OUT" "$OUTD" "$OUTM" "$OUTG" "$OUTI" "$OUTL" "$OUTE" "$OUTX"
   rm -rf "$D" "$E"
-  echo "  ✅ PASS installer-upgrade-sync（首轮标记/三态同步/脏仓中止/损坏拒升/降级拒绝/空区间兜底/同版幂等/保守采纳两轮）"
+  echo "  ✅ PASS installer-upgrade-sync（首轮标记/三态同步/脏仓中止/损坏拒升/降级拒绝/区间命中+空区间兜底/同版幂等/保守采纳两轮）"
 fi
 
 echo

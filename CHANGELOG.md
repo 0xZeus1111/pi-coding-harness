@@ -4,7 +4,8 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
-## Unreleased - 2026-12-13
+## 0.2.0 - 2026-12-13
+- 版本 0.1.4 → **0.2.0**：发布面 = 0.1.4 tag 后全部未发布变更（本文件 0.2.0 两节：无痛升级/配置面闸门/验证缓存 v2/反 flaky 规约 + 文档改名/原理专文）。消费者同步要点：旧装机无标记首轮重跑仅保守采纳，**提交装机标记后再跑一次**才完成同步；升级后首次收口 deliver 会触发一轮全量（新增 confgate 挂钩三件同代到位）；三件同代（tasklist/deliver/guard）问题由本批单次同步收敛，无需手动。
 - **消费者无痛升级落地（销既有"同步票"挂账）**：安装器新增装机标记 `.harness/harness.lock`（版本单源 package.json + 逐机制文件 cksum 指纹，随仓提交），重跑安装命令自动检测进升级模式——未改机制文件同步覆盖、改过的不覆盖、新版落 `.harness/merge/<路径>.new` 对照副本并点名、缺的补装；用户文件（考卷/AGENTS/tests）维持永不覆盖语义。行为断点：①机制域有未提交变更→升级中止（E_DIRTY_TREE，不代做 commit/stash）；②标记损坏/版本值非法→拒绝升级（E_LOCK_MALFORMED，不猜基线）；③安装器版本低于已装版本→拒绝降级（E_DOWNGRADE，防包管理器缓存命中旧包静默回退闸门）；④无标记存量装机首轮保守采纳（建基线不覆盖，adopted: 1），**提交标记后再重跑一次**才同步——老消费者升级跑两次即回轨道；⑤跨版本升级打印 CHANGELOG (旧版,新版] 编号节，区间无节时提示通读而非静默空标题；⑥发版切节纪律入本文件头注释（编号节是断点提示的数据前提）。消费者同步面：本能力需新版安装器自身，旧装机首轮仅采纳属预期；此前挂账的 tasklist/deliver/guard 三件同代问题由同步单次收敛，同步票销账。新增 T36。
 - 新增闸门 `scripts/confgate.sh`（禁区 3 机械化：配置面证据对账，挂 deliver 1/6 fail-fast 段）——checks.tsv / required-files.txt / forbidden.txt / append-only.txt / memory.tsv 相对 HEAD 有改动且 current.md HC 节无「勾选+用户回复+点名文件」证据即阻塞（CONFIG-UNAPPROVED，逐文件差集非一票通行）；证据判定委托 `tasklist.sh` 新增 `--confirm` 模式（HC 判定仍单源）；非 git 仓/无改动静默过；口径同 HC-GATE（拦无意非安全边界，仅交付时阻塞不拦编辑）。消费者同步面：deliver.sh + tasklist.sh + 新脚本 confgate.sh 三件同代（旧 deliver 无挂钩=无此闸，不报错不阻升级）。新增 T33。
 - verify-cache 升级 v2 三要素（fp/head/at）：新增 `scripts/verify-cache.sh` 作缓存格式读写单源（deliver 调 write，harness-stop 调 match/write，替换两侧内联解析——第三处实现=漂移源同 tasklist 判例）；head=写入时 HEAD sha（验证↔提交审计绑定，**不参与短路判定**，判定仍只看 fp）；三要素不全拒写并报 CACHE-WRITE-DEGRADED（fail-visible 不写残缺）。**行为断点：旧格式单行裸指纹一律视为无缓存——升级后首次全量重跑一次再覆写 v2（用户裁决：单一格式保持干净，不做双格式兼容解析）**；旧版 harness-stop 读 v2 文件不匹配会回退重验并写回旧格式（安全但格式倒退，消费者同步三件升级即可）。新增 T35。
@@ -12,7 +13,7 @@
 - AGENTS.md 不变式 7 新增收口纪律：**报告后停**——push/打 tag/触发外部流水线后报告版本与完整 SHA 即结束本轮，禁止轮询 CI/watch 运行/后台定时监控（体例参考成熟 Pi 生态仓库运营纪律）；禁区 3 措辞同步指向 confgate 机械闸门。
 - README×2 计数 32→35（doc-test-count 同步）。
 
-## Unreleased - 2026-12-12
+## 0.2.0 - 2026-12-12（随 0.2.0 同版发布，日期区分批次）
 - 模板机制文档改名 `docs/design.md` → `docs/harness-design.md`（消除与 propose 任务分解模式默认输入位的撞位——该位从此归还消费者设计产物，装机 AGENTS.md/USAGE/README×2/起步考卷注释/装机契约测试引用面已同步）。消费者升级迁移注意：重跑安装器只会新增新名文件，旧 `docs/design.md` 不覆盖不删除——无自定义则直接删旧文件，有改动则自行合并回内容。
 - 判定面三来源设计原理专文新增（docs/checks-design.md / docs/required-files-design.md / docs/memory-design.md，仅仓内文档不随包安装）；README "三分钟跑起来"与安装说明重写（四步→五步对位三来源 + 装机影响面清单）；人可见面措辞统一："机构"改"机制"（含写入消费者起步 checks.tsv 的节标题注释行，纯文案零行为变更，旧文件不覆盖）。
 
