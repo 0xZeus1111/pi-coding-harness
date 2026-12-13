@@ -4,12 +4,12 @@
 # 契约（tests/harness_test.sh T21 钉住）：
 #   snap [label]         临时索引全量快照（含未跟踪新建、遵 .gitignore）；树与末行快照相同 → skip 零新对象（口径字面：只比末行快照）
 #                        输出含 "turn=N"；N=脚本自持单调序号——pi turnIndex 每 prompt 归零，只配当 label，索引键禁用它
-#                        同步落跟踪集合 sidecar $D/tracked.N.lst（T-G3F①，T22 钉依赖该命名）；撞号：树同复用 skip、树异自增避让保旧（T-G3F②）
+#                        同步落跟踪集合 sidecar $D/tracked.N.lst（T22 测试钉依赖该命名）；撞号：树同复用 skip、树异自增避让保旧
 #   mark-fail <msg>      记录失败状态（fail-visible：list/status 可见，不冒充正常）
 #   list                 可用快照表 + 上次快照状态
 #   restore N [--yes]    无 --yes：呈报影响面（恢复计数 + 快照后新建文件清单）零改动；
 #                        --yes：树驱动精确还原——ls-tree 清单 → git restore --source --worktree；
-#                        索引已无的路径按快照 sidecar 分流（T-G3F①）：已跟踪→checkout 连索引登记（恢复到删除前态）；
+#                        索引已无的路径按快照 sidecar 分流：已跟踪→checkout 连索引登记（恢复到删除前态）；
 #                        未跟踪→cat-file 内容找回保持未跟踪（收窄语义：git commit -a 不带工作垃圾）。
 #                        严禁 `-- .` 全径 pathspec：按索引解析会删"索引有、树无"的文件=快照后已 staged
 #                        新文件被静默删除（评审与验收双实证）。commit 历史零影响；快照后新建只列不删（HC 闸保守语义）；
@@ -119,7 +119,7 @@ case "$cmd" in
       exit 1
     }
     st=$(git -c core.quotePath=false diff --name-status "$commit")
-    # 快照后新建 = diff 的 A + R/C 行新路径（git mv 产物，T-G3F③报数对账）+ 未跟踪（diff 不列，ls-files --others 补）
+    # 快照后新建 = diff 的 A + R/C 行新路径（git mv 产物，报数对账）+ 未跟踪（diff 不列，ls-files --others 补）
     added=$( { printf '%s\n' "$st" | awk -F'\t' '$1 ~ /^A/ {print $2}; $1 ~ /^[RC]/ {print $3}'; git -c core.quotePath=false ls-files --others --exclude-standard; } | sort -u | grep -v '^$' || true )
     nadd=$(printf '%s\n' "$added" | grep -c . || true)
     nres=$(printf '%s\n' "$st" | grep -cE '^(M|D|T|R|C)' || true)
@@ -155,7 +155,7 @@ case "$cmd" in
       exit 0
     fi
     git ls-tree -r --name-only -z "$commit" | git restore --source="$commit" --worktree --pathspec-from-file=- --pathspec-file-nul || { echo "checkpoint: restore 执行失败（零半程承诺：请检查后重试）" >&2; exit 1; }
-    # 索引缺失路径按 sidecar 分流（T-G3F①）：已跟踪→checkout 连索引；未跟踪→cat-file 纯内容找回（不触索引）
+    # 索引缺失路径按 sidecar 分流：已跟踪→checkout 连索引；未跟踪→cat-file 纯内容找回（不触索引）
     MISS="$D/.revive.tmp"; UNTR="$D/.untracked.tmp"
     : > "$MISS"; : > "$UNTR"
     git -c core.quotePath=false ls-tree -r --name-only "$commit" | while IFS= read -r p; do

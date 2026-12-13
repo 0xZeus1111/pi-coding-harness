@@ -47,7 +47,7 @@ cand=$(printf '%s\n%s\n' "$content_cand" "$name_cand" | grep -v '^[[:space:]]*$'
 [ -n "$cand" ] || exit 0
 
 TAB=$(printf '\t')
-# 注册表小写集（含 core 形）：camel 命中若实为更长在册编号的完整 token（如 T-G3 匹配到 T-G3F），
+# 注册表小写集（含 core 形）：扫短编号时命中的整词若本身就是在册编号（如扫 T-A1 实际命中在册的 T-A1F 整词），
 # 交给该编号自身精判，防短编号把长编号的每次出现误报成拼接形
 reglower=$(printf '%s\n' "$ids" | awk '{ print tolower($0); c=tolower($0); gsub(/[-_ ]/,"",c); print c }' | sort -u | tr '\n' ' ')
 rc=0

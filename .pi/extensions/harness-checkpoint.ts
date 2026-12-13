@@ -1,4 +1,4 @@
-// .pi/extensions/harness-checkpoint.ts — 回合级自动快照 + /restore 入口（T-G3）
+// .pi/extensions/harness-checkpoint.ts — 回合级自动快照 + /restore 入口
 //
 // turn_end 成功后调 scripts/checkpoint.sh snap（快照机制零内联——git 快照对象与 refs 的写入全在脚本，单源防漂移）；
 // snap 失败/超时 → mark-fail 记录，status/list 可见（fail-visible，不静默丢保险）。
@@ -19,7 +19,7 @@ function cwdOf(ctx: { cwd?: string }): string {
 }
 
 function rootOf(ctx: { cwd?: string }): string {
-  // T-G3F④：快照产物必须锚仓库根（pi 起于子目录时 ctx.cwd 会把 revs/refs 建错位置且静默失效）；
+  // 快照产物必须锚仓库根（pi 起于子目录时 ctx.cwd 会把 revs/refs 建错位置且静默失效）；
   // 非 git 目录回退 ctx.cwd → 脚本层 rc1 报错（语义在脚本层）
   try {
     const out = execFileSync("git", ["rev-parse", "--show-toplevel"], {
