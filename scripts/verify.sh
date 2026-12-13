@@ -4,7 +4,7 @@
 # 读三个来源的检查项，逐一串行执行（行序 = 失败暴露速度序：快检查在前、慢检查垫底，
 # 见 .harness/checks.tsv 顺序纪律注释），退出码硬判：
 #   1. .harness/required-files.txt  必选文件/目录（E2E 强制先写用例）
-#   2. .harness/checks.tsv          验证矩阵（每行：检查名<TAB>命令）
+#   2. .harness/checks.tsv          验证矩阵（每行：检查名<TAB>命令[<TAB>mode[<TAB>scope]]）
 #   3. .harness/memory.tsv          踩坑记忆的 Detection 命令（阶段 3 自动防复发）
 #
 # 用法：
@@ -45,46 +45,64 @@ rep() {
 }
 
 # mode=cache —— 确定性检查按内容指纹复用上次 PASS（语言无关，与 silent/exit 正交）：
-#   键 = scripts/fingerprint.sh 单一实现（tracked diff + untracked 内容；checks.tsv 属 tracked，改命令即改键）；
-#   命中须工作区对 git 可见——cache 只能标给不读 gitignored 产物（dist/生成物）的确定性检查，
+#   键 = scripts/fingerprint.sh 单一实现；第四字段（可选，仅 cache 生效）声明该项输入面路径集
+#   （空格分隔，尾 /=目录条目）：有作用域时键=域内树哈希+域内 diff+域内 untracked，失效面跟随声明域
+#   ——域外改动/域外提交不误伤重跑；无第四字段=全局工作区指纹，旧行语义逐字不变（向后兼容）。
+#   声明非法（目录不存在）= 该项 FAIL 点名 E_SCOPE_PATHS_INVALID：考卷写错必须暴露，禁静默按空作用域假命中。
+#   cache 只能标给不读 gitignored 产物（dist/生成物）的确定性检查，
 #   且 .gitignore 必须排除 .harness/verify-cache*（缓存产物自身不得进指纹域，否则永不命中）。
 #   FAIL 永不缓存；--no-cache / --test 聚焦 / 非 git 仓（指纹空）一律绕过（fail-safe = 重跑，绝不静默放行）。
 #   局限：工具链版本不进键——升级编译器/linter 后应 --no-cache 强制跑一次；
-#   键含 HEAD 哈希：提交/切分支后指纹必变 → 首轮设意失效重跑，非缺陷。
+#   全局键含 HEAD 哈希：提交/切分支后指纹必变 → 首轮设意失效重跑，非缺陷；作用域键不含全局 HEAD 号，
+#   防「提交内容绕过验证」的 F1 职责由域内树哈希等价承接（套件 T49 A4b/A7b 对拍钉）。
 CACHE_F="$ROOT/.harness/verify-cache.checks"
-WS_FP=""; WS_FP_READY=0
-ensure_fp() { # 惰性：仅当真的出现 cache 行才付一次全量指纹（baseline --state 在大仓不该白跑 diff）
-  [ "$WS_FP_READY" -eq 1 ] && return 0
-  WS_FP_READY=1
-  local f; f=$(bash "$ROOT/scripts/fingerprint.sh" 2>/dev/null || true)
-  [ "${#f}" -ge 40 ] && WS_FP="$f"
+# scope_fp $1=scope（''=全工作区）→ 置 FP_VAL/FP_RC：0=可用 1=非 git/指纹异常（绕过缓存）2=目录声明非法（FAIL 该项）
+#   同 scope 相邻行只算一次；惰性：仅当真出现 cache 行才付指纹成本（baseline --state 在大仓不该白跑 diff）
+LAST_SC='@@unset'; FP_VAL=""; FP_RC=1
+scope_fp() {
+  local sc="$1"
+  [ "$sc" = "$LAST_SC" ] && return 0
+  LAST_SC="$sc"
+  FP_RC=0
+  FP_VAL=$( set -f; bash "$ROOT/scripts/fingerprint.sh" $sc 2>/dev/null ) || FP_RC=$?
+  if [ "$FP_RC" -eq 0 ] && [ "${#FP_VAL}" -lt 40 ]; then FP_RC=1; fi
+  [ "$FP_RC" -ne 0 ] && FP_VAL=""
   return 0
 }
-fp_cached_state() { # $1=name → 命中的 PASS，否则空（miss）
-  [ -n "$WS_FP" ] && [ -f "$CACHE_F" ] || return 0
-  awk -F'\t' -v fp="$WS_FP" -v n="$1" '$1==fp && $2==n && $3=="PASS"{print "PASS"; exit}' "$CACHE_F" 2>/dev/null
+fp_cached_state() { # $1=fp $2=name → 命中的 PASS，否则空（miss）
+  [ -n "$1" ] && [ -f "$CACHE_F" ] || return 0
+  awk -F'\t' -v fp="$1" -v n="$2" '$1==fp && $2==n && $3=="PASS"{print "PASS"; exit}' "$CACHE_F" 2>/dev/null
 }
-fp_store() { # $1=name $2=state —— 先清同名旧条目（awk 字段精确匹配，防名含 ./* 误删邻居行）；仅 PASS 落盘
-  [ -n "$WS_FP" ] || return 0
+fp_store() { # $1=fp $2=name $3=state —— 先清同名旧条目（awk 字段精确匹配，防名含 ./* 误删邻居行）；仅 PASS 落盘
+  [ -n "$1" ] || return 0
   touch "$CACHE_F"
-  awk -F'\t' -v n="$1" '$2!=n' "$CACHE_F" > "$CACHE_F.tmp" 2>/dev/null || : > "$CACHE_F.tmp"
+  awk -F'\t' -v n="$2" '$2!=n' "$CACHE_F" > "$CACHE_F.tmp" 2>/dev/null || : > "$CACHE_F.tmp"
   mv "$CACHE_F.tmp" "$CACHE_F"
-  if [ "$2" = "PASS" ]; then printf '%s\t%s\tPASS\n' "$WS_FP" "$1" >> "$CACHE_F"; fi
+  if [ "$3" = "PASS" ]; then printf '%s\t%s\tPASS\n' "$1" "$2" >> "$CACHE_F"; fi
   return 0
 }
 
-# run_check name cmd mode —— 执行命令，记录状态，按模式输出。
+# run_check name cmd mode scope —— 执行命令，记录状态，按模式输出。
 #   mode 缺省/"exit"：退出码 0 = 通过（原语义）
 #   mode = "silent"：退出码 0 且 无任何输出 = 通过——治"退出 0 但没做判断"的假绿
 #     （gofmt -l . 恒 exit 0、只打印待格式化文件名；这类检查应声明 silent：有输出即失败）
+#   scope（第四字段，仅 cache 生效）：该项输入面声明，键计算与非法判定见 fingerprint.sh/上段注释
 run_check() {
-  local name="$1" cmd="$2" mode="${3:-}"
-  local ok=0
-  # cache 命中：跳过执行直接复用上次 PASS（--state 下同样报 PASS；键为内容指纹，局限见头部注释）
-  if [ "$mode" = "cache" ] && [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && ensure_fp && [ "$(fp_cached_state "$name")" = "PASS" ]; then
-    total=$((total+1)); pass=$((pass+1))
-    if [ "$STATE" -eq 1 ]; then printf '%s\tPASS\n' "$name"; else [ "$QUIET" -eq 0 ] && echo "♻️ ${name} （cache：内容指纹命中上次 PASS）"; fi
-    return 0
+  local name="$1" cmd="$2" mode="${3:-}" scope="${4:-}"
+  local ok=0 fprc=1
+  # cache 命中：跳过执行直接复用上次 PASS（--state 下同样报 PASS；键为作用域内容指纹）
+  if [ "$mode" = "cache" ] && [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ]; then
+    scope_fp "$scope"; fprc="$FP_RC"
+    if [ "$fprc" -eq 2 ]; then
+      total=$((total+1))
+      rep "$name" FAIL " （E_SCOPE_PATHS_INVALID：第四字段声明的目录不存在——先修考卷再交付，禁静默按空作用域假命中）"
+      return 0
+    fi
+    if [ "$fprc" -eq 0 ] && [ "$(fp_cached_state "$FP_VAL" "$name")" = "PASS" ]; then
+      total=$((total+1)); pass=$((pass+1))
+      if [ "$STATE" -eq 1 ]; then printf '%s\tPASS\n' "$name"; else [ "$QUIET" -eq 0 ] && echo "♻️ ${name} （cache：内容指纹命中上次 PASS）"; fi
+      return 0
+    fi
   fi
   total=$((total+1))
   local t0=$SECONDS
@@ -103,10 +121,10 @@ run_check() {
   fi
   if [ "$rc" -eq 0 ] && { [ "$mode" != "silent" ] || [ ! -s "$outf" ]; }; then ok=1; fi
   [ "${VERIFY_TIMING:-0}" = 1 ] && [ "$QUIET" -eq 0 ] && [ "$STATE" -eq 0 ] && echo "   [$name] $((SECONDS-t0))s" >&2
-  # 结果落盘：cache 项 PASS 才记。--state 路径同样落盘——deliver 的"单次 verify --state
+  # 结果落盘：cache 项且在可用指纹下才记 PASS/FAIL。--state 路径同样落盘——deliver 的"单次 verify --state
   # + baseline check --from"依赖此预热逐项缓存，否则交付主路径永不填缓存
-  if [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && [ "$mode" = "cache" ]; then
-    if [ "$ok" -eq 1 ]; then fp_store "$name" PASS; else fp_store "$name" FAIL; fi
+  if [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ] && [ "$mode" = "cache" ] && [ "$fprc" -eq 0 ]; then
+    if [ "$ok" -eq 1 ]; then fp_store "$FP_VAL" "$name" PASS; else fp_store "$FP_VAL" "$name" FAIL; fi
   fi
   if [ "$ok" -eq 1 ]; then rep "$name" PASS; else rep "$name" FAIL; fi
   # 失败详情首轮捕获零重跑（文件已含 stdout+stderr；exit 与 silent 同路径；--state 不呈报详情=旧口径）
@@ -136,9 +154,9 @@ if [ -z "$TEST" ] && [ -f .harness/required-files.txt ]; then
   done < .harness/required-files.txt
 fi
 
-# 2) 验证矩阵（第三列 mode 可选：silent / cache）
+# 2) 验证矩阵（第三列 mode 可选：silent / cache；第四列 scope 可选：仅 cache 行的输入面路径集）
 if [ -f .harness/checks.tsv ]; then
-  while IFS=$'\t' read -r name cmd mode; do
+  while IFS=$'\t' read -r name cmd mode scope; do
     [ -z "$name" ] && continue
     case "$name" in \#*) continue ;; esac
     if [ -n "$TEST" ]; then
@@ -146,7 +164,7 @@ if [ -f .harness/checks.tsv ]; then
       test_hit=1
     fi
     [ -z "$cmd" ] && { guard_empty "$name"; continue; }
-    run_check "$name" "$cmd" "$mode"
+    run_check "$name" "$cmd" "$mode" "$scope"
   done < .harness/checks.tsv
 fi
 

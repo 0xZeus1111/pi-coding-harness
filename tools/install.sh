@@ -247,7 +247,8 @@ if [ ! -f "$TGT/.harness/checks.tsv" ]; then
 '# lint	npm run lint' \
 '# fmt	gofmt -l .	silent' \
 '# harness-test：默认启用——套件随引擎同步，模板专属格在消费者仓自跳过；项目自有测试另写 tests/*.sh' \
-'harness-test	bash tests/harness_test.sh	cache' \
+'# 第四列 scope=套件输入面（域外改动/提交不重跑套件，如只改 README）；目录条目缺失会 fatal E_SCOPE_PATHS_INVALID，目录被删/改名后需同步改本行；嫌长可整段删第四列退回全局指纹旧语义（慢但零声明负担）' \
+'harness-test	bash tests/harness_test.sh	cache	scripts/ tests/ docs/ .pi/ package.json AGENTS.md USAGE.md CHANGELOG.md .gitignore .harness/checks.tsv .harness/hygiene.tsv .harness/memory.tsv' \
 > "$TGT/.harness/checks.tsv"
 fi
 [ -f "$TGT/.harness/memory.tsv" ] || : > "$TGT/.harness/memory.tsv"

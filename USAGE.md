@@ -46,7 +46,7 @@ pi > bash tests/harness_test.sh → 37 组全绿：临时建仓、逐个触发�
      连"拦截器自己坏了"都有反向用例。全绿说明这套真能拦、真能判。
 ```
 
-行格式（`名称<TAB>命令[<TAB>模式]`）与 silent/cache 语义见 [docs/checks-design.md](docs/checks-design.md)。可选两句："把验收测试目录加进必交清单"（TDD 硬闸门）、"把 `terraform apply` 加进禁区"。
+行格式（`名称<TAB>命令[<TAB>模式[<TAB>作用域]]`）与 silent/cache/scope 语义见 [docs/checks-design.md](docs/checks-design.md)。可选两句："把验收测试目录加进必交清单"（TDD 硬闸门）、"把 `terraform apply` 加进禁区"。
 
 ### 2.2 设计访谈（可选：有悬而未决的关键决策时）
 
@@ -234,7 +234,7 @@ flowchart LR
 
 ### 6.1 验证矩阵
 
-每行 `名称<TAB>命令[<TAB>模式]`，`#` 行注释，命令以仓库根为工作目录。加新检查先"空跑看基线"：本来就红的进 baseline 记账，别让新闸门背旧账。silent/cache 模式的语义详见 [docs/checks-design.md](docs/checks-design.md) 与 checks.tsv 头注释。
+每行 `名称<TAB>命令[<TAB>模式[<TAB>作用域]]`，`#` 行注释，命令以仓库根为工作目录。加新检查先"空跑看基线"：本来就红的进 baseline 记账，别让新闸门背旧账。silent/cache 模式、cache 第四列 scope（输入面声明，域外改动不重跑；目录声明不存在=fatal）的语义详见 [docs/checks-design.md](docs/checks-design.md) 与 checks.tsv 头注释。
 
 ### 6.2 必交文件与禁区清单
 

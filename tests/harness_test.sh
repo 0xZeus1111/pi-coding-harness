@@ -1625,7 +1625,7 @@ else
   cmp -s "$ROOT/$SUITE" "$S/$SUITE" || { echo "  ❌ FAIL 首装套件应与模板一致"; exit 1; }
   # 新装起步考卷：harness-test 默认启用（非注释行），且落在解析器三字段契约内（mode 精确等于 cache——行尾注释会污染 mode 使缓存永不生效）
   grep -qE '^harness-test[[:space:]]+bash tests/harness_test\.sh' "$S/.harness/checks.tsv" || { echo "  ❌ FAIL 新装起步考卷 harness-test 应默认启用"; exit 1; }
-  awk -F'\t' '$1=="harness-test"{if (NF==3 && $3=="cache") ok=1} END{exit !ok}' "$S/.harness/checks.tsv" || { echo "  ❌ FAIL harness-test 行须为 名称/命令/mode 三字段（mode 精确 cache 才能命中缓存）"; exit 1; }
+  awk -F'\t' '$1=="harness-test"{if ((NF==3 || NF==4) && $3=="cache") ok=1} END{exit !ok}' "$S/.harness/checks.tsv" || { echo "  ❌ FAIL harness-test 行须为 名称/命令/mode[<TAB>scope] 三/四字段（mode 精确 cache 才能命中缓存，第四列 scope 可选）"; exit 1; }
 
   # 绿1b：同版本但标记缺 tests 条目（旧标记形态×新安装器）——直接强制同步补登基线，不落对照副本
   awk -F'\t' -v p='tests/harness_test.sh' '$1!=p' "$S/.harness/harness.lock" > "$S/.harness/harness.lock.tmp" && mv "$S/.harness/harness.lock.tmp" "$S/.harness/harness.lock"
@@ -2105,6 +2105,81 @@ awk '/^echo "== T1: /{print; print "false"; next} {print}' "$SELF48" > "$F48/s.s
 env -u HARNESS_GROUPS_CHILD HARNESS_TEST_GROUPS='1' HARNESS_ROOT="$ROOT" bash "$F48/s.sh" >"$OUT48" 2>&1 && { echo "  ❌ FAIL 失败组退出码应穿过滤层传播"; exit 1; }
 rm -f "$OUT48"; rm -rf "$F48"
 echo "  ✅ PASS test-group-filter（子集执行/整号匹配/零命中 fatal/退出码传播）"
+
+echo "== T49: 作用域输入面缓存（第四字段 scope）——失效面跟随检查项实际输入 =="
+# 背景：缓存键=全工作区指纹 → 改一行文档也重跑全套件（实测 56s/次），效率工具收口成本与改动内容无关。
+# 本组钉第四字段语义：域外改动/域外提交仍命中；域内改动/域内新增 untracked/域内提交必重跑；
+# 声明不存在的目录=fatal（E_SCOPE_PATHS_INVALID，禁静默按空作用域放行）；文件条目不校验存在性
+#（消费者删可选输入=自然失效，不得误伤清库）；旧三字段行保持全局工作区语义不变（向后兼容钉）。
+SC49=$(mktemp -d)
+(
+  cd "$SC49"
+  git init -q . && git config user.email t@t && git config user.name t
+  mkdir -p scripts .harness
+  cp "$ROOT/scripts/verify.sh" "$ROOT/scripts/fingerprint.sh" scripts/
+  printf '.harness/verify-cache*\n.runs\n.r3\n' > .gitignore
+  echo v1 > scripts/engine.sh && echo a > note.md
+  git add -A && git commit -qm init >/dev/null
+  printf 'slow\tprintf x >> .runs\tcache\tscripts/\n' > .harness/checks.tsv
+  n49(){ wc -c < .runs | tr -d ' '; }
+  bash scripts/verify.sh --quiet || { echo A0-首跑应通过; exit 11; }
+  [ "$(n49)" = 1 ] || { echo A1-首跑应执行; exit 11; }
+  bash scripts/verify.sh --quiet || { echo A2-未变应命中; exit 11; }
+  [ "$(n49)" = 1 ] || { echo A2b-命中不得重复执行; exit 11; }
+  echo b >> note.md
+  bash scripts/verify.sh --quiet || { echo A3-域外改动仍应命中; exit 11; }
+  [ "$(n49)" = 1 ] || { echo A3b-域外改动不得使作用域键失效; exit 11; }
+  git add note.md && git commit -qm outside >/dev/null
+  bash scripts/verify.sh --quiet || { echo A4-域外提交仍应命中; exit 11; }
+  [ "$(n49)" = 1 ] || { echo A4b-键含全局HEAD号则域外提交必失效应改作用域内树哈希; exit 11; }
+  echo v2 >> scripts/engine.sh
+  bash scripts/verify.sh --quiet || { echo A5-域内改动应重跑; exit 11; }
+  [ "$(n49)" = 2 ] || { echo A5b-域内改动必须失效重跑; exit 11; }
+  echo n > scripts/new.sh
+  bash scripts/verify.sh --quiet || { echo A6-域内新增应重跑; exit 11; }
+  [ "$(n49)" = 3 ] || { echo A6b-作用域内新增untracked必须使键变化; exit 11; }
+  rm -f scripts/new.sh
+  git add -A && git commit -qm inside >/dev/null
+  bash scripts/verify.sh --quiet || { echo A7-域内提交应重跑; exit 11; }
+  [ "$(n49)" = 4 ] || { echo A7b-域内内容提交后树哈希必变; exit 11; }
+  bash scripts/verify.sh --quiet || { echo A8-新状态应重命中; exit 11; }
+  [ "$(n49)" = 4 ] || { echo A8b-提交后未再变应命中; exit 11; }
+) || { echo "  ❌ FAIL scope-cache 主序列（探针码见 A* 行）"; rm -rf "$SC49"; exit 1; }
+(
+  cd "$SC49"
+  printf 'bad\ttrue\tcache\ttoolz/\n' > .harness/checks.tsv
+  out49=$(bash scripts/verify.sh 2>&1); rc49=$?
+  [ "$rc49" -ne 0 ] || { echo B1-不存在目录声明应非零退出; exit 12; }
+  printf '%s' "$out49" | grep -q 'E_SCOPE_PATHS_INVALID' || { echo B2-应点名 reason code; exit 12; }
+  printf 'optfile\ttrue\tcache\tnope/never-existing-file.txt\n' > .harness/checks.tsv
+  bash scripts/verify.sh --quiet || { echo B3-文件条目不校验存在性删可选输入应自然执行; exit 12; }
+  printf 'old3\tprintf x >> .r3\tcache\nslow4\tprintf x >> .runs\tcache\tscripts/\n' > .harness/checks.tsv
+  bash scripts/verify.sh --quiet >/dev/null
+  m3=$(wc -c < .r3 | tr -d ' '); m4=$(wc -c < .runs | tr -d ' ')
+  echo z > unscoped_root_file.txt
+  bash scripts/verify.sh --quiet >/dev/null || true
+  [ "$(wc -c < .r3 | tr -d ' ')" -gt "$m3" ] || { echo C1-旧三字段行应保持全局工作区语义域外也算输入面; exit 12; }
+  [ "$(wc -c < .runs | tr -d ' ')" = "$m4" ] || { echo C2-带作用域行同批不受根文件影响; exit 12; }
+  rm -f unscoped_root_file.txt
+) || { echo "  ❌ FAIL scope-cache 边界（零命中 fatal/旧行兼容）"; rm -rf "$SC49"; exit 1; }
+rm -rf "$SC49"
+echo "  ✅ PASS scope-cache（域外改动/提交命中 · 域内改动/新增/提交重跑 · 缺目录 fatal · 旧行全局语义不变）"
+
+echo "== T50: checkpoint 保留回放承接（自 guardrail 探针下沉）——快照超上限后 restore 不得删暂存新文件 =="
+# 背景：该行为场景要 21 连 snap（每次 git commit），实测 4s，违背 guardrail 毫秒级纪律；
+# 下沉进套件后随作用域缓存失效面走（scripts/ 改动才重跑），memory.tsv 只留毫秒级存在性断言。
+# 本格是场景承接位：marker 字符串 checkpoint-retention-replay 同时是 memory.tsv 静态断言的靶子。
+D50=$(mktemp -d)
+( cd "$D50" && git init -q . && git config user.email t@t && git config user.name t \
+  && echo a > a.txt && git add a.txt && git commit -qm i >/dev/null \
+  && echo precious > staged.txt && git add staged.txt \
+  && n=0; while [ $n -le 21 ]; do echo v$n >> a.txt; bash "$ROOT/scripts/checkpoint.sh" snap c$n >/dev/null; n=$((n+1)); done \
+  && [ "$(grep -c . .harness/checkpoints/revs.tsv)" -le 20 ] \
+  && ! git rev-parse -q --verify refs/harness-checkpoint/0 >/dev/null \
+  && bash "$ROOT/scripts/checkpoint.sh" restore 21 --yes >/dev/null \
+  && grep -qx precious staged.txt ) || { echo "  ❌ FAIL checkpoint 保留回放（超限裁剪后 restore 保暂存新件）"; rm -rf "$D50"; exit 1; }
+rm -rf "$D50"
+echo "  ✅ PASS checkpoint-retention-replay"
 
 echo
 echo "== 全部测试通过 =="
