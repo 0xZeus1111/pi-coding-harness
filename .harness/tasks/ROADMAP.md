@@ -6,7 +6,8 @@
 ## 待立项：Show HN 发布票（前置就绪中，2026-12-11 更新）
 
 - 已完成：CI 假红根因修复（taskid-leak quotePath 跨环境误报，T32 双向钉）；v0.1.4 tag + GitHub Release 已发；npm 0.1.4 已发布（registry 实测 2026-12-11T14:43Z）；示例仓已公开并幂等升级至 0.1.4（新增 hygiene.sh，verify 13 项全绿），本仓 README Roadmap 实例链接已替换；social preview / Show-and-tell 帖（issue #1，待网页转 Discussion 置顶）/ good-first issues #2–#5 / 推广文案包（~/Downloads/pi-harness-promo/）就绪。
-- 刷新依赖：已销——示例装的是 v0.1.3，npm 0.1.4 发布后示例已重跑 `npx -y pi-coding-harness .` 幂等升级（2026-12-11）；~~tasklist/deliver/guard 三件同步属既定同步票范畴~~——同步票已由装机标记+升级同步机制落地销账（未改引擎文件自动同步，三件同代由升级单次收敛；存量无标记仓首轮保守采纳、二轮同步，示例仓升级需跑两次 npx）。
+- 刷新依赖：已销——示例装的是 v0.1.3，npm 0.1.4 发布后示例已重跑 `npx -y pi-coding-harness .` 幂等升级（2026-12-11）；~~tasklist/deliver/guard 三件同步属既定同步票范畴~~——同步票已由装机标记+升级同步机制落地销账（未改引擎文件自动同步，三件同代由升级单次收敛；存量无标记仓首轮保守采纳、二轮同步）。
+- 端到端实证（2026-12-13 已销）：npm 0.2.0 发布后，公开示例仓真实走通两轮升级——首轮 `npx -y pi-coding-harness@latest .` 保守采纳（登记 31 基线不覆盖，用户自改 AGENTS.md 正确并生 AGENTS.harness.md 对照）；首轮产物未提交直接二轮→E_DIRTY_TREE 按设计拦截；提交后二轮同步 31 引擎文件、adopted 清除，git diff 零用户文件被动，开箱 verify 13/0 全绿（示例仓 commit 97e9e30）。
 - 观察登记（非缺陷）：装机链路实测零摩擦；消费者侧唯一坎是自己填考卷时用了 `node --test .`（node 24 不接受该形态，属用户手册范畴）。
 
 ## 已完成：存量注释流程坐标清理（2026-12-11 落地）
