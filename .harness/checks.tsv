@@ -1,4 +1,4 @@
-# 验证矩阵 —— 每行：检查名<TAB>验证命令[<TAB>mode]（退出码 0 = 通过）。
+# 验证矩阵 —— 每行：检查名<TAB>验证命令[<TAB>mode[<TAB>scope]]（退出码 0 = 通过）。
 # 按项目配置！这是阶段 0 ② 的确定性闸门来源。
 #
 # mode 列（可选，第三列）：
@@ -11,6 +11,12 @@
 #              只标：不读 gitignored 产物（dist/生成物）的确定性检查；工具链升级后 --no-cache 强制跑一次。
 #              硬要求：.gitignore 必须含 .harness/verify-cache*（缓存产物自身不得进指纹域，否则永不命中）；
 #              键含 HEAD 哈希：提交/切分支后缓存设意失效重跑（F1 已修，防提交内容绕过验证假命中）。
+#   scope（第四列，可选，仅 cache 行生效）——输入面声明：空格分隔路径集，尾 /=目录、余为文件。
+#              有作用域时失效面跟随声明域：域外改动/域外提交（HEAD 号变但域内树不变）仍可命中；
+#              键=域内树哈希+域内 diff+域内 untracked（F1 防提交绕过职责由域内树哈希承接）；
+#              目录不存在=fatal E_SCOPE_PATHS_INVALID（防 typo 静默按空作用域永假命中）；文件条目
+#              不校验存在性（删可选输入=自然换键）；无第四列=全局工作区指纹，旧行语义逐字不变；
+#              声明必须覆盖该项全部 git 可见输入——漏报=假绿方向，新增/改检查先对拍输入面再上考卷。
 #              memory.tsv guardrail 不支持 cache（guardrail 应恒为毫秒级快查，缓存会掩盖检测失效）。
 #
 # 慢检查纪律：先 VERIFY_TIMING=1 bash scripts/verify.sh 量化，再动手；
@@ -45,8 +51,9 @@ lang-neutral	sh -c '! grep -iE "cargo|npm |npx|pytest|go test|mvn|gradle" script
 # 编辑后诊断回路（T-G1）：.ts 语法检查原语单源在 scripts/diag.sh（harness-diag 扩展同源复用，此处全量兑底）
 syntax-ts	sh -c 'for f in .pi/extensions/*.ts; do bash scripts/diag.sh "$f" || exit 1; done'	silent
 # 全量自测（冷跑数十秒级——裸数值易腐烂，VERIFY_TIMING=1 现测为准；套件判定只依赖 git 可见内容；工具链版本不进缓存键，升级后 --no-cache 跑一次）：
-# 垫底 + cache——内容未变复用上次 PASS，FAIL 永不缓存
-harness-test	bash tests/harness_test.sh	cache
+# 垫底 + cache + scope——套件输入面=引擎四目录+装机必读文档+考卷件（声明面依据：套件读 $ROOT 路径全谱扫描）；
+#   纯文档批次（如 README）命中缓存不重跑，引擎/考卷/域内文档改动才失效；FAIL 永不缓存
+harness-test	bash tests/harness_test.sh	cache	scripts/ tests/ tools/ docs/ .pi/ package.json AGENTS.md USAGE.md CHANGELOG.md .gitignore .harness/checks.tsv .harness/memory.tsv .harness/required-files.txt .harness/forbidden.txt .harness/append-only.txt .harness/architecture.md .harness/diag.tsv .harness/build-step.sh .harness/taskid-allow.txt .harness/tasks/task-template.md
 
 # ── 消费者项目按变更类型启用（Go 示例，导出后按项目替换）──
 # go-test	go test ./...
