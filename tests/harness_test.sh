@@ -1372,5 +1372,148 @@ grep -q 'verify-cache.sh' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  �
 rm -rf "$FAKE" "$NG"
 echo "  ✅ PASS verify-cache-v2"
 
+echo "== T36: 装机标记与升级同步——三态判定/保守采纳/脏仓中止/断点提示/标记损坏拒升 =="
+# 背景：安装器旧语义“永不覆盖”使重跑拿不到新版机制文件（三件同代问题挂账）。
+# 本组钉升级契约：标记文件版本+指纹→未改引擎文件同步覆盖/已改落 .new 对照/缺失补装；
+# 无标记存量装机保守采纳（本轮只建基线不覆盖，下次起同步）；机制域脏→E_DIRTY_TREE 中止；
+# 标记损坏→E_LOCK_MALFORMED 拒升；版本相同重跑零改动（幂等）；跨版本升级打印 CHANGELOG 断点区间。
+if ! is_template_repo || ! [ -f "$ROOT/tools/install.sh" ]; then
+  echo "  （非模板仓或无安装器：跳过升级探针）"
+else
+  PV=$(grep -oE '"version": *"[^"]+"' "$ROOT/package.json" | head -1 | sed -E 's/.*: *"([^"]+)".*/\1/')
+  [ -n "$PV" ] || { echo "  ❌ FAIL 模板 package.json 无 version 字段（升级标记的版本单源）"; exit 1; }
+
+  # mk_fake：装好当前模板并提交，输出目录路径（调用方自行清理）
+  mk_fake() {
+    local d
+    d=$(mktemp -d)
+    git -C "$d" init -q
+    git -C "$d" config user.email t@t && git -C "$d" config user.name t
+    echo 'user DO-NOT-TOUCH' > "$d/README.md"
+    ( cd "$d" && git add -A && git commit -qm init ) >/dev/null
+    bash "$ROOT/tools/install.sh" "$d" >/dev/null || { echo "  ❌ FAIL mk_fake 安装失败"; exit 1; }
+    ( cd "$d" && git add -A && git commit -qm installed ) >/dev/null
+    echo "$d"
+  }
+  # lock_set_ver / lock_set_hash：夹具改造工具（模拟旧版装机基线），与实现同格式：path<TAB>checksum_bytes
+  lock_set_ver() {
+    local d="$1" v="$2" l="$1/.harness/harness.lock"
+    if grep -q '^harness-version: ' "$l"; then
+      sed -E "s|^harness-version: .*|harness-version: $v|" "$l" > "$l.tmp" && mv "$l.tmp" "$l"
+    else
+      { cat "$l"; echo "harness-version: $v"; } > "$l.tmp" && mv "$l.tmp" "$l"
+    fi
+  }
+  lock_set_hash() {
+    local d="$1" p="$2" h l="$1/.harness/harness.lock"
+    h=$( cd "$d" && cksum "$p" | awk '{print $1"_"$2}' )
+    awk -v p="$p" -v h="$h" '$1==p{$2=h} {print}' "$l" > "$l.tmp" && mv "$l.tmp" "$l"
+  }
+
+  # ── 红1：首次安装生成装机标记（版本单源 package.json + 逐引擎文件指纹）──
+  D=$(mk_fake)
+  [ -f "$D/.harness/harness.lock" ] || { echo "  ❌ FAIL 安装未生成 .harness/harness.lock 装机标记"; exit 1; }
+  grep -qE "^harness-version: $PV$" "$D/.harness/harness.lock" || { echo "  ❌ FAIL 标记版本≠模板 package.json version（${PV}）"; exit 1; }
+  grep -qE '^scripts/verify\.sh\s[0-9]+_[0-9]+$' "$D/.harness/harness.lock" || { echo "  ❌ FAIL 标记缺引擎文件指纹行（格式 path<TAB>checksum_bytes）"; exit 1; }
+
+  # ── 红2：版本落后升级——未改→同步覆盖 / 已改→.new 对照 / 缺失→补装；用户文件与自定义扩展不动 ──
+  printf 'OLD-VERIFY-v1\n' > "$D/scripts/verify.sh"; lock_set_hash "$D" scripts/verify.sh; lock_set_ver "$D" 0.1.1
+  printf 'MY CUSTOM TEXT\n' >> "$D/docs/harness-design.md"
+  echo 'keep-me' > "$D/.pi/extensions/mine.ts"
+  rm "$D/.pi/extensions/harness-diag.ts"
+  mkdir -p "$D/tests"; [ -f "$D/tests/harness_test.sh" ] || echo placeholder > "$D/tests/harness_test.sh"
+  ( cd "$D" && git add -A && git commit -qm downgrade-baseline ) >/dev/null
+  OUT=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$D" >"$OUT" 2>&1 || { echo "  ❌ FAIL 升级应成功 rc0：$(tail -3 "$OUT")"; exit 1; }
+  cmp -s "$ROOT/scripts/verify.sh" "$D/scripts/verify.sh" || { echo "  ❌ FAIL 未改引擎文件应同步为新版内容"; exit 1; }
+  grep -q 'MY CUSTOM TEXT' "$D/docs/harness-design.md" || { echo "  ❌ FAIL 已改引擎文件不得覆盖（应保用户内容）"; exit 1; }
+  [ -f "$D/.harness/merge/docs/harness-design.md.new" ] || { echo "  ❌ FAIL 已改引擎文件新版应落 .harness/merge/ 对照副本"; exit 1; }
+  [ ! -f "$D/docs/harness-design.md.new" ] && grep -q 'harness-design.md.new' "$OUT" || { echo "  ❌ FAIL 升级输出应点名待合并副本"; exit 1; }
+  [ -f "$D/.pi/extensions/harness-diag.ts" ] || { echo "  ❌ FAIL 缺失引擎文件应补装"; exit 1; }
+  grep -q keep-me "$D/.pi/extensions/mine.ts" || { echo "  ❌ FAIL 用户自定义扩展不得被动"; exit 1; }
+  grep -q DO-NOT-TOUCH "$D/README.md" || { echo "  ❌ FAIL 用户文件 README 不得动"; exit 1; }
+  grep -qE "^harness-version: $PV$" "$D/.harness/harness.lock" || { echo "  ❌ FAIL 升级后标记版本应更新为 $PV"; exit 1; }
+  # 断点提示：锁版 0.1.1 → 只打印 (0.1.1, $PV] 区间编号节；Unreleased 与区间外节不得刷屏
+  grep -q '^## 0\.1\.2' "$OUT" || { echo "  ❌ FAIL 升级应打印区间内 CHANGELOG 行为断点（## 0.1.2）"; exit 1; }
+  grep -q '^## 0\.1\.0' "$OUT" && { echo "  ❌ FAIL 断点提示不得全量刷屏（区间外节 ## 0.1.0 不应出现）"; exit 1; }
+  grep -q '^## Unreleased' "$OUT" && { echo "  ❌ FAIL 断点提示不得包含未发布节（Unreleased）"; exit 1; }
+
+  # ── 红3：机制文件域脏→ E_DIRTY_TREE 硬中止，零改动 ──
+  lock_set_ver "$D" 0.1.1
+  echo 'uncommitted' > "$D/scripts/zz-local.sh"
+  ( cd "$D" && git add .harness/harness.lock && git commit -qm dirty-setup ) >/dev/null
+  OUTD=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$D" >"$OUTD" 2>&1 && { echo "  ❌ FAIL 机制域未提交变更应中止升级"; exit 1; }
+  grep -q 'E_DIRTY_TREE' "$OUTD" || { echo "  ❌ FAIL 脏仓中止应报 reason code E_DIRTY_TREE"; exit 1; }
+  grep -q '^harness-version: 0\.1\.1$' "$D/.harness/harness.lock" || { echo "  ❌ FAIL 中止后标记版本不得被半更新"; exit 1; }
+  rm "$D/scripts/zz-local.sh"
+
+  # ── 红4：标记损坏→ E_LOCK_MALFORMED 拒升（fail-visible，不猜基线不静默重建）──
+  grep -v '^harness-version: ' "$D/.harness/harness.lock" > "$D/.harness/harness.lock.tmp" && mv "$D/.harness/harness.lock.tmp" "$D/.harness/harness.lock"
+  ( cd "$D" && git add -A && git commit -qm malformed ) >/dev/null
+  OUTM=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$D" >"$OUTM" 2>&1 && { echo "  ❌ FAIL 无版本行的标记应拒绝升级而非重建"; exit 1; }
+  grep -q 'E_LOCK_MALFORMED' "$OUTM" || { echo "  ❌ FAIL 标记损坏应报 reason code E_LOCK_MALFORMED"; exit 1; }
+  # 垃圾版本值同拒：非法语义版本不得进区间比较/断点端点（收紧侧，与缺行同码）
+  lock_set_ver "$D" garbage-v1
+  ( cd "$D" && git add -A && git commit -qm garbage ) >/dev/null
+  bash "$ROOT/tools/install.sh" "$D" 2>&1 | grep -q 'E_LOCK_MALFORMED' || { echo "  ❌ FAIL 非语义版本值应报 E_LOCK_MALFORMED 拒升"; exit 1; }
+
+  # ── 红5：降级设防——已装版本高于安装器版本 → E_DOWNGRADE 拒降，零改动 ──
+  lock_set_ver "$D" "$PV"
+  ( cd "$D" && git add -A && git commit -qm restore-ver ) >/dev/null
+  lock_set_ver "$D" 9.9.9
+  ( cd "$D" && git add -A && git commit -qm ahead ) >/dev/null
+  OUTG=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$D" >"$OUTG" 2>&1 && { echo "  ❌ FAIL 旧安装器对已装新版应拒绝降级"; exit 1; }
+  grep -q 'E_DOWNGRADE' "$OUTG" || { echo "  ❌ FAIL 降级拒绝应报 reason code E_DOWNGRADE"; exit 1; }
+  grep -q '^harness-version: 9\.9\.9$' "$D/.harness/harness.lock" || { echo "  ❌ FAIL 拒绝降级不得改动标记"; exit 1; }
+
+  # ── 红6：目标目录不存在 → E_NO_TARGET 字面可 grep（reason code 封闭集合无缺口）──
+  bash "$ROOT/tools/install.sh" "$T/nope-absent-path" 2>&1 | grep -q 'E_NO_TARGET' || { echo "  ❌ FAIL 不存在目标应报 E_NO_TARGET（不依赖 locale 的变量展开形）"; exit 1; }
+
+  # ── 红7：版本相同重跑——已是最新，零改动（幂等，不产生对照副本噪声）──
+  lock_set_ver "$D" "$PV"
+  printf 'LOCAL EDIT SAME VER\n' >> "$D/scripts/compliance.sh"
+  ( cd "$D" && git add -A && git commit -qm samever ) >/dev/null
+  SUM1=$( cd "$D" && find . -type f ! -path './.git/*' -exec cksum {} \; | sort | cksum | awk '{print $1"_"$2}' )
+  OUTI=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$D" >"$OUTI" 2>&1 || { echo "  ❌ FAIL 版本相同重跑应 rc0"; exit 1; }
+  grep -q '已是最新' "$OUTI" || { echo "  ❌ FAIL 版本相同应明确报告已是最新"; exit 1; }
+  SUM2=$( cd "$D" && find . -type f ! -path './.git/*' -exec cksum {} \; | sort | cksum | awk '{print $1"_"$2}' )
+  [ "$SUM1" = "$SUM2" ] || { echo "  ❌ FAIL 版本相同重跑不得改动任何文件（含 .new 噪声）"; exit 1; }
+
+  # ── 红8：区间内无编号断点节 → 兜底句可见（禁止空标题误读为"无行为变化"），同步仍执行 ──
+  lock_set_ver "$D" 0.1.3
+  ( cd "$D" && git add -A && git commit -qm empty-range ) >/dev/null
+  OUTE=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$D" >"$OUTE" 2>&1 || { echo "  ❌ FAIL 空断点区间升级应成功 rc0"; exit 1; }
+  grep -q '请通读' "$OUTE" || { echo "  ❌ FAIL 区间无编号节时应打印兜底提示而非静默空标题"; exit 1; }
+
+  # ── 红9：无标记存量装机→保守采纳（本轮不覆盖仅建基线，提交后下轮未改文件自动同步）──
+  E=$(mk_fake)
+  rm -f "$E/.harness/harness.lock"
+  printf 'LEGACY-013\n' > "$E/scripts/verify.sh"
+  ( cd "$E" && git add -A && git commit -qm legacy ) >/dev/null
+  OUTL=$(mktemp)
+  bash "$ROOT/tools/install.sh" "$E" >"$OUTL" 2>&1 || { echo "  ❌ FAIL 存量装机重跑应成功（保守采纳）"; exit 1; }
+  grep -q 'LEGACY-013' "$E/scripts/verify.sh" || { echo "  ❌ FAIL 无标记首轮不得覆盖既有引擎文件（无基线可证未改）"; exit 1; }
+  [ -f "$E/.harness/harness.lock" ] || { echo "  ❌ FAIL 存量采纳应生成标记基线"; exit 1; }
+  grep -q '^adopted: 1$' "$E/.harness/harness.lock" || { echo "  ❌ FAIL 采纳基线应标 adopted: 1（版本声明不可信，下次强制同步）"; exit 1; }
+  ( cd "$E" && git add -A && git commit -qm adopted ) >/dev/null
+  bash "$ROOT/tools/install.sh" "$E" >/dev/null 2>&1 || { echo "  ❌ FAIL 采纳后第二轮升级应成功"; exit 1; }
+  cmp -s "$ROOT/scripts/verify.sh" "$E/scripts/verify.sh" || { echo "  ❌ FAIL 采纳后下一轮未改引擎文件应同步（保守采纳两轮语义）"; exit 1; }
+  grep -q '^adopted: 1$' "$E/.harness/harness.lock" && { echo "  ❌ FAIL 完成同步后 adopted 标记应消失（信任重建）"; exit 1; }
+
+  # ── 绿：升级后目标仓开箱全绿（同步不得装坏机制：考卷绿 + 验收套件绿）──
+  ( cd "$D" && git add -A && git commit -qm final >/dev/null ) || true
+  ( cd "$E" && bash scripts/verify.sh --quiet ) || { echo "  ❌ FAIL 升级后消费者开箱 verify 应全绿"; exit 1; }
+  ( cd "$E" && bash tests/harness_test.sh >/dev/null 2>&1 ) || { echo "  ❌ FAIL 升级后消费者验收套件应 exit 0（模板专属组自跳过）"; exit 1; }
+
+  rm -f "$OUT" "$OUTD" "$OUTM" "$OUTG" "$OUTI" "$OUTL" "$OUTE"
+  rm -rf "$D" "$E"
+  echo "  ✅ PASS installer-upgrade-sync（首轮标记/三态同步/脏仓中止/损坏拒升/降级拒绝/空区间兜底/同版幂等/保守采纳两轮）"
+fi
+
 echo
 echo "== 全部测试通过 =="

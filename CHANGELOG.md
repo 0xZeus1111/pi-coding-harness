@@ -2,8 +2,10 @@
 
 > 用途：记录消费者项目升级模板时**需要知道的行为断点**（判定语义变化 / 新增闸门 / 新增文件），一行一条；过程性改动留在 git log。
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
+> 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
 ## Unreleased - 2026-12-13
+- **消费者无痛升级落地（销既有"同步票"挂账）**：安装器新增装机标记 `.harness/harness.lock`（版本单源 package.json + 逐机制文件 cksum 指纹，随仓提交），重跑安装命令自动检测进升级模式——未改机制文件同步覆盖、改过的不覆盖、新版落 `.harness/merge/<路径>.new` 对照副本并点名、缺的补装；用户文件（考卷/AGENTS/tests）维持永不覆盖语义。行为断点：①机制域有未提交变更→升级中止（E_DIRTY_TREE，不代做 commit/stash）；②标记损坏/版本值非法→拒绝升级（E_LOCK_MALFORMED，不猜基线）；③安装器版本低于已装版本→拒绝降级（E_DOWNGRADE，防包管理器缓存命中旧包静默回退闸门）；④无标记存量装机首轮保守采纳（建基线不覆盖，adopted: 1），**提交标记后再重跑一次**才同步——老消费者升级跑两次即回轨道；⑤跨版本升级打印 CHANGELOG (旧版,新版] 编号节，区间无节时提示通读而非静默空标题；⑥发版切节纪律入本文件头注释（编号节是断点提示的数据前提）。消费者同步面：本能力需新版安装器自身，旧装机首轮仅采纳属预期；此前挂账的 tasklist/deliver/guard 三件同代问题由同步单次收敛，同步票销账。新增 T36。
 - 新增闸门 `scripts/confgate.sh`（禁区 3 机械化：配置面证据对账，挂 deliver 1/6 fail-fast 段）——checks.tsv / required-files.txt / forbidden.txt / append-only.txt / memory.tsv 相对 HEAD 有改动且 current.md HC 节无「勾选+用户回复+点名文件」证据即阻塞（CONFIG-UNAPPROVED，逐文件差集非一票通行）；证据判定委托 `tasklist.sh` 新增 `--confirm` 模式（HC 判定仍单源）；非 git 仓/无改动静默过；口径同 HC-GATE（拦无意非安全边界，仅交付时阻塞不拦编辑）。消费者同步面：deliver.sh + tasklist.sh + 新脚本 confgate.sh 三件同代（旧 deliver 无挂钩=无此闸，不报错不阻升级）。新增 T33。
 - verify-cache 升级 v2 三要素（fp/head/at）：新增 `scripts/verify-cache.sh` 作缓存格式读写单源（deliver 调 write，harness-stop 调 match/write，替换两侧内联解析——第三处实现=漂移源同 tasklist 判例）；head=写入时 HEAD sha（验证↔提交审计绑定，**不参与短路判定**，判定仍只看 fp）；三要素不全拒写并报 CACHE-WRITE-DEGRADED（fail-visible 不写残缺）。**行为断点：旧格式单行裸指纹一律视为无缓存——升级后首次全量重跑一次再覆写 v2（用户裁决：单一格式保持干净，不做双格式兼容解析）**；旧版 harness-stop 读 v2 文件不匹配会回退重验并写回旧格式（安全但格式倒退，消费者同步三件升级即可）。新增 T35。
 - 新增编码规约 **architecture.md §5.4（测试以真实完成信号通过，反 flaky）**：禁止用 sleep/retry/skip/调大超时让测试变绿；时间敏感验证按「先注册等待→再触发→等真实完成信号」；skip 不得盖本次验收的失败场景（与禁区 2 同源）。接线：code-review-expert 评审轴第 2 步 + AGENTS.md 索引词/§6 自检表，单源条文在 architecture.md。新增 T34（存在性+接线钉）。

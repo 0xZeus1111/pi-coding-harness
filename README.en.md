@@ -43,11 +43,19 @@ Requirements: a git repository; pi ≥1.5.2; node ≥22.6 (only for the `.ts` sy
 npx -y pi-coding-harness /path/to/your/project
 ```
 
+Upgrading: after a new release, rerun the same command — it auto-detects an existing install and switches to upgrade mode (pin `@latest` to defeat the local npx cache):
+
+```bash
+npx -y pi-coding-harness@latest /path/to/your/project
+```
+
+Machinery files (scripts/extensions/skills) you never touched sync to the new version; ones you modified are never overwritten — the new copy is dropped in a merge folder beside the install manifest for manual merge. Your own files (checks matrix, AGENTS.md, …) are never overwritten. Cross-version upgrades print the behavior-breaking entries from CHANGELOG. Details in [USAGE.md](USAGE.md).
+
 Restart the pi session afterwards — everything from there is conversation: fill the checks matrix, propose, implement, deliver, log incidents. The full dialogue walkthrough (design interview → task breakdown → closed loop), troubleshooting, and customization: [USAGE.md](USAGE.md) (Chinese). Note: the harness instruction files (skills/agents) are currently written in Chinese.
 
 ## Why trust these gates
 
-- **Reliability of the gates**: 35 test groups pin each gate's blocking behavior, including anti-fake-green counterexamples — a checker that always exits 0 without doing work is itself judged a failure
+- **Reliability of the gates**: 36 test groups pin each gate's blocking behavior, including anti-fake-green counterexamples — a checker that always exits 0 without doing work is itself judged a failure
 - **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh`; CI is three lines that run the same full gate set. What the README promises is what the repo enforces daily
 
 ## Honest limits
