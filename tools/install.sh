@@ -193,9 +193,13 @@ copy_merge "$SRC/scripts" "$TGT/scripts"
 [ -e "$TGT/tests/harness_test.sh" ] || cp "$SRC/tests/harness_test.sh" "$TGT/tests/"
 
 # .harness 起步配置（消费者通用）
-for f in required-files.txt forbidden.txt append-only.txt diag.tsv build-step.sh architecture.md hygiene.tsv; do
+# hygiene.tsv 例外：模板仓启用面（星号行外的域行，含仓根顶层域）属本仓自配，直拷会让
+# 缺目录的消费仓开箱即 E_HYGIENE_CONFIG 假红（T41 钉：分发件不得含启用域行）——
+# 只透传注释/空行/星号行，域行剥除；用户版不覆盖既有纪律不变。
+for f in required-files.txt forbidden.txt append-only.txt diag.tsv build-step.sh architecture.md; do
   [ -f "$TGT/.harness/$f" ] || cp "$SRC/.harness/$f" "$TGT/.harness/$f"
 done
+[ -f "$TGT/.harness/hygiene.tsv" ] || { mkdir -p "$TGT/.harness"; grep -E '^[[:space:]]*(#|$|\*)' "$SRC/.harness/hygiene.tsv" > "$TGT/.harness/hygiene.tsv" || true; }
 [ -f "$TGT/.harness/tasks/task-template.md" ] || cp "$SRC/.harness/tasks/task-template.md" "$TGT/.harness/tasks/"
 
 # 文档：USAGE/docs 直装；AGENTS.md 有则并存为 AGENTS.harness.md 供人工合并（规则是你的考卷的一部分）
