@@ -41,6 +41,7 @@
     ".harness/checks.tsv",
     ".harness/diag.tsv",
     ".harness/forbidden.txt",
+    ".harness/hygiene.tsv",
     ".harness/memory.tsv",
     ".harness/required-files.txt",
     ".harness/taskid-allow.txt",
