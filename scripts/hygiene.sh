@@ -7,7 +7,8 @@
 # 口径：只扫**本次变更新增行**（git diff vs HEAD 的 + 行；未跟踪新文件全量），存量债不误伤——
 #   存量清理走后续票，清完后本闸天然升级为全域有效。
 # 扫描域：由 `.harness/hygiene.tsv` 声明（行格式 目录<TAB>PAT(ERE，空=继承链 `*` 行>引擎内置)<TAB>说明；
-#   行首 # 与空行忽略；目录前缀匹配含子目录；文件命中多行取行序第一个匹配行的词表；
+#   行首 # 与空行忽略；目录前缀匹配含子目录；`.` 或 `./` 声明=仓根顶层文件域（非递归：git 路径无 ./ 前缀，
+#   普通目录前缀匹不到仓根文件，故单列语义；仓根记录域 CHANGELOG* 按头注判据不入扫描面）；文件命中多行取行序第一个匹配行的词表；
 #   PAT 非空 = 按域完全覆写（用于剔除领域义误触词）；`*` 特殊行=全局默认词表，不是域）。
 #   文件缺失或无有效域行 → 回退内置默认域（scripts/ tests/ tools/ .pi/extensions/），行为与
 #   历史硬编码逐字一致——已装机消费仓零破坏是配置面成立的前提。
@@ -26,7 +27,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
-PAT='评审[[:space:]]*P[0-9]|审批裁决|裁决格|见规格|规格 [A-Z]{1,2}[0-9]|回灌'
+PAT='评审[[:space:]]*P[0-9]|审批裁决|裁决格|见规格|规格 [A-Z]{1,2}[0-9]|验收 [A-Z]{1,2}[0-9]|回灌'
 HYGIENE_TSV='.harness/hygiene.tsv'
 DEFAULT_DOMAINS=$'scripts/\t\ntests/\t\ntools/\t\n.pi/extensions/\t'
 SELF="scripts/hygiene.sh"
@@ -52,6 +53,7 @@ if [ -f "$HYGIENE_TSV" ]; then
     if (d == "" || d ~ /^#/) next
     if (d == "*") next
     sub(/^\.\//, "", d)                                          # "./src/" 前缀归一（相对仓根匹配）
+    if (d == "") d = "."                                          # "./" 归一为仓根顶层域（否则成死域：前缀永匹不中，fail-visible 也只报缺目录不报零命中）
     gsub(/\/+$/, "", d)                                          # 多重尾斜杠归一
     printf "%s\t%s\n", d "/", p
   }' "$HYGIENE_TSV" 2>/dev/null)
@@ -93,13 +95,18 @@ if [ -n "$TSV_ACTIVE" ]; then
 fi
 [ -n "$DOM_ROWS" ] || DOM_ROWS="$DEFAULT_DOMAINS"
 
-pat_for() { # $1=文件路径 → 输出该文件的 ERE（不在任何扫描域则无输出）
-  local d p
+pat_for() { # $1=文件路径 → 输出该文件的 ERE（不在任何扫描域则无输出）；"./"=仓根顶层域（非递归，匹无目录分隔符的顶层文件）
+  local d p f
+  f="${1#./}"
   while IFS=$'\t' read -r d p; do
     [ -n "$d" ] || continue
-    case "$1" in
-      "$d"*) if [ -n "$p" ]; then printf '%s' "$p"; else printf '%s' "$BASE_PAT"; fi; return 0 ;;
-    esac
+    if [ "$d" = "./" ]; then
+      # 记录域不入扫描面（本文件头判据）：仓根顶层唯一记录件 CHANGELOG* 豁免，否则仓根域把追溯记录当渗漏
+      case "$f" in */*|CHANGELOG*) continue ;; esac
+    else
+      case "$f" in "$d"*) : ;; *) continue ;; esac
+    fi
+    if [ -n "$p" ]; then printf '%s' "$p"; else printf '%s' "$BASE_PAT"; fi; return 0
   done <<< "$DOM_ROWS"
 }
 
@@ -127,8 +134,13 @@ if [ "${1:-}" = "--full" ]; then   # 全域模式：存量清零后升级用—�
     while IFS=$'\t' read -r d _p; do
       [ -n "$d" ] || continue
       dd="${d%/}"
-      [ -d "$dd" ] && find "$dd" -type f 2>/dev/null
+      if [ "$dd" = "." ]; then
+        find . -maxdepth 1 -type f 2>/dev/null   # 仓根顶层域与增量面同语义：非递归
+      else
+        [ -d "$dd" ] && find "$dd" -type f 2>/dev/null
+      fi
     done <<< "$DOM_ROWS" | sort -u | grep -vxF "$SELF" | while IFS= read -r f; do
+      f="${f#./}"   # find . 输出带 ./ 前缀，归一后与增量面 file:line 标签同形
       p="$(pat_for "$f")"
       [ -n "$p" ] || continue
       grep -nE -- "$p" "$f" 2>/dev/null | sed "s|^|$f:|"

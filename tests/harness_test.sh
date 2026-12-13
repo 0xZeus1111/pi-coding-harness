@@ -9,6 +9,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
 cp -r "$ROOT/scripts" "$ROOT/.harness" "$T/"
+mkdir -p "$T/tests" "$T/tools" "$T/.pi/extensions"   # 与模板仓目录集对齐：本仓 hygiene.tsv 显式声明的域在沙箱必须存在，否则 E_HYGIENE_CONFIG 假红（fail-visible 设计意图无误，是沙箱失真）
 cd "$T"
 # 封闭性：清掉项目真配置（required-files/memory/current.md 是部署时填的，测试不依赖它们）
 : > .harness/required-files.txt
@@ -1677,12 +1678,16 @@ printf '# 裁决 D1 见规格口径\n' >> "$FAKE/src/b.sh"  # hygiene-ignore
 ( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 全注释回退：src 应仍放行：$(cat "$OUT")"; exit 1; }
 git -C "$FAKE" checkout -- src/b.sh
 rm -f "$OUT"; rm -rf "$FAKE"
-# 模板仓自带示例面：只允许启用 `*` 词表行、不得有域行（本仓自扫域仍走回退语义，零破坏）——模板资产格，消费者仓自跳过（T34 判例）
+# 模板仓自带示例面：启用 `*` 词表行 + 本票登记域行（四代码域与内置同集 + 仓根顶层域）——模板资产格，消费者仓自跳过（T34 判例）
 if is_template_repo; then
   [ -f "$ROOT/.harness/hygiene.tsv" ] || { echo "  ❌ FAIL 模板仓缺 .harness/hygiene.tsv（配置分发载体）"; exit 1; }
   ACTIVE=$(grep -vE '^(#|$)' "$ROOT/.harness/hygiene.tsv" || true)
   printf '%s' "$ACTIVE" | grep -qE '^\*' || { echo "  ❌ FAIL 模板 hygiene.tsv 应启用星号(*)词表行（加词零发版的本仓自证）: [$ACTIVE]"; exit 1; }
-  printf '%s' "$ACTIVE" | grep -vE '^\*' | grep -q . && { echo "  ❌ FAIL 模板 hygiene.tsv 不得启用域行（域启用属后续独立票）: $ACTIVE"; exit 1; }
+  # 域行为启用态（旧策略「不得有域行」属本票 HC 推翻；分发件剥域由 T41 首装探针守）：
+  # 四代码域显式保留（防替换语义下静默丢覆盖）+ 仓根顶层域（对外文档渗漏面，T47 钉语义）
+  for d in 'scripts/' 'tests/' 'tools/' '.pi/extensions/' '.'; do
+    printf '%s\n' "$ACTIVE" | grep -qF "${d}"$'\t' || { echo "  ❌ FAIL 模板 hygiene.tsv 缺启用域行: $d"; exit 1; }
+  done
 else
   echo "  （非模板仓：跳过示例面自检格）"
 fi
@@ -1982,6 +1987,65 @@ printf '// 实现见 S4FastForward 模式\n' >> "$FAKE/src/other.rs"  # hygiene-
 grep -q 'src/other.rs' "$OUT" || { echo "  ❌ FAIL 同形拦截未定位文件"; exit 1; }
 rm -f "$OUT"; rm -rf "$FAKE"
 echo "  ✅ PASS taskid-suite-selfexclude（夹具串套件零命中 / 同形他文件仍红）"
+
+echo "== T47: hygiene 仓根顶层域（点号声明，非递归）与「验收 X<数字>」形态收编 =="
+# 背景：USAGE.md 示例话术「验收 AC3」对外渗漏实锤（M010 同坑第三次）：旧词表无「验收」前缀形、仓根 *.md 不在任何扫描域  # hygiene-ignore
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/.harness" "$FAKE/docs"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"
+printf 'placeholder\n' > "$FAKE/TOP.md"
+printf 'placeholder\n' > "$FAKE/docs/nested.md"
+printf '#!/usr/bin/env bash\necho ok\n' > "$FAKE/scripts/clean.sh"
+printf '*\t验收 [A-Z]{1,2}[0-9]\t测试词表\n.\t\t仓根顶层域\n' > "$FAKE/.harness/hygiene.tsv"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 形1：仓根顶层新增行命中双字母/单字母两形态并定位
+printf '验收 AC3 与 验收 B0 的依据？\n' >> "$FAKE/TOP.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 仓根域应拦截「验收」形态"; exit 1; }
+grep -q 'TOP.md' "$OUT" || { echo "  ❌ FAIL 仓根命中未定位文件"; exit 1; }
+git -C "$FAKE" checkout -- TOP.md
+# 形2：负形不命中（小写/无数字/无空格前缀词）
+printf '验收 ac3 不算 / 验收标准里的不算 / 验收 A 不算\n' >> "$FAKE/TOP.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 负形不得命中：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- TOP.md
+# 形3：仓根域非递归——子目录同形不因仓根域被扫（docs/ 未声明→不扫）
+printf '验收 AC7\n' >> "$FAKE/docs/nested.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 仓根域不应递归覆盖子目录：$(cat "$OUT")"; exit 1; }
+git -C "$FAKE" checkout -- docs/nested.md
+# 形4："./" 声明与 "." 同义（旧行为：归一后成死域，fail-visible 报缺目录——收编为可用形）
+printf './\t\t仓根写法归一\n' > "$FAKE/.harness/hygiene.tsv"
+printf '验收 AC9\n' >> "$FAKE/TOP.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL ./ 声明应等效 . 域拦截"; exit 1; }
+grep -q 'TOP.md' "$OUT" || { echo "  ❌ FAIL ./ 域命中未定位文件"; exit 1; }
+git -C "$FAKE" checkout -- TOP.md
+git -C "$FAKE" checkout -- .harness/hygiene.tsv
+# 形5：--full 扫仓根顶层存量；子目录存量不因仓根域命中
+printf '验收 AC4 存量\n' >> "$FAKE/TOP.md"  # hygiene-ignore
+printf '验收 AC7 存量\n' >> "$FAKE/docs/nested.md"  # hygiene-ignore
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm legacy
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) && { echo "  ❌ FAIL --full 应扫仓根顶层存量"; exit 1; }
+grep -q 'TOP.md' "$OUT" || { echo "  ❌ FAIL --full 仓根存量未定位"; exit 1; }
+grep -q 'nested.md' "$OUT" && { echo "  ❌ FAIL --full 仓根域越界子目录"; exit 1; }
+# 形6：零破坏——无 tsv（回退内置域集不含仓根）时仓根存量不报
+rm -f "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 无 tsv 时仓根不在回退域（零破坏前提）：$(cat "$OUT")"; exit 1; }
+# 形7：内置词表收编对账——无 tsv 时代码域（scripts/ 回退域）命中「验收」形
+printf '# 注释引用 验收 AC1 旧编号\n' >> "$FAKE/scripts/clean.sh"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 内置词表应收编「验收」形（无 tsv 装机同步到达）"; exit 1; }
+grep -q 'scripts/clean.sh' "$OUT" || { echo "  ❌ FAIL 内置收编命中未定位文件"; exit 1; }
+git -C "$FAKE" checkout -- scripts/clean.sh
+# 形8：记录域豁免——仓根记录件 CHANGELOG* 命中星号词表的追溯写法不入扫描面（无豁免则旧记录在新域下永红）；成对断言同形 TOP.md 仍拦（防豁免误吞整个仓根域）
+printf '*\t验收 [A-Z]{1,2}[0-9]\t测试词表\n.\t\t仓根顶层域\n' > "$FAKE/.harness/hygiene.tsv"
+printf '# Changelog\n- 历史条目：验收 AC3 依据见旧稿\n' > "$FAKE/CHANGELOG.md"  # hygiene-ignore
+printf '验收 AC3 依据见旧稿\n' >> "$FAKE/TOP.md"  # hygiene-ignore
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 同形 TOP.md 应拦（豁免面误吞仓根域？）"; exit 1; }
+grep -q 'TOP.md' "$OUT" || { echo "  ❌ FAIL 成对拦截未定位 TOP.md"; exit 1; }
+grep -q 'CHANGELOG' "$OUT" && { echo "  ❌ FAIL 记录域 CHANGELOG 不应入仓根扫描面：$(cat "$OUT")"; exit 1; }
+( cd "$FAKE" && git checkout -- TOP.md; bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL TOP.md 回滚后仓根应仅剩记录件零命中：$(cat "$OUT")"; exit 1; }
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS hygiene-root-domain（仓根顶层域非递归 / ./ 与 . 同义 / --full 同语义 / 零破坏回退 / 验收形内置收编）"
 
 echo
 echo "== 全部测试通过 =="
