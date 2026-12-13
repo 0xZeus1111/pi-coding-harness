@@ -4,7 +4,8 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
-## Unreleased - 2026-12-13
+## 0.2.5 - 2026-12-13
+- 版本 0.2.4 → **0.2.5**：发布面 = 下条（hygiene 配置面 fail-visible）。消费者同步要点：本票仅动 scripts/hygiene.sh + scripts/deliver.sh（均在装机标记引擎清单，随升级自动同步）；未手填过 hygiene.tsv 的仓零感知（回退域不新增任何校验红）；手填过含 typo 配置的仓升级后首次收口会红并报 E_HYGIENE_CONFIG 点名配置行——按报出项修声明即可，属设计意图非回归。
 - **hygiene 配置面错误 fail-visible（E_HYGIENE_CONFIG）**：`.harness/hygiene.tsv` 声明的目录不存在、有效行整行无 TAB 分列、PAT 非法 ERE——三类配置错误现在一次报全并非零退出（退出码 2，deliver 按码分支专属文案，不再误标为流程坐标渗漏）——消除「手填配置 typo → 扫描域静默零命中 → --full 恒绿」的假绿带（消费者侧手填实锤）。内置回退域不做目录存在性检查（消费仓普遍缺 tools/.pi 子项，检查即开箱假红）。行为断点：已手填含 typo 配置的仓升级后首次 hygiene/deliver 会红并点名配置行——这是设计意图，按报出项修声明即可。新增 T42，计数 41→42。
 
 ## 0.2.4 - 2026-12-13
