@@ -10,6 +10,8 @@
 #     （版本 + 逐引擎文件指纹），标记应随仓提交。
 #   重跑升级（目标已有标记，自动检测）：引擎文件三态判定——缺失→装；指纹与标记一致
 #     （可证明未改）→同步覆盖；改过→不覆盖，新版落 .harness/merge/<路径>.new 对照并点名。
+#     （tests/harness_test.sh 例外：引擎验收件、消费者无正当改动面，升级一律强制同步不落对照副本，
+#     本地不一致时输出可见提示；旧版依赖消费者 git 历史找回）。
 #     用户文件（考卷/规约/AGENTS/.gitignore）维持永不覆盖语义。机制域脏→E_DIRTY_TREE 中止；
 #     标记损坏→E_LOCK_MALFORMED 拒升（不猜基线）；安装器版本低于已装版本→E_DOWNGRADE 拒降；
 #     版本相同且非采纳态→已是最新，零改动。
@@ -98,9 +100,31 @@ print_breakpoints() {
   fi
 }
 
-# 升级同步：引擎文件三态判定（缺失→装 / 指纹一致→覆盖 / 不符或无基线→对照副本）
+# 升级同步：引擎文件三态判定（缺失→装 / 指纹一致→覆盖 / 不符或无基线→对照副本；
+# tests/harness_test.sh 例外强制同步不落对照，见循环内注释）
 # 对照副本统一落 .harness/merge/ 目录（镜像原路径）：与主文件判定域分离，残留强制可见可清
 SYNC_N=0; NEW_N=0; KEEP_N=0; MERGE_LIST=""
+# 验收套件强制同步单源（跨版本与同版缺条目两形态共用）：
+#   与装机基线指纹一致（可证明未改）→静默同步计数；改过→可见提示后覆盖；与新版一致→不动。
+#   未提交改动销毁防护：跨版本形态由 E_DIRTY_TREE 前置中止；同版形态无全量脏判（维持幂等），
+#   此处按该文件收窄脏判跳过覆盖（harness 不代做 commit/stash）
+suite_sync() {
+  local rel="$1" lh silent
+  silent=0
+  lh="$(awk -v p="$rel" '$1==p{print $2; exit}' "$LOCK")"
+  if [ -n "$lh" ] && [ "$(fhash "$TGT/$rel")" = "$lh" ]; then silent=1; fi
+  cmp -s "$SRC/$rel" "$TGT/$rel" && return 0
+  if [ "$silent" = 0 ] && [ -n "$(git -C "$TGT" status --porcelain -- "$rel" 2>/dev/null)" ]; then
+    echo "  ⚠️ $rel 存在未提交改动：跳过本次覆盖（harness 不代做 commit/stash；提交后重跑即同步）"
+    return 1
+  fi
+  if [ "$silent" = 0 ]; then
+    echo "  ⟳ $rel 随引擎强制覆盖（本地版与上轮基线不一致；旧版见 git 历史找回）"
+  fi
+  cp "$SRC/$rel" "$TGT/$rel"
+  if [ "$silent" = 1 ]; then SYNC_N=$((SYNC_N+1)); fi
+  return 0
+}
 engine_sync() {
   local rel lh
   while IFS= read -r rel; do
@@ -108,6 +132,12 @@ engine_sync() {
       mkdir -p "$TGT/$(dirname "$rel")"
       cp "$SRC/$rel" "$TGT/$rel"
       NEW_N=$((NEW_N+1)); continue
+    fi
+    if [ "$rel" = tests/harness_test.sh ]; then
+      # 验收套件＝引擎的验收件（项目自有测试另文件存放，模板专属格在消费者仓自跳过），
+      # 消费者无正当改动面：一律强制同步不落对照副本——消除"改过/无基线→每轮人工采纳"的持续摩擦；
+      # 已提交旧版在消费者 git 历史可回溯（不留副本，经人工裁决）
+      suite_sync "$rel" || :; continue
     fi
     lh="$(awk -v p="$rel" '$1==p{print $2; exit}' "$LOCK")"
     if [ -n "$lh" ] && [ "$(fhash "$TGT/$rel")" = "$lh" ]; then
@@ -139,10 +169,6 @@ if [ "$MODE" = upgrade ] && { [ "$LOCK_VER" != "$PKG_VER" ] || [ "$ADOPTED" = 1 
     while IFS= read -r rel; do
       [ -n "$rel" ] || continue
       echo "     - $rel → .harness/merge/${rel}.new（人工合并后删除副本）"
-      if [ "$rel" = tests/harness_test.sh ]; then
-        echo "       ℹ️ 验收套件已改随引擎同步：本文件无基线指纹（旧装机形态）或已被裁剪——"
-        echo "          未裁剪直接采纳副本（覆盖同名文件后删除副本），下轮升级起自动同步"
-      fi
     done <<EOF
 $MERGE_LIST
 EOF
@@ -162,8 +188,8 @@ copy_merge() {
 mkdir -p "$TGT/.pi" "$TGT/scripts" "$TGT/tests" "$TGT/.harness/tasks"
 copy_merge "$SRC/.pi" "$TGT/.pi"
 copy_merge "$SRC/scripts" "$TGT/scripts"
-# 验收套件属引擎域（升级随引擎同步，消除新引擎+旧套件代差）：首装经此行直装；
-# 升级经三态判定（未改同步/无基线或改过落对照副本）；tests/ 其余文件仍用户域不动
+# 验收套件属引擎域（升级随引擎强制同步，消除新引擎+旧套件代差与每轮人工采纳）：首装经此行直装；
+# 升级由 engine_sync 与同版补登路径强制覆盖不落对照；tests/ 其余文件仍用户域不动
 [ -e "$TGT/tests/harness_test.sh" ] || cp "$SRC/tests/harness_test.sh" "$TGT/tests/"
 
 # .harness 起步配置（消费者通用）
@@ -258,9 +284,15 @@ case "$MODE" in
         if ! awk -v p="$rel" '$1==p{f=1} END{exit !f}' "$LOCK"; then
           added=1
           if [ -e "$TGT/$rel" ]; then
-            mkdir -p "$TGT/.harness/merge/$(dirname "$rel")"
-            cp "$SRC/$rel" "$TGT/.harness/merge/$rel.new"
-            nomig="$nomig $rel"
+            if [ "$rel" = tests/harness_test.sh ]; then
+              # 同强制同步口径（单源）：缺基线条目（旧标记形态）可见提示后覆盖补登，不再每轮投对照；
+              # 未提交改动则跳过覆盖（该形态无全量脏判前置，销毁防护在此收窄到该文件）
+              suite_sync "$rel" || :
+            else
+              mkdir -p "$TGT/.harness/merge/$(dirname "$rel")"
+              cp "$SRC/$rel" "$TGT/.harness/merge/$rel.new"
+              nomig="$nomig $rel"
+            fi
           fi
         fi
       done < <(engine_files)
@@ -269,9 +301,6 @@ case "$MODE" in
         echo "  ℹ️ 已是最新（${PKG_VER}）：已补装缺失文件/为标记缺条目文件投递对照副本，并重算指纹基线"
         if [ -n "$nomig" ]; then
           echo "     - 无基线条目（旧标记形态）：$nomig → .harness/merge/ 对照副本"
-          case "$nomig" in *tests/harness_test.sh*)
-            echo "       ℹ️ 验收套件已改随引擎同步：采纳副本（覆盖同名文件后删除）或手工合并后下轮起自动；仅删副本不采纳则每轮持续提示" ;;
-          esac
         fi
       else
         echo "  ✅ 已是最新（${PKG_VER}）：未做任何改动（重跑幂等；如需重建标记请删除 $LOCK 后重跑）"
