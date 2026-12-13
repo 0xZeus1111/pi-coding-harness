@@ -12,9 +12,18 @@
 
 **The model sets the ceiling; the harness sets the floor.** You don't control the former, but you can build the latter — a stronger model doesn't stop failing, it just fails more subtly, and the trust your deliveries are actually worth lives on the floor side. This template casts that floor as a machine verdict: `deliver.sh` exit code 0 is the only definition of "done" — wording doesn't count, evidence does.
 
-![Real pi agent session: propose → write the failing test first → blocked at delivery → self-repair → all green → commit & archive → evidence-backed report (31s, real model calls)](assets/demo.gif)
+**[▶ Watch the terminal session recording · MP4, 46s](https://cdn.jsdelivr.net/gh/0xZeus1111/pi-coding-harness@main/assets/demo.mp4)** — the GIF preview autoplays; click it to open the 1080p typewriter-smoothed master (same session, same content).
 
-The GIF is a recording of one real session, not a scripted demo: real model calls, real gate blocks — re-recording yields different content. Reproduce it with `tools/record-demo.sh`.
+<a href="https://cdn.jsdelivr.net/gh/0xZeus1111/pi-coding-harness@main/assets/demo.mp4"><img src="assets/demo.gif" width="760" alt="Real pi agent session on a genuine Node project: --min boundary bug → reproduce the red without touching source, present the plan for approval → user confirms → evidence-checked HC → first wf.js edit → green → deliver all green → one commit + archive (46s, real model calls)"></a>
+
+**What happens on screen** (one real session; the host is a genuine 30-line word-frequency CLI in Node — same machinery, any language):
+
+1. The agent runs `node --test` to **reproduce the red**, then explicitly says "reproduced, not started" — it lists the one-line fix and asks for item-by-item approval
+2. You confirm → it writes your literal reply as HC evidence, and **only then** makes its first `wf.js` edit
+3. Tests go green (10/10) → `deliver.sh` runs the gates → **all green (exit 0, verify 14/0)** on the first attempt
+4. One commit (code + checklist + archive, nothing dangling) → task archived → four-section evidence-backed report; the approval-2 turn re-verifies a clean working tree
+
+Real model calls, real gate execution — re-recording yields different content. That's a property, not a defect. The pipeline (`DEMO_PROJECT` mode stages any real project into a temp copy, never touching the original; emits the GIF, the cast source, and the smoothed HD MP4 — smoothing is presentation-layer interpolation only): `tools/record-demo.sh`.
 
 ## Five failure modes, five mechanical answers
 
@@ -51,7 +60,19 @@ npx -y pi-coding-harness@latest /path/to/your/project
 
 Machinery files (scripts/extensions/skills) you never touched sync to the new version; ones you modified are never overwritten — the new copy is dropped in a merge folder beside the install manifest for manual merge. Your own files (checks matrix, AGENTS.md, …) are never overwritten. Cross-version upgrades print the behavior-breaking entries from CHANGELOG. Details in [USAGE.md](USAGE.md).
 
-Restart the pi session afterwards — everything from there is conversation: fill the checks matrix, propose, implement, deliver, log incidents. The full dialogue walkthrough (design interview → task breakdown → closed loop), troubleshooting, and customization: [USAGE.md](USAGE.md) (Chinese). Note: the harness instruction files (skills/agents) are currently written in Chinese.
+Restart the pi session afterwards — everything from there is conversation: fill the checks matrix, propose, implement, deliver, log incidents.
+
+### Quick Start
+
+Paste a real small bug as your first prompt (triggers the fix-bug loop: reproduce → regression test → fix → verified delivery):
+
+> Fix the crash in the ××× endpoint when a parameter is empty. Write a failing test that reproduces it first, then deliver the fix.
+
+For bigger changes, start with a propose — the agent writes the spec and a human-confirmation checklist, then **stops and waits for your approval** before touching any source:
+
+> propose: I want retry with exponential backoff for the order service. Draft the plan and the list I need to confirm.
+
+The full dialogue walkthrough (design interview → task breakdown → closed loop), troubleshooting, and customization: [USAGE.md](USAGE.md) (Chinese). Note: the harness instruction files (skills/agents) are currently written in Chinese.
 
 ## Why trust these gates
 
