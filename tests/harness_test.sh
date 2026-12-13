@@ -1809,5 +1809,59 @@ else
 fi
 echo "  ✅ PASS hygiene-tsv-configface（confgate 六件 + 首装示例 + 用户版不覆盖）"
 
+echo "== T42: hygiene.tsv 配置面错误 fail-visible——声明目录不存在/无TAB行报 E_HYGIENE_CONFIG 非零退出，deliver 区分配置错误与渗漏 =="
+FAKE=$(mktemp -d); OUT=$(mktemp)
+git -C "$FAKE" init -q
+git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
+mkdir -p "$FAKE/scripts" "$FAKE/src" "$FAKE/.harness"
+cp "$ROOT/scripts/hygiene.sh" "$FAKE/scripts/"
+printf '{"name":"pi-coding-harness"}\n' > "$FAKE/package.json"
+printf 'x\n' > "$FAKE/src/a.js"
+printf 'y\n' > "$FAKE/scripts/b.sh"
+printf 'src/\t\t正常声明\n' > "$FAKE/.harness/hygiene.tsv"
+git -C "$FAKE" add -A && git -C "$FAKE" commit -qm base
+# 绿0：合法配置零新增红（双向钉的绿轴：无 typo 仓升级不得被新校验误伤）
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 合法配置应静默绿：$(cat "$OUT")"; exit 1; }
+# 红1：声明目录不存在→ --full 非零 + reason code + 点名域名（旧行为：静默零命中假绿——本缺陷根因）
+printf 'src-typo/\t\t手滑目录名\n' >> "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 缺目录声明不得静默零命中"; exit 1; }
+grep -q 'E_HYGIENE_CONFIG' "$OUT" || { echo "  ❌ FAIL 缺 reason code E_HYGIENE_CONFIG: $(cat "$OUT")"; exit 1; }
+grep -q 'src-typo' "$OUT" || { echo "  ❌ FAIL 报错未点名缺失目录（不可定位=验收失败）"; exit 1; }
+# 红2：同形态在增量面同样红（校验时机在模式分支前，两模式同源）
+( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 增量面同样不得静默"; exit 1; }
+grep -q 'E_HYGIENE_CONFIG' "$OUT" || { echo "  ❌ FAIL 增量面缺 E_HYGIENE_CONFIG"; exit 1; }
+# 红3：有效行整行无 TAB（空格代分列）→配置错误——首列会漂成拼了说明的死域
+printf 'src/\t\t正常声明\nsrc 空格代替TAB说明\n' > "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 无TAB行应报配置错误"; exit 1; }
+grep -q 'E_HYGIENE_CONFIG' "$OUT" || { echo "  ❌ FAIL 无TAB行缺 reason code"; exit 1; }
+# 红4：多错并存一次报全（修一处跑一轮是实测成本）
+printf 'src-typo/\t\t缺目录\nsrc 无TAB行\nsrc/bad\t(\t非法ERE\n' > "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 多重配置错误应非零"; exit 1; }
+NCFG=$(grep -c 'E_HYGIENE_CONFIG' "$OUT" || true)
+[ "$NCFG" -ge 3 ] || { echo "  ❌ FAIL 多错应一次报全（实际 $NCFG 条）：$(cat "$OUT")"; exit 1; }
+# 绿2：回退路径不做存在性检查（消费仓普遍无 tools/.pi/extensions，检查即开箱假红）
+rm -f "$FAKE/.harness/hygiene.tsv"
+( cd "$FAKE" && bash scripts/hygiene.sh --full >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 回退态缺默认域不得报错：$(cat "$OUT")"; exit 1; }
+# deliver 文案分支：配置错误报「修配置」而非误标「新增行携带流程坐标」（排查方向不误导）
+if grep -q 'E_HYGIENE_CONFIG' "$ROOT/scripts/deliver.sh"; then
+  E2E=$(mktemp -d)
+  mkdir -p "$E2E/scripts" "$E2E/.harness/tasks" "$E2E/src"
+  for _s in deliver confgate hygiene tasklist verify baseline fingerprint compliance memory; do cp "$ROOT/scripts/$_s.sh" "$E2E/scripts/"; done
+  printf 'smoke\ttrue\n' > "$E2E/.harness/checks.tsv"
+  : > "$E2E/.harness/required-files.txt"
+  printf 'src-typo/\t\t手滑目录\n' > "$E2E/.harness/hygiene.tsv"
+  git -C "$E2E" init -q && git -C "$E2E" config user.email t@t && git -C "$E2E" config user.name t
+  git -C "$E2E" add -A && git -C "$E2E" commit -qm e2e-base
+  bash "$E2E/scripts/baseline.sh" snap >/dev/null 2>&1
+  ( cd "$E2E" && bash scripts/deliver.sh >"$OUT" 2>&1 ) && { echo "  ❌ FAIL 配置错误应阻 deliver"; exit 1; }
+  grep -q 'E_HYGIENE_CONFIG' "$OUT" || { echo "  ❌ FAIL deliver 未透出配置错误码: $(tail -3 "$OUT")"; exit 1; }
+  grep -q '流程坐标' "$OUT" && { echo "  ❌ FAIL 配置错误不得误标为流程坐标渗漏（误导排查方向）"; exit 1; }
+  rm -rf "$E2E"
+else
+  echo "  ❌ FAIL deliver 未按配置错误码分支文案（接线断）"; exit 1
+fi
+rm -f "$OUT"; rm -rf "$FAKE"
+echo "  ✅ PASS hygiene-config-fail-visible（缺目录/无TAB/非法ERE三形态 + 多错报全 + 回退免检 + deliver 分支）"
+
 echo
 echo "== 全部测试通过 =="

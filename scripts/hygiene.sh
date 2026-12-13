@@ -11,7 +11,9 @@
 #   PAT 非空 = 按域完全覆写默认词表，用于剔除领域义误触词）。
 #   文件缺失或无有效域行 → 回退内置默认域（scripts/ tests/ tools/ .pi/extensions/），行为与
 #   历史硬编码逐字一致——已装机消费仓零破坏是配置面成立的前提。
-#   本文件属配置面（禁区 3 六件之一，confgate 对账）。
+#   本文件属配置面（禁区 3 六件之一，confgate 对账）。声明行配置错误（目录不存在/整行无 TAB/非法 ERE）
+#   报 E_HYGIENE_CONFIG 退出码 2（fail-visible，区别于违例拦截的 1）——静默零命中=typo 调瞎闸门；
+#   内置回退域不做目录存在性检查（消费仓普遍缺 tools/.pi 子项，检查即开箱假红）。
 # 未跟踪全量面仅模板仓自身启用（package.json name 判定）：安装器/测试沙箱拷出的机构副本
 #   未 commit 前会整批落进未跟踪域——那不是本批新增，扫了必撞存量债（消费者沙箱假红实锤）。
 #   边界：消费者仓的新建文件不在未跟踪面（tracked 文件 diff 面照常守），依赖本仓纪律 + 评审轴。
@@ -31,7 +33,9 @@ SELF="scripts/hygiene.sh"
 
 # DOM_ROWS：生效扫描域，每行 "目录/<TAB>PAT"（PAT 空 = 用默认词表）
 DOM_ROWS=""
+TSV_ACTIVE=""
 if [ -f "$HYGIENE_TSV" ]; then
+  TSV_ACTIVE=1
   DOM_ROWS=$(awk -F'\t' '{
     d=$1; p=$2
     gsub(/\r/, "", d); gsub(/\r/, "", p)                       # CRLF 行尾归一（否则域/词表静默失效）
@@ -42,15 +46,36 @@ if [ -f "$HYGIENE_TSV" ]; then
     printf "%s\t%s\n", d "/", p
   }' "$HYGIENE_TSV" 2>/dev/null)
 fi
-[ -n "$DOM_ROWS" ] || DOM_ROWS="$DEFAULT_DOMAINS"
 
-while IFS=$'\t' read -r _d _p; do                              # 非法 ERE fail-visible（退出码 2=语法错）：
-  [ -n "$_p" ] || continue                                      #   静默零命中=配置面 typo 调瞎闸门，与禁区 3 同题
-  grep -E -- "$_p" /dev/null >/dev/null 2>&1 || [ $? -ne 2 ] || {
-    printf 'hygiene: 非法 ERE（域 %s）: %s\n' "$_d" "$_p" >&2
-    exit 1
-  }
-done <<< "$DOM_ROWS"
+# 配置面校验（fail-visible，E_HYGIENE_CONFIG，退出码 2 区别于违例拦截的 1）——只判用户显式声明行：
+# 内置回退域不做目录存在性检查（消费仓普遍无 tools/.pi/extensions，检查即开箱假红）。
+# 无 TAB 分列行（首列会漂成拼了说明的死域）、声明目录不存在、非法 ERE 三类一次报全——
+# 静默零命中=闸门被 typo 调瞎，与禁区 3 同题；deliver 按码分支文案防误导排查方向。
+cfg_err=""
+if [ -n "$TSV_ACTIVE" ] && [ -n "$DOM_ROWS" ]; then
+  while IFS= read -r ln; do
+    t="$ln"
+    t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"   # 首尾空白含 \r 归一（与 awk 口径一致）
+    [ -n "$t" ] || continue
+    case "$t" in \#*) continue ;; esac
+    case "$t" in *$'\t'*) : ;; *) cfg_err="$cfg_err$HYGIENE_TSV: E_HYGIENE_CONFIG: 整行无 TAB 分列: $t
+" ;; esac
+  done < "$HYGIENE_TSV"
+  while IFS=$'\t' read -r d p; do
+    [ -n "$d" ] || continue
+    dd="${d%/}"
+    [ -d "$dd" ] || cfg_err="$cfg_err$HYGIENE_TSV: E_HYGIENE_CONFIG: 声明目录不存在: $dd
+"
+    [ -n "$p" ] || continue
+    grep -E -- "$p" /dev/null >/dev/null 2>&1 || [ $? -ne 2 ] || cfg_err="$cfg_err$HYGIENE_TSV: E_HYGIENE_CONFIG: 非法 ERE（域 ${dd}）: $p
+"
+  done <<< "$DOM_ROWS"
+  if [ -n "$cfg_err" ]; then
+    printf '%s' "$cfg_err"
+    exit 2
+  fi
+fi
+[ -n "$DOM_ROWS" ] || DOM_ROWS="$DEFAULT_DOMAINS"
 
 pat_for() { # $1=文件路径 → 输出该文件的 ERE（不在任何扫描域则无输出）
   local d p
