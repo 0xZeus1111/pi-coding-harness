@@ -254,7 +254,7 @@ memory.tsv 的 Detection 列是可执行命令，写入即成为 verify 的一�
 
 ### 6.6 重录 demo（模板仓专用）
 
-`bash tools/record-demo.sh` 重录整条管线；提示词用 `DEMO_P1` / `DEMO_P2` 覆盖；只遮用户名和家目录，不遮 agent 行为。
+`bash tools/record-demo.sh` 重录整条管线；提示词用 `DEMO_P1` / `DEMO_P3` 可覆盖；`DEMO_PROJECT=/path` 用任意真实项目演示（当前 demo 素材 = pi-harness-example 副本：布景 --min 边界缺陷，布景红灯经 `node --test` 验证后才开机，原仓零改动）；只遮用户名和家目录，不遮 agent 行为。产物三件：`assets/demo.gif`（README 预览）、`assets/demo.cast`（掩码后源文件，改渲染参数可 agg 直接重渲免重录）、`assets/demo.mp4`（需 ffmpeg；逐字平滑渲染 1920×1080，平滑仅呈现层插值、内容零改动；README 原片链接经 jsDelivr 分发；缺 ffmpeg 跳过并提示）。注：终端实录的帧率真相——画面只在输出瞬间变化，平均帧率低于渲染上限是固有属性，对外描述只说分辨率不说 fps，细节见脚本头注释。
 
 ## 7. 验收清单
 
