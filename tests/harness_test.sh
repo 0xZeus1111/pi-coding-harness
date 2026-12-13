@@ -230,7 +230,7 @@ grep -q '探针' "$ROOT/AGENTS.md" || { echo "  ❌ FAIL AGENTS 缺数值断言�
 echo "  ✅ PASS hc-gate-and-cache-defense-present"
 
 echo "== T15: mode=cache 逐项内容指纹缓存（命中/FAIL不缓存/失效/绕过）=="
-printf '.harness/verify-cache*\n.runs\n.harness/baseline/\n.harness/checkpoints/\n' > .gitignore   # 缓存产物/哨兵文件不进指纹域（真实项目同理，模板 .gitignore 已带；checkpoints=T-G3 套件级预防）
+printf '.harness/verify-cache*\n.runs\n.harness/baseline/\n.harness/checkpoints/\n' > .gitignore   # 缓存产物/哨兵文件不进指纹域（真实项目同理，模板 .gitignore 已带；checkpoints=快照产物不入指纹域的套件级预防）
 # 逐路径摘除：git rm 多 pathspec 全有或全无（任一路径不在索引即整条 fatal，其余不摘）；
 # tracked 的缓存产物改写必进指纹域 → 缓存永不命中（2026-12-03 跨仓对齐日实测病发）
 for _p in .harness/verify-cache .harness/verify-cache.checks .harness/baseline; do git rm -r --cached --quiet "$_p" >/dev/null 2>&1 || true; done
@@ -287,7 +287,7 @@ grep -qiE 'cargo|npm |npx|pytest|go test|mvn|gradle' "$ROOT"/scripts/*.sh && { e
 grep -q 'cache' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv 注释未声明 cache 模式用法"; exit 1; }
 echo "  ✅ PASS lang-neutral-and-defense"
 
-echo "== T18: tasklist 未勾项提取 + harness-status 同源注入（T-G2 进度锚点）=="
+echo "== T18: tasklist 未勾项提取 + harness-status 同源注入（进度锚点）=="
 mkdir -p .harness/tasks
 cat > .harness/tasks/current.md <<'EOF'
 # Task
@@ -327,7 +327,7 @@ grep -q 'tasklist.sh' "$ROOT/.pi/extensions/harness-status.ts" || { echo "  ❌ 
 rm -f .harness/tasks/current.md
 echo "  ✅ PASS tasklist-progress-injection"
 
-echo "== T19: diag 单文件诊断 + harness-diag 扩展接线（T-G1 编辑诊断回路）=="
+echo "== T19: diag 单文件诊断 + harness-diag 扩展接线（编辑诊断回路）=="
 printf '#!/usr/bin/env bash\necho ok\n' > clean.sh
 printf 'if true\n' > broken.sh
 echo x > f.md
@@ -396,7 +396,7 @@ grep -q 'diag.sh' "$ROOT/.harness/checks.tsv" || { echo "  ❌ FAIL checks.tsv �
 rm -f ext_probe.mjs broken.ts good_ts.ts broken.sh clean.sh f.md
 echo "  ✅ PASS diag-edit-feedback-loop"
 
-echo "== T20: diag.tsv 多语言映射表（T-G4 项目侧声明式接入）=="
+echo "== T20: diag.tsv 多语言映射表（项目侧声明式接入）=="
 mkdir -p .harness
 # 无表 = 内置零回归（T19 同断言再钉一次关键路径）
 rm -f .harness/diag.tsv
@@ -480,7 +480,7 @@ grep -q 'diag.tsv' "$ROOT/USAGE.md" || { echo "  ❌ FAIL USAGE.md 缺表用法�
 rm -f .harness/diag.tsv ext_probe4.mjs g2_clean.sh g2_broken.sh plain.md v.probex q.okx q.missx q.noisy q.dupx q.goodx .probe-ran
 echo "  ✅ PASS diag-tsv-multilang-table"
 
-echo "== T21: checkpoint 回合快照/恢复（T-G3 大重构保险丝）=="
+echo "== T21: checkpoint 回合快照/恢复（大重构保险丝）=="
 mkdir -p .harness/checkpoints
 grep -qx '.harness/checkpoints/' .gitignore 2>/dev/null || echo '.harness/checkpoints/' >> .gitignore   # 快照产物自身不得入树（否则每次 snap 都改树→增量永假；且 tracked 后触发 restore P0 链）
 [ -e .git ] || { echo "  ❌ FAIL T21 依赖测试仓 git（T5 已建）"; exit 1; }
@@ -600,7 +600,7 @@ rm -f rfile.txt gone.txt created_after.txt keepfile.txt
 echo "  ✅ PASS checkpoint-turn-rollback"
 
 echo
-echo "== T22: G3 跟进票——tracked sidecar/撞号避让/报数对账/子目录锚定（T-G3F）=="
+echo "== T22: checkpoint 边角修复——tracked sidecar/撞号避让/报数对账/子目录锚定=="
 mkdir -p .harness/checkpoints
 grep -qx '.harness/checkpoints/' .gitignore 2>/dev/null || echo '.harness/checkpoints/' >> .gitignore
 # T21 探针遗留的 refs 故意不清——撞号探针需要存活旧 ref（revs 已被 T21 末尾删除，从空索引重建正是撞号现场）

@@ -1,4 +1,4 @@
-// .pi/extensions/harness-diag.ts — 编辑后诊断回路（T-G1；T-G4 多语言表）
+// .pi/extensions/harness-diag.ts — 编辑后诊断回路（多语言覆盖靠项目检查表，见下）
 //
 // edit/write 成功落盘后跑 scripts/diag.sh（检查命令与受检判定单一实现）：
 // 覆盖 = .harness/diag.tsv 项目表（优先）+ 内置 .sh/.bash/.ts——本扩展不得持有任何扩展名清单（单源防漂移）。
@@ -9,7 +9,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
 
-const DIAG_TIMEOUT_MS = 5000; // A4 延迟预算：超时注入「未完成」，不阻塞编辑
+const DIAG_TIMEOUT_MS = 5000; // 延迟预算（人工审批拍定的编辑链路上限）：超时注入「未完成」，不阻塞编辑
 
 export default function (pi: ExtensionAPI) {
   pi.on("tool_result", async (event) => {

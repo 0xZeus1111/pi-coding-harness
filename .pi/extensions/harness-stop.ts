@@ -3,17 +3,17 @@
 // agent_before_settle 是 final actionable boundary——
 //   1. 工作区有未提交变更 且 verify.sh 非全绿 → 注入"不要声称完成"警告
 //   2. .harness/tasks/current.md 有待人工项 → 注入提醒
-//      （2026-12-08 单源化：判定复用 scripts/tasklist.sh——与 harness-status 同一实现，
-//       与 guard/deliver 同口径；旧内联解析是第四处实现=漂移源，同 fingerprint.sh 教训）
+//      （判定复用 scripts/tasklist.sh——单一实现：与 harness-status 同源码，
+//       与 guard/deliver 同口径；内联解析会是第四处实现=漂移源，同 fingerprint.sh 教训）
 // 返回 custom_message（进 LLM 上下文）+ continue: true 请求一轮续跑，模型据此继续修复而非虚报完成。
 //
-// 警告分两类，续跑策略不同（2026-11-21 修订）：
+// 警告分两类，续跑策略不同：
 //   - 模型可修（verify 未绿）→ continue 续跑，MAX_REMINDERS 防死循环烧 token；
 //   - 需人工（确认项未勾选）→ **只提醒一次、不续跑**——模型无法勾选，续跑只会重复摆清单。
 // 超限（verify 长期不绿）只注入警告不再 continue（模块级计数器，/reload 重置）。
 // verify 全绿或工作区干净时不打扰，自然收敛。
 //
-// VERIFY-CACHE（2026-11-30 复盘提速；2026-12-03 对齐模板通用上模 1f9e7b1）：
+// VERIFY-CACHE（提速机制，避免同一变更集重复全量验证）：
 //   工作区内容指纹单一实现 = scripts/fingerprint.sh（deliver/verify/harness-stop 同调此脚本，
 //   双实现靠人肉纪律对齐 = 漂移源）。绿判定：deliver/上次 verify 全绿写 .harness/verify-cache
 //   （工作区指纹），settle 时指纹命中 = 字节未变且上次全绿 → 跳过重复全量（教训：同一套
@@ -23,7 +23,7 @@
 //   前提：verify 只依赖 git 可见文件；若某闸门读 gitignored 产物（state/*.json），
 //   先重新生成（生成使指纹变→缓存自然失效），否则该项目不适用本缓存。
 //
-// 性能修复（2026-11-27，"对话结束卡顿"根因处理——若本文件被回退为同步 execFileSync 会重新冻住会话）：
+// 性能修复（"对话结束卡顿"根因处理——若本文件被回退为同步 execFileSync 会重新冻住会话）：
 //   execFileSync → async execFile + 超时：同步跑全量 verify 阻塞扩展宿主事件循环（TUI 假死），
 //   且构建工具链锁被并发会话持有时可能无限等待。超时按"未确认全绿"处理（fail-closed）。
 //   inflight 去重：本会话内同一 verify 不并发跑两份。
@@ -153,7 +153,7 @@ export default function (pi: ExtensionAPI) {
       verify_unclean = verdict !== "pass";
     }
 
-    // HC 待人工判定复用 tasklist.sh 单一实现（2026-12-08 单源化，删原内联解析）；
+    // HC 待人工判定复用 tasklist.sh 单一实现（不用内联解析，防漂移源复活）；
     // 毫秒级同步调用同 fingerprint 先例（异步化教训只针对分钟级全量 verify）。
     try {
       const tl = execFileSync("bash", ["scripts/tasklist.sh"], { encoding: "utf8" });
