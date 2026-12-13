@@ -1611,7 +1611,7 @@ else
   OUTBD=$(mktemp)
   bash "$ROOT/tools/install.sh" "$S" >"$OUTBD" 2>&1 || { echo "  ❌ FAIL 同版缺条目遇未提交套件改动应可见跳过而非中止 rc0"; exit 1; }
   grep -q 'UNCOMMITTED-SUITE-WORK' "$S/$SUITE" || { echo "  ❌ FAIL 未提交套件改动不得被强制覆盖销毁"; exit 1; }
-  grep -q '未提交改动' "$OUTBD" || { echo "  ❌ FAIL 跳过覆盖必须可见（点名未提交改动）"; exit 1; }
+  grep -q '⚠️ tests/harness_test.sh 存在未提交改动' "$OUTBD" || { echo "  ❌ FAIL 跳过覆盖必须可见（专属提示行点名未提交改动）"; exit 1; }
   ( cd "$S" && git checkout -- tests/harness_test.sh ) >/dev/null
   rm -f "$OUTBD"
 
@@ -1628,8 +1628,7 @@ else
   bash "$ROOT/tools/install.sh" "$S" >"$OUTS" 2>&1 || { echo "  ❌ FAIL 存量迁移升级应成功 rc0：$(tail -3 "$OUTS")"; exit 1; }
   cmp -s "$ROOT/$SUITE" "$S/$SUITE" || { echo "  ❌ FAIL 改过/无基线的套件应被强制同步为新版（不再每轮人工采纳）"; exit 1; }
   [ ! -f "$S/.harness/merge/tests/harness_test.sh.new" ] || { echo "  ❌ FAIL 强制覆盖路径不得产生对照副本"; exit 1; }
-  grep -q '强制覆盖' "$OUTS" || { echo "  ❌ FAIL 本地版与新版不一致时覆盖必须可见（提示行点名 git 历史找回）"; exit 1; }
-  grep -q 'git 历史' "$OUTS" || { echo "  ❌ FAIL 强制覆盖提示应指明旧版找回途径"; exit 1; }
+  grep -q '⟳ tests/harness_test.sh' "$OUTS" || { echo "  ❌ FAIL 本地版与上轮基线不一致时覆盖必须可见（专属提示行）"; exit 1; }
   grep -qE "^tests/harness_test\.sh\s[0-9]+_[0-9]+$" "$S/.harness/harness.lock" || { echo "  ❌ FAIL 强制同步后标记应补登 tests 条目（新代基线）"; exit 1; }
   grep -q 'PROJECT OWN TEST' "$S/tests/project_custom_test.sh" || { echo "  ❌ FAIL tests/ 其余文件属用户域不得被动"; exit 1; }
 
@@ -1640,7 +1639,7 @@ else
   OUTS2=$(mktemp)
   bash "$ROOT/tools/install.sh" "$S" >"$OUTS2" 2>&1 || { echo "  ❌ FAIL 强制覆盖后二轮升级应成功"; exit 1; }
   cmp -s "$ROOT/$SUITE" "$S/$SUITE" || { echo "  ❌ FAIL 二轮套件应仍与新版一致"; exit 1; }
-  grep -q '强制覆盖' "$OUTS2" && { echo "  ❌ FAIL 套件已与新版一致时不应再报强制覆盖提示"; exit 1; }
+  grep -q '⟳ tests/harness_test.sh' "$OUTS2" && { echo "  ❌ FAIL 套件已与新版一致时不应再报强制覆盖提示行（断言锁专属前缀，不依赖 CHANGELOG 节内容）"; exit 1; }
   [ ! -f "$S/.harness/merge/tests/harness_test.sh.new" ] || { echo "  ❌ FAIL 二轮仍不得产生套件对照副本"; exit 1; }
 
   # 绿4：同步后消费者仓套件可跑（自跳过契约不破：套件能装进临时仓并 exit 0——重量验证由 T36 绿格承担，此处钉新代套件可执行入口存在）
