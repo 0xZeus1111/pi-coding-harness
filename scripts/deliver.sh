@@ -66,8 +66,14 @@ fi
 #   证据即阻塞——改考卷 = 改证据链；判定单源 scripts/confgate.sh（证据口径委托 tasklist.sh --confirm）
 bash "$ROOT/scripts/confgate.sh" || exit 1
 # 新增注释流程坐标卫生（增量扫描；存量清理另票）——命中即阻塞；追溯放 commit message/任务文档
-HYG=$(bash "$ROOT/scripts/hygiene.sh" 2>&1)
-if [ -n "$HYG" ]; then
+# 退出码 2=hygiene.tsv 配置面错误（E_HYGIENE_CONFIG：缺目录/无TAB分列/非法ERE），文案分支区分于渗漏——
+# 两类红的修复面不同（改配置 vs 改注释），混报会把排查方向带偏
+HYG=$(bash "$ROOT/scripts/hygiene.sh" 2>&1); HYG_RC=$?
+if [ "$HYG_RC" -eq 2 ]; then
+  echo "❌ hygiene 配置面错误（E_HYGIENE_CONFIG）——按报出项修 .harness/hygiene.tsv（声明目录不存在/整行无 TAB/非法 ERE）："
+  printf '%s\n' "$HYG" | head -10 | sed 's/^/   /'
+  exit 1
+elif [ -n "$HYG" ]; then
   echo "❌ 本批新增行携带流程坐标（决策号/评审对话号/任务域指针）——注释须自包含领域语言："
   printf '%s\n' "$HYG" | head -10 | sed 's/^/   /'
   exit 1
