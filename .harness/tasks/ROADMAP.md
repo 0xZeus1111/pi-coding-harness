@@ -6,7 +6,7 @@
 ## 待立项：Show HN 发布票（前置就绪中，2026-12-11 更新）
 
 - 已完成：CI 假红根因修复（taskid-leak quotePath 跨环境误报，T32 双向钉）；v0.1.4 tag + GitHub Release 已发；npm 0.1.4 已发布（registry 实测 2026-12-11T14:43Z）；示例仓已公开并幂等升级至 0.1.4（新增 hygiene.sh，verify 13 项全绿），本仓 README Roadmap 实例链接已替换；social preview / Show-and-tell 帖（issue #1，待网页转 Discussion 置顶）/ good-first issues #2–#5 / 推广文案包（~/Downloads/pi-harness-promo/）就绪。
-- 刷新依赖：已销——示例装的是 v0.1.3，npm 0.1.4 发布后示例已重跑 `npx -y pi-coding-harness .` 幂等升级（2026-12-11）；tasklist/deliver/guard 三件同步属既定同步票范畴，不在示例面强推。
+- 刷新依赖：已销——示例装的是 v0.1.3，npm 0.1.4 发布后示例已重跑 `npx -y pi-coding-harness .` 幂等升级（2026-12-11）；~~tasklist/deliver/guard 三件同步属既定同步票范畴~~——同步票已由装机标记+升级同步机制落地销账（未改引擎文件自动同步，三件同代由升级单次收敛；存量无标记仓首轮保守采纳、二轮同步，示例仓升级需跑两次 npx）。
 - 观察登记（非缺陷）：装机链路实测零摩擦；消费者侧唯一坎是自己填考卷时用了 `node --test .`（node 24 不接受该形态，属用户手册范畴）。
 
 ## 已完成：存量注释流程坐标清理（2026-12-11 落地）
@@ -18,6 +18,12 @@
 - 目标：`pi install npm:pi-coding-harness` 用户进入未装机构的项目时，扩展（如 harness-status）检测到缺 scripts/.harness 机构，提示用户一行 `npx -y pi-coding-harness .` 完成完整安装。
 - 风险层：涉 `.pi/extensions/`（时序强制层，高风险）；检测不得拖慢每轮注入；提示文案需与 HC-GATE 语义一致（预览态禁碰源码闸门文件）。
 - 前置契约：本票（npm 入口）发布后，以真实 `pi install npm:` + 新会话验证 bin/入口可用，再拆本票规格。
+
+## 待立项：版本落后被动提醒（升级票 HC-6 后续，2026-12-13 登记）
+
+- 目标：消费者 deliver 时提示"已装版本（读 .harness/harness.lock）+ 可重跑安装器升级"，让落后状态不靠用户主动查。
+- 边界：scripts/deliver.sh 属引擎域，本票发布后老装机升级即获得；措辞避开 lang-neutral 禁词（不写 npm/npx，写"重跑安装器"）。
+- 前置契约：升级票发布并示例仓实证后拆规格。
 
 ## 待立项：T-G3F 评审 P3 残余（checkpoint 边角，2026-12-03 记）
 
