@@ -2,7 +2,7 @@
 
 简体中文 | [README](README.md) | [English README](README.en.md) | [设计原理 docs/harness-design.md](docs/harness-design.md)
 
-这本手册只管"怎么用"：装好、从设计一路走到归档、日常对话、排障、定制。设计原理（"凭什么这样搭"）全部在 [`docs/harness-design.md`](docs/harness-design.md)。
+这本手册只管"怎么用"：装好、从设计一路走到归档、日常对话、排障、定制。设计原理（"凭什么这样搭"）全部在 [`docs/harness-design.md`](docs/harness-design.md)；想要书面的完整展开（含主线案例与边界讨论），读配套在线书籍[《AI 编码的真相：不是模型不够强，是流程缺了位》](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei)。
 
 ## 1. 安装（终端，一次性）
 

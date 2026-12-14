@@ -44,6 +44,8 @@ Real model calls, real gate execution — re-recording yields different content.
 
 Full architecture: [docs/harness-design.md](docs/harness-design.md) (Chinese); deep dives on the three verdict sources: [checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md) (Chinese).
 
+**Want the "why" in depth — companion online book** (Chinese): [*The Truth About AI Coding: It's Not the Model, It's the Missing Process*](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei). The theoretical counterpart of this harness, told through one running example: chapters 1–2 cover the four structural flaws and why a stronger model isn't the cure (the failure table above); chapters 3–9 walk the six-step pipeline (knowledge base, grill-me, task decomposition, propose/apply/archive, contract-first, feedback loop); Part 3 traces three arcs — compounding, control, exit; chapter 13 honestly maps what the process cannot guarantee. Free to read online.
+
 ## Install
 
 Requirements: a git repository; pi ≥1.5.2; node ≥22.6 (only for the `.ts` syntax gate).

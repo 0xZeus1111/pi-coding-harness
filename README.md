@@ -43,6 +43,8 @@
 
 机制总图见 [docs/harness-design.md](docs/harness-design.md)；判定面三来源（考卷 / 卷子存在性 / 坑注册）各有专文：[checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md)。
 
+**想弄明白"凭什么"——配套在线书籍**：[《AI 编码的真相：不是模型不够强，是流程缺了位》](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei)。本书是这套 harness 的理论版，用一条「纸面网格交易机器人」主线把同一套机制讲透：第 1–2 章讲四个结构性缺陷与"换更强模型不是解药"（对应上文五种翻车表），第 3–9 章讲四段接力六步落地（知识库、grill-me、任务分解、三段式、契约先行、实证更新知识），Part 3 讲复利 / 控制权 / 退场三条弧线，第 13 章诚实交代这套流程保证不了什么。免费在线阅读，全书路径与术语表见[扉页](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei/readme)。
+
 ## 安装
 
 前提：目标项目是 git 仓库；pi ≥1.5.2；node ≥22.6（仅 `.ts` 语法闸门需要）。
