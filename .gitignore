@@ -8,3 +8,5 @@
 .harness/checkpoints/
 # 技术 Wiki 产出（write-technical-wiki 输出目录，本地文档产物不入库，2026-12-09 裁决）
 .wiki/
+
+.DS_Store
