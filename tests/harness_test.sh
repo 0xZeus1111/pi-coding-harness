@@ -1954,7 +1954,7 @@ printf '# 本脚本词表含 回灌 形态字面量\n' >> "$FAKE/scripts/hygiene
 ( cd "$FAKE" && bash scripts/hygiene.sh >"$OUT" 2>&1 ) || { echo "  ❌ FAIL 自改词表行不得自噬：$(cat "$OUT")"; exit 1; }
 git -C "$FAKE" checkout -- scripts/hygiene.sh
 # 单源对账钉（不变式 5）：模板 tsv 星号行词表 == 引擎内置 PAT，两处漂移即红
-STAR=$(grep -E '^\*\t' "$ROOT/.harness/hygiene.tsv" | head -1 | cut -f2)
+STAR=$(grep -E $'^\*\t' "$ROOT/.harness/hygiene.tsv" | head -1 | cut -f2)  # $'' 引号：GNU grep 的 ERE 不把 \t 解释为 TAB（BSD 会），单引号写法在 Linux 恒不匹配（CI 首红实锤）
 BUILTIN=$(grep -E "^PAT='" "$ROOT/scripts/hygiene.sh" | sed "s/^PAT='//; s/'$//")
 [ -n "$STAR" ] && [ "$STAR" = "$BUILTIN" ] || { echo "  ❌ FAIL 模板星号行与引擎内置词表漂移：[$STAR] vs [$BUILTIN]"; exit 1; }
 rm -f "$OUT"; rm -rf "$FAKE"
