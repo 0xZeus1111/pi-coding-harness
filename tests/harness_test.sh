@@ -37,7 +37,18 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
 cp -r "$ROOT/scripts" "$ROOT/.harness" "$T/"
-mkdir -p "$T/tests" "$T/tools" "$T/.pi/extensions"   # 与模板仓目录集对齐：本仓 hygiene.tsv 显式声明的域在沙箱必须存在，否则 E_HYGIENE_CONFIG 假红（fail-visible 设计意图无误，是沙箱失真）
+mkdir -p "$T/tests" "$T/tools" "$T/.pi/extensions"   # 内置回退域集（hygiene.tsv 缺失/全注释时引擎默认扫描面）
+# 声明域对齐：ROOT hygiene.tsv 显式声明且 ROOT 实际存在的目录，沙箱必须预建——消费者仓声明域
+#   （如 src/ config/）不在沙箱时，T8+ deliver 的 hygiene 闸门必吃 E_HYGIENE_CONFIG 假红
+#   （fail-visible 设计意图无误，是沙箱失真）。ROOT 缺目录不建：保留 T42 缺目录报错契约，
+#   不在沙箱里把消费仓的 typo 声明调瞎。`*` 行是词表不是域；`#` 行/空行跳过；`./` 归一为仓根。
+if [ -f "$ROOT/.harness/hygiene.tsv" ]; then
+  while IFS=$'\t' read -r hdir _; do
+    case "$hdir" in ''|'#'*|'*') continue ;; esac
+    hdir="${hdir#./}"
+    [ -d "$ROOT/$hdir" ] && mkdir -p "$T/$hdir"
+  done < "$ROOT/.harness/hygiene.tsv"
+fi
 cd "$T"
 # 封闭性：清掉项目真配置（required-files/memory/current.md 是部署时填的，测试不依赖它们）
 : > .harness/required-files.txt
@@ -49,7 +60,9 @@ rm -rf "$T/.harness/checkpoints"   # 真仓 turn_end 自动快照产物会随 cp
 # sidecar 连索引找回+定点 commit 会把它们带回基线——故按段重申「摘除并 commit 固化」；只提交摘除，
 # 不 add -A（T22 残骸嵌套仓会让 add 全量 fatal）。tracked 改动拦截强度由 T33 自仓实测）
 release_gate_configs() {
-  git rm -r --cached -q --ignore-unmatch -- .harness/checks.tsv .harness/required-files.txt .harness/forbidden.txt .harness/append-only.txt .harness/memory.tsv >/dev/null 2>&1
+  git rm -r --cached -q --ignore-unmatch -- .harness/checks.tsv .harness/required-files.txt .harness/forbidden.txt .harness/append-only.txt .harness/memory.tsv >/dev/null 2>&1 || true
+  # || true 钉：非 git 仓（T5 首调用序）/index 锁竞争下 git rm fatal=128，set -eu 会静默终止整套件
+  #   ——「T1 段首输出后无声死亡」形态；本函数语义是无匹配即 no-op，失败面本就该由后续 commit/断言暴露
   git commit -qm harness-release-gate-configs >/dev/null 2>&1 || true
   # 红线：本函数用全 index 提交，新调用点必须保证入口无无关 staged 残留（现有三处均段首调用，成立）
   return 0
