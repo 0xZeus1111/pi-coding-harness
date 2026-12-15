@@ -12,6 +12,13 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 TMP=$(mktemp); BUILD_LOG=""; VC_ERR=$(mktemp)   # VC_ERR：5/6 缓存拒写明细收存，入 trap 防 SIGKILL 外异常路径泄漏
+
+# 阻塞出口统一归口：先落拦截账本再 exit 1（格式/容错单源 scripts/gate-log.sh，fail-open：
+# 缺件/只读目录静默跳过，裁决与退出码不依赖账本；不改变任何既有输出行）
+gate_block() { # $1=门名 $2=reason code $3=涉及对象
+  bash "$ROOT/scripts/gate-log.sh" deliver "$1" "$2" "$3" block 2>/dev/null || true
+  exit 1
+}
 trap 'rm -f "$TMP" "$BUILD_LOG" "$VC_ERR"' EXIT
 
 echo "== 1/6 审批与合规预检（秒级；不过则不浪费任何构建/测试时间）=="
@@ -28,35 +35,35 @@ if [ -f "$HC_FILE" ]; then
     if [ "${pend:-0}" -gt 0 ]; then
       echo "❌ .harness/tasks/current.md 存在未勾选的确认项（- [ ]）——审批未完成，不可交付。"
       echo "   请与用户逐条确认后勾选，或明确删除该任务文件。"
-      exit 1
+      gate_block hc-pending E_HC_PENDING "$HC_FILE"
     fi
     # ② HC 节内已勾选但无「用户回复：」证据 → 阻塞（防“按建议值无痕自勾”；harness-guard HC-GATE 同源）
     if [ "${norep:-0}" -gt 0 ]; then
       echo "❌ 存在无用户回复证据的勾选项（- [x] 行需含「用户回复：<摘要>」）——自勾不算审批。"
       printf '%s\n' "$AUDIT" | grep -vE '^(pending|noreply)=' | sed 's/^/   /'
-      exit 1
+      gate_block hc-noreply E_HC_NOREPLY "$(printf '%s\n' "$AUDIT" | grep -vE '^(pending|noreply)=' | head -5 | tr '\n' ' ')"
     fi
     # audit 报阻塞但两计数均零：判定面自身异常，fail-visible 阻塞不猜
     echo "❌ HC 判定异常（tasklist.sh --audit exit=1 但 pending/noreply 均为 0）——先修判定面再交付（HC_AUDIT_UNAVAILABLE）。"
-    exit 1
+    gate_block hc-audit E_HC_AUDIT_UNAVAILABLE "scripts/tasklist.sh"
   fi
   # ③ 只有勾选框、无任务规格正文 → 阻塞（审批查内容，不只查勾选）
   if ! grep -qiE '^#{1,3} *(Task|Scope|Acceptance|Verification)' "$HC_FILE"; then
     echo "❌ .harness/tasks/current.md 无任务规格正文（缺 Task/Scope/Acceptance Criteria 段）——只有勾选框不算审批。"
     echo "   请用 task-template 六段式写清规格（两个不同任务不应共用同一组勾选框）。"
-    exit 1
+    gate_block hc-nospec E_HC_NOSPEC "$HC_FILE"
   fi
   # DIAGNOSTICS-CHECK：④ Diagnostics 声明校验（诊断面前置，行为变更须留排查证据的声明）
   #   只判存在性、不判质量——质量由 code-review-expert「证据可定位性」轴兜底；
   #   判定限节内（豁免字样在节外不算，T23 反例钉）；拦无意非安全边界，同 HC-GATE 口径；无 current.md 路径零改动。
   if ! grep -qE '^#{1,3}[[:space:]]*Diagnostics' "$HC_FILE"; then
     echo "❌ 任务规格缺 Diagnostics 节——行为变更须按节内要素填写，或列表行「- 豁免：无行为变更：<理由>」（要素与判据单源：.harness/tasks/task-template.md Diagnostics 节）。"
-    exit 1
+    gate_block diag-missing E_DIAG_MISSING "$HC_FILE"
   fi
   DIAG=$(awk '/^#{1,3}[[:space:]]*Diagnostics/{dg=1; next} /^#/{dg=0; next} dg' "$HC_FILE")
   if ! printf '%s' "$DIAG" | grep -q '[^[:space:]]'; then
     echo "❌ Diagnostics 节为空——按 task-template Diagnostics 节填写，或列表行「- 豁免：无行为变更：<理由>」（判定限节内，节外提及不算）。"
-    exit 1
+    gate_block diag-empty E_DIAG_EMPTY "$HC_FILE"
   fi
   echo "  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + 有规格正文 + Diagnostics 声明）"
 else
@@ -64,7 +71,13 @@ else
 fi
 # 配置面防篡改对账（禁区 3 机械化）：六件考卷文件相对 HEAD 有改动而 current.md HC 无点名用户
 #   证据即阻塞——改考卷 = 改证据链；判定单源 scripts/confgate.sh（证据口径委托 tasklist.sh --confirm）
-bash "$ROOT/scripts/confgate.sh" || exit 1
+CF=$(bash "$ROOT/scripts/confgate.sh" 2>&1); CF_RC=$?
+# 捕获→无条件回显→再判定：仅失败分支回显会吞绿态输出，违背既有输出逐字节不变的约束
+[ -n "$CF" ] && printf '%s\n' "$CF"
+if [ "$CF_RC" -ne 0 ]; then
+  # 提取式耦合 confgate.sh:41 的「（勾选+用户回复）:名单」措辞形——上游改动须同步本靶（文件在禁改面，改提取不改上游）
+  gate_block confgate E_CONFGATE "$(printf '%s\n' "$CF" | sed -nE 's/.*（勾选\+用户回复）://p' | head -1)"
+fi
 # 新增注释流程坐标卫生（增量扫描；存量清理另票）——命中即阻塞；追溯放 commit message/任务文档
 # 退出码 2=hygiene.tsv 配置面错误（E_HYGIENE_CONFIG：缺目录/无TAB分列/非法ERE），文案分支区分于渗漏——
 # 两类红的修复面不同（改配置 vs 改注释），混报会把排查方向带偏
@@ -72,11 +85,11 @@ HYG=$(bash "$ROOT/scripts/hygiene.sh" 2>&1); HYG_RC=$?
 if [ "$HYG_RC" -eq 2 ]; then
   echo "❌ hygiene 配置面错误（E_HYGIENE_CONFIG）——按报出项修 .harness/hygiene.tsv（声明目录不存在/整行无 TAB/非法 ERE）："
   printf '%s\n' "$HYG" | head -10 | sed 's/^/   /'
-  exit 1
+  gate_block hygiene-config E_HYGIENE_CONFIG "$(printf '%s' "$HYG" | head -5 | tr '\n' ' ')"
 elif [ -n "$HYG" ]; then
   echo "❌ 本批新增行携带流程坐标（决策号/评审对话号/任务域指针）——注释须自包含领域语言："
   printf '%s\n' "$HYG" | head -10 | sed 's/^/   /'
-  exit 1
+  gate_block hygiene-leak E_HYGIENE_LEAK "$(printf '%s' "$HYG" | head -5 | tr '\n' ' ')"
 fi
 APPEND_ONLY=".harness/append-only.txt"
 if [ -f "$APPEND_ONLY" ]; then
@@ -88,7 +101,9 @@ if [ -f "$APPEND_ONLY" ]; then
   done < "$APPEND_ONLY"
   if [ -n "$files" ]; then
     # shellcheck disable=SC2086 —— 有意分词：append-only.txt 每行一个文件路径
-    bash "$ROOT/scripts/compliance.sh" $files || exit 1
+    if ! bash "$ROOT/scripts/compliance.sh" $files; then
+      gate_block append-only E_APPEND_ONLY "${files}（声明面）"
+    fi
   else
     echo "  ✅ 无 append-only 声明（.harness/append-only.txt 空或全注释）"
   fi
@@ -109,7 +124,7 @@ if [ -f "$BUILD_STEP" ] && grep -qE '^[[:space:]]*[^#[:space:]]' "$BUILD_STEP"; 
   if ! bash "$BUILD_STEP" >"$BUILD_LOG" 2>&1; then
     echo "❌ 构建面失败（交付阻塞），末尾详情："
     tail -5 "$BUILD_LOG" | sed 's/^/   /'
-    exit 1
+    gate_block build-step E_BUILD_STEP "$BUILD_STEP"
   fi
   echo "  ✅ 构建面通过（.harness/build-step.sh）"
 else
@@ -120,21 +135,35 @@ echo
 echo "== 3/6 验证闸门（单次全量，状态文件复用给 4/6 回归对比）=="
 if ! bash "$ROOT/scripts/verify.sh" --state > "$TMP"; then
   echo "❌ 状态异常（未配置检查项），不可交付。"
-  exit 1
+  gate_block verify E_VERIFY_NOT_CONFIGURED ".harness/checks.tsv"
 fi
 # --state 恒 exit 0，须自查 FAIL 行判定（等价于正常模式的失败检测；cache 项在此路径落盘）
 if grep -q $'\tFAIL' "$TMP"; then
   echo "❌ verify 失败项："
   awk -F'\t' '$2=="FAIL" {print "   ❌ "$1}' "$TMP"
   echo "   失败详情：bash scripts/verify.sh"
-  exit 1
+  vnames=$(awk -F'\t' '$2=="FAIL" {print $1}' "$TMP" | tr '\n' ' ')
+  # 恒等式破坏单独分坑（计数说谎≠普通检查红，修复面在引擎自身）
+  if printf '%s\n' "$vnames" | grep -qw verify-identity; then
+    gate_block verify E_VERIFY_IDENTITY_SUM "$vnames"
+  else
+    gate_block verify E_VERIFY_FAIL "$vnames"
+  fi
 fi
 passed=$(awk -F'\t' '$2=="PASS" {n++} END {print n+0}' "$TMP")
 echo "  ✅ verify：$passed 项通过 / 0 失败"
 echo
 
 echo "== 4/6 回归对比（baseline check，复用 3/6 状态文件）=="
-bash "$ROOT/scripts/baseline.sh" check --from "$TMP" || exit 1
+BL=$(bash "$ROOT/scripts/baseline.sh" check --from "$TMP" 2>&1); BL_RC=$?
+# 同 confgate 口径：绿态两行（当前失败项/放行）必须照常透传，捕获-回显-判定三步
+[ -n "$BL" ] && printf '%s\n' "$BL"
+if [ "$BL_RC" -ne 0 ]; then
+  tgt=$(printf '%s\n' "$BL" | awk '/阻塞交付：/{sub(/.*阻塞交付：/,""); print; exit}')
+  # --from 用法错误等形无名单行：对象列回退点名状态文件，不留静默空列
+  [ -n "$tgt" ] || tgt="${BL}（详见 ${TMP} 状态文件）"
+  gate_block baseline E_BASELINE_REGRESSION "$tgt"
+fi
 echo
 
 echo "== 5/6 变更摘要与验证指纹缓存 =="

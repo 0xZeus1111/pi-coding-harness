@@ -942,7 +942,7 @@ if is_template_repo; then
   const fs=require("fs"),path=require("path");
   const root=process.argv[1];
   const files=JSON.parse(fs.readFileSync(path.join(root,"package.json"))).files||[];
-  const skip=/^(baseline|checkpoints|verify-cache.*|current\.md|archive)$/;
+  const skip=/^(baseline|checkpoints|verify-cache.*|gate-log\.tsv|current\.md|archive)$/;   // gate-log=本地遥测（gitignored），与 verify-cache 同豁免口径
   let missing=[];
   for(const d of [".harness",".harness/tasks"]){
     for(const f of fs.readdirSync(path.join(root,d),{withFileTypes:true})){
@@ -2245,6 +2245,140 @@ D51=$(mktemp -d)
 ) || { echo "  ❌ FAIL matrix-identity 破坏形态（B* 探针码见行尾）"; rm -rf "$D51"; exit 1; }
 rm -rf "$D51"
 echo "  ✅ PASS matrix-identity（四形态守恒 · 破坏当轮非零+码 · state零新行/FAIL行承接 · guard_empty守恒）"
+
+echo "== T52: 闸门拦截账本（deliver 各阻塞出口落行 · 六列封闭格式 · fail-open · append-only 治理 · guard 接线钉）=="
+# 背景（onchain-mev「带因果结构的决策日志」移植）：拦截从屏幕一闪变成可聚合证据。
+# 格式契约六列：时间<TAB>来源<TAB>门名<TAB>reason code<TAB>对象<TAB>结果；写失败不影响裁决（观测 fail-open）。
+# guard 侧属时序层无沙箱运行面：静态钉接线（命中点调用原语、异常吞掉、不在 TS 复刻格式/路径）+ live 观察验收。
+D52=$(mktemp -d)
+(
+  cd "$D52"
+  git init -q . && git config user.email t@t && git config user.name t
+  mkdir -p scripts .harness/tasks
+  for s in deliver tasklist confgate hygiene compliance verify fingerprint verify-cache baseline gate-log; do
+    cp "$ROOT/scripts/$s.sh" scripts/
+  done
+  printf '.harness/verify-cache*\n.harness/gate-log.tsv\n' > .gitignore
+  printf '# Task\n\n# Scope\n\n# Acceptance Criteria\n\n# Diagnostics\nx\n\n# Verification\n\n' > .harness/tasks/current.md
+  printf 'smoke\ttrue\n' > .harness/checks.tsv
+  : > .harness/required-files.txt
+  : > .harness/memory.tsv
+  printf '# 历史\n- 旧条目一\n- 旧条目二\n- 旧条目三\n- 旧条目四\n- 旧条目五\n' > CHANGELOG.md
+  printf 'CHANGELOG.md\n' > .harness/append-only.txt
+  git add -A && git commit -qm base >/dev/null
+  bash scripts/baseline.sh snap >/dev/null
+  # A0 原语单元：五参落 6 列；对象字段含 TAB/换行被清洗（列数恒 6 是格式硬契约）
+  bash scripts/gate-log.sh deliver verify E_VERIFY_FAIL $(printf 'x\ty\nz\n') block
+  last=$(tail -1 .harness/gate-log.tsv)
+  [ "$(printf '%s' "$last" | awk -F'\t' '{print NF}')" = 6 ] || { echo A0b-列数必须恒为6; exit 11; }
+  printf '%s\n' "$last" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\t' || { echo A0c-UTC秒级时间戳; exit 11; }
+  n0=$(grep -c "" .harness/gate-log.tsv)
+  bash scripts/gate-log.sh only-two >/dev/null 2>&1 || { echo A0d-误用参数不得非零（判定面无感）; exit 11; }
+  [ "$(grep -c "" .harness/gate-log.tsv)" = "$n0" ] || { echo A0e-误用不得落行; exit 11; }
+  # A0i 零 stderr 硬钉：guard 经 execFileSync 默认 inherit stdio，原语泄漏直达宿主终端；
+  # 非法 MAX（非数字回退默认）与正常写两态 stderr 都必须为空
+  errA=$(GATE_LOG_MAX=abc bash scripts/gate-log.sh deliver g c t block 2>&1 >/dev/null)
+  [ -z "$errA" ] || { echo "A0i-非法MAX泄漏stderr[$errA]"; exit 11; }
+  # A0f 行数封顶轮转（本地遥测的历史约束=封顶非 append-only）：超限保留最新尾部
+  for r in 1 2 3 4; do GATE_LOG_MAX=3 bash scripts/gate-log.sh deliver verify E_ROTATE_PROBE "r$r" block; done
+  [ "$(grep -c "" .harness/gate-log.tsv)" = 3 ] || { echo A0f-封顶应恰留3行; exit 11; }
+  tail -1 .harness/gate-log.tsv | grep -q 'r4' || { echo A0g-轮转后尾行必须最新; exit 11; }
+  grep -q 'r1' .harness/gate-log.tsv && { echo A0h-旧行应被顶出; exit 11; }
+  n0=$(grep -c '' .harness/gate-log.tsv)
+  git add -A && git commit -qm seed-log >/dev/null
+  # B1 hc-pending：未勾选 → 阻塞且恰追加 1 行
+  printf '\n# Human Confirmation\n- [ ] 假设待确认\n' >> .harness/tasks/current.md
+  out52=$(bash scripts/deliver.sh 2>&1); rc52=$?
+  [ "$rc52" -ne 0 ] || { echo B1-hc未勾应阻塞; exit 11; }
+  l52=$(tail -1 .harness/gate-log.tsv)
+  [ "$(printf '%s' "$l52" | cut -f2)" = deliver ] || { echo B1b-来源列; exit 11; }
+  [ "$(printf '%s' "$l52" | cut -f3)" = hc-pending ] || { echo B1c-门名实际为 [$l52]; exit 11; }
+  [ "$(printf '%s' "$l52" | cut -f4)" = E_HC_PENDING ] || { echo B1d-reason code; exit 11; }
+  [ "$(printf '%s' "$l52" | cut -f6)" = block ] || { echo B1e-结果列; exit 11; }
+  [ "$(grep -c '' .harness/gate-log.tsv)" -eq $((n0+1)) ] || { echo B1f-每轮阻塞恰追加1行; exit 11; }
+  # B2 append-only 违规：先过 HC 门再改声明件旧行 → 合规闸阻塞且点名文件
+  sed -i.bak 's/- \[ \] 假设待确认/- [x] 假设待确认 | 用户回复：好/' .harness/tasks/current.md && rm -f .harness/tasks/current.md.bak
+  git add -A && git commit -qm hc-log >/dev/null
+  sed '2,6d' CHANGELOG.md > C.tmp && mv C.tmp CHANGELOG.md
+  out52=$(bash scripts/deliver.sh 2>&1); rc52=$?
+  [ "$rc52" -ne 0 ] || { echo B2-改写声明件应阻塞; exit 11; }
+  l52=$(tail -1 .harness/gate-log.tsv)
+  [ "$(printf '%s' "$l52" | cut -f4)" = E_APPEND_ONLY ] || { echo B2b-应报 E_APPEND_ONLY 实际[$l52]; exit 11; }
+  printf '%s' "$l52" | grep -q 'CHANGELOG.md' || { echo B2c-对象列应点名涉事件; exit 11; }
+  git checkout -- CHANGELOG.md
+  # B3 verify 失败项：门=verify，对象列携带 FAIL 名单（考卷属配置面六件，HC 需点名放行 confgate）
+  printf '\n- [x] .harness/checks.tsv 增 boom 探针 | 用户回复：好\n' >> .harness/tasks/current.md
+  printf 'boom\tfalse\nsmoke\ttrue\n' > .harness/checks.tsv
+  out52=$(bash scripts/deliver.sh 2>&1); rc52=$?
+  [ "$rc52" -ne 0 ] || { echo B3-verify红应阻塞; exit 11; }
+  l52=$(tail -1 .harness/gate-log.tsv)
+  [ "$(printf '%s' "$l52" | cut -f3)" = verify ] || { echo B3b-门名实际[$l52]; exit 11; }
+  [ "$(printf '%s' "$l52" | cut -f4)" = E_VERIFY_FAIL ] || { echo B3c-码; exit 11; }
+  printf '%s' "$l52" | grep -q 'boom' || { echo B3d-对象列应含失败项名; exit 11; }
+  printf 'smoke\ttrue\n' > .harness/checks.tsv
+  git add -A && git commit -qm b3 >/dev/null
+  # B4 绿批零行（AC6）：只记拦截不记 PASS
+  nb=$(grep -c "" .harness/gate-log.tsv)
+  out4=$(bash scripts/deliver.sh 2>&1) || { echo B4a-绿形应全过; exit 11; }
+  # 判定零变更的绿态透传钉：baseline 成功输出曾被「仅失败分支回显」吞掉（对拍约束的盲区形态）
+  printf '%s\n' "$out4" | grep -q '无新增回归' || { echo B4c-绿态回归对比输出必须透传; exit 11; }
+  [ "$(grep -c "" .harness/gate-log.tsv)" = "$nb" ] || { echo B4b-绿批账本零新增; exit 11; }
+  # B5 fail-open 真失效形：仅 chmod 555 目录不阻既有可写文件的 append（两侧都可写=对拍空转），
+  # 必须「删账本 + 目录只读」使 open-create 真失败；形态断言用行数增量=0 而非尾行 grep 恒真
+  printf '\n- [ ] 再挂一条\n' >> .harness/tasks/current.md
+  out_pre=$(bash scripts/deliver.sh 2>&1); rc_pre=$?
+  rm -f .harness/gate-log.tsv
+  chmod 555 .harness
+  out_ro=$(bash scripts/deliver.sh 2>&1); rc_ro=$?
+  [ "$rc_pre" = "$rc_ro" ] || { echo B5a-写失败态退出码应一致; exit 11; }
+  [ "$out_pre" = "$out_ro" ] || { echo B5b-写失败态输出应逐字节一致（写失败无感）; exit 11; }
+  [ ! -e .harness/gate-log.tsv ] || { echo B5c-目录只读期不得建账本; exit 11; }
+  err_ro=$(bash scripts/gate-log.sh deliver g c t block 2>&1 >/dev/null); roc=$?
+  chmod 755 .harness
+  [ -z "$err_ro" ] || { echo "B5d-建账本失败直调不得泄stderr[$err_ro]"; exit 11; }
+  [ "$roc" -eq 0 ] || { echo B5e-建账本失败原语仍应零退出; exit 11; }
+  # B6 identity 破坏经 verify 名单分坑：码升级 E_VERIFY_IDENTITY_SUM（恒等式键承接面）
+  sed 's/mat_total=$((mat_total+1))/mat_total=$((mat_total+2))/' scripts/verify.sh > sv.new && mv sv.new scripts/verify.sh
+  sed -i.bak '/- \[ \] 再挂一条/d' .harness/tasks/current.md && rm -f .harness/tasks/current.md.bak
+  out52=$(bash scripts/deliver.sh 2>&1); rc52=$?
+  [ "$rc52" -ne 0 ] || { echo B6a-恒等破坏应阻塞; exit 11; }
+  l52=$(tail -1 .harness/gate-log.tsv)
+  [ "$(printf '%s' "$l52" | cut -f4)" = E_VERIFY_IDENTITY_SUM ] || { echo B6b-应分坑为IDENTITY码实际[$l52]; exit 11; }
+  # B7 confgate 红形对象列：改无点名证据的配置件 → 账本必须列出文件名（防「静默空列」——比指针串更糟）
+  cp scripts/verify.sh scripts/verify.sh.b6 && cp "$ROOT/scripts/verify.sh" scripts/verify.sh
+  printf 'b7-required\n' >> .harness/required-files.txt
+  out52=$(bash scripts/deliver.sh 2>&1); rc52=$?
+  [ "$rc52" -ne 0 ] || { echo B7a-无点名配置面改动应阻塞; exit 11; }
+  l52=$(tail -1 .harness/gate-log.tsv)
+  [ "$(printf '%s' "$l52" | cut -f3)" = confgate ] || { echo B7b-门名实际[$l52]; exit 11; }
+  printf '%s' "$l52" | cut -f5 | grep -q 'required-files.txt' || { echo B7c-对象列必须点名涉事件文件实际[$(printf '%s' "$l52" | cut -f5)]; exit 11; }
+  git checkout -- .harness/required-files.txt 2>/dev/null || printf '' > .harness/required-files.txt
+) || { echo "  ❌ FAIL gate-log-accounts 运行面（探针码见行尾）"; chmod 755 "$D52/.harness" 2>/dev/null; rm -rf "$D52"; exit 1; }
+rm -rf "$D52"
+# C 组：guard 接线静态钉（时序层无沙箱运行面，live 观察验收）；格式/路径单源在 bash 原语
+GUARD="$ROOT/.pi/extensions/harness-guard.ts"
+[ -f "$GUARD" ] || { echo "  ❌ FAIL 缺 harness-guard.ts（接线靶不存在）"; exit 1; }
+for tok in E_GUARD_DENY E_GUARD_ASK E_GUARD_HC_GATE; do
+  grep -q "$tok" "$GUARD" || { echo "  ❌ FAIL guard 缺接线: $tok"; exit 1; }
+done
+NG52=$(grep -c 'logGate(' "$GUARD"); [ "$NG52" -ge 6 ] || { echo "  ❌ FAIL logGate 接线点不足（实到 ${NG52}，含定义）"; exit 1; }
+grep -q 'gate-log.sh' "$GUARD" || { echo "  ❌ FAIL guard 应经原语写账本（格式单源）"; exit 1; }
+grep -q 'gate-log.tsv' "$GUARD" && { echo "  ❌ FAIL guard 不得复刻账本路径（单源在脚本）"; exit 1; }
+echo "  ✅ PASS gate-log-accounts（六列封闭 · 逐门落行 · 绿批零行 · fail-open 对拍 · 封顶轮转 · guard 接线）"
+
+if [ -f "$ROOT/package.json" ] && grep -q '"name": *"pi-coding-harness"' "$ROOT/package.json" && [ -f "$ROOT/tools/install.sh" ]; then
+  # D 组：新引擎件分发面——首装携带 gate-log.sh、入装机标记、append-only 声明随分发件到达
+  # （内联模板仓判定：is_template_repo 定义在组中区，组级过滤子集不含——外联依赖会在窄跑形态静默跳过假绿）
+  S52=$(mktemp -d)
+  git -C "$S52" init -q && git -C "$S52" config user.email t@t && git -C "$S52" config user.name t
+  echo keep > "$S52/README.md" && ( cd "$S52" && git add -A && git commit -qm init ) >/dev/null
+  bash "$ROOT/tools/install.sh" "$S52" >/dev/null 2>&1 || { echo "  ❌ FAIL 首装应成功"; exit 1; }
+  [ -s "$S52/scripts/gate-log.sh" ] || { echo "  ❌ FAIL 首装应分发 gate-log.sh（消费者缺件=拦截链路断）"; exit 1; }
+  grep -qE '^scripts/gate-log\.sh\s' "$S52/.harness/harness.lock" || { echo "  ❌ FAIL gate-log.sh 应入引擎同步清单"; exit 1; }
+  grep -qxF '.harness/gate-log.tsv' "$S52/.gitignore" || { echo "  ❌ FAIL 首装应补账本 ignore 行（本地遥测不入库）"; exit 1; }
+  rm -rf "$S52"
+  echo "  ✅ PASS gate-log-distribution（首装分发 · 强制同步登记 · ignore 行随件到达）"
+fi
 
 echo
 echo "== 全部测试通过 =="

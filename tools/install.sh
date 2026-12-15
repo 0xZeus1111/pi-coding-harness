@@ -256,7 +256,7 @@ fi
 # .gitignore：只追加缺失行，既有内容一字不动（幂等）
 [ -f "$TGT/.gitignore" ] || : > "$TGT/.gitignore"
 grep -qxF '# pi-coding-harness runtime' "$TGT/.gitignore" || echo '# pi-coding-harness runtime' >> "$TGT/.gitignore"
-for line in '.harness/baseline/' '.harness/verify-cache*' '.harness/checkpoints/'; do
+for line in '.harness/baseline/' '.harness/verify-cache*' '.harness/checkpoints/' '.harness/gate-log.tsv'; do
   grep -qxF "$line" "$TGT/.gitignore" || echo "$line" >> "$TGT/.gitignore"
 done
 
