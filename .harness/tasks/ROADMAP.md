@@ -32,7 +32,7 @@
 - **关联假设**：恒等式口径 = checks.tsv 矩阵行，required/memory 两段不在内（段序契约单源另在，逐票 propose 时 HC 确认）；H-O-D（新增 T 组→README 两处计数同步）。
 - **依赖**：无（W1，与 T-O1b / T-O3 写集不重叠）。
 
-## T-O1b 闸门拦截账本（谁拦的、拦为什么，事后可重建）
+## 已完成（2026-12-15）：T-O1b 闸门拦截账本（谁拦的、拦为什么，事后可重建）
 
 - **职责**：deliver 各闸与 harness-guard deny/ask 命中时落自包含记录 {时间, 门名, reason code, 涉及对象}，可聚合可 join；写失败不影响闸门裁决。
 - **Scope 边界**：允许改 `scripts/deliver.sh`、`.pi/extensions/harness-guard.ts`、`.harness/append-only.txt`（登记账本，配置面，已获 HC 点名）、`tests/`、文档；不允许改 `scripts/verify.sh`（T-O1a 写集）、规则判定语义。

@@ -258,6 +258,10 @@ memory.tsv 的 Detection 列是可执行命令，写入即成为 verify 的一�
 
 `bash tools/record-demo.sh` 重录整条管线；提示词用 `DEMO_P1` / `DEMO_P3` 可覆盖；`DEMO_PROJECT=/path` 用任意真实项目演示（当前 demo 素材 = pi-harness-example 副本：布景 --min 边界缺陷，布景红灯经 `node --test` 验证后才开机，原仓零改动）；只遮用户名和家目录，不遮 agent 行为。产物三件：`assets/demo.gif`（README 预览）、`assets/demo.cast`（掩码后源文件，改渲染参数可 agg 直接重渲免重录）、`assets/demo.mp4`（需 ffmpeg；逐字平滑渲染 1920×1080，平滑仅呈现层插值、内容零改动；README 原片链接经 jsDelivr 分发；缺 ffmpeg 跳过并提示）。注：终端实录的帧率真相——画面只在输出瞬间变化，平均帧率低于渲染上限是固有属性，对外描述只说分辨率不说 fps，细节见脚本头注释。
 
+### 6.7 闸门拦截账本
+
+deliver 各阻塞出口与 harness-guard 的 deny/ask/HC-GATE 命中，逐事件追加 `.harness/` 下的 `gate-log.tsv`（六列：UTC 时间/来源/门名/reason code/涉及对象/结果；格式与容错单源 `scripts/gate-log.sh`）。只记拦截不记 PASS——绿批零行，账本低频可长驻。观测面 fail-open：账本不可写时裁决与输出和正常态逐字节一致。账本定位=本地遥测：不入库（首装自动补 .gitignore 行）、默认 1000 行封顶轮转（GATE_LOG_MAX 可调，只保最新尾部——审计读近期形态而非全量史）。聚合一行：`cd .harness && cut -f3,4 gate-log.tsv | sort | uniq -c`。
+
 ## 7. 验收清单
 
 **第一天（装完当场）：**

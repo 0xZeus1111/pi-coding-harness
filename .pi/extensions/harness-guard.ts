@@ -81,6 +81,19 @@ function hcAudit(): { blocked: boolean; detail: string } {
   }
 }
 
+// 拦截账本写入（观测面 fail-open）：格式/路径/容错单源 scripts/gate-log.sh，本处只传参——
+// 在 TS 复刻六列格式或账本路径 = 第二真相源（漂移教训同 fingerprint.sh 判例）。
+// 任何异常（缺件/只读/超时）吞掉：拦截判定与提示文案不得依赖账本可写。
+// 已知限制：脚本路径相对 process.cwd() 解析（与本文件 hcAudit/forbidden.txt 读取同域口径）——
+// cwd 非项目根时拦截链路整体失效，非账本独有失效面。
+function logGate(gate: string, code: string, target: string, result: string): void {
+  try {
+    execFileSync("bash", ["scripts/gate-log.sh", "guard", gate, code, target, result], { timeout: 2000 });
+  } catch {
+    /* 观测面失败静默：判定面不受影响 */
+  }
+}
+
 // 受保护面判定：源码/测试/脚本文件的修改需审批先行；文档（*.md）与规格目录（.harness/ .pi/ docs/）放行。
 // 目录用前缀/路径段锚定（子串匹配会让 src/docs/render.ts 这类路径误放行）。
 // 已知限制：bash 重定向/sed -i 可绕过——拦 edit/write 是拦无意违规，不防刻意绕过（软约束，AGENTS.md 已声明）。
@@ -101,6 +114,7 @@ export default function (pi: ExtensionAPI) {
       if (isProtectedSource(path)) {
         const hc = hcAudit();
         if (hc.blocked) {
+          logGate("guard-hc-gate", "E_GUARD_HC_GATE", path, "block");
           const offenders = hc.detail
             .split(/\r?\n/)
             .filter((l) => l && !/^pending=\d+$/.test(l) && !/^noreply=\d+$/.test(l))
@@ -120,6 +134,7 @@ export default function (pi: ExtensionAPI) {
 
     const deny = firstMatch(DENY, cmd);
     if (deny) {
+      logGate("guard-deny", "E_GUARD_DENY", cmd.slice(0, 200), "block");
       return {
         block: true,
         reason: `harness 禁区命令（deny）：${deny.source}。破坏性/不可逆操作，硬规则禁止执行。`,
@@ -128,6 +143,7 @@ export default function (pi: ExtensionAPI) {
 
     const forb = firstMatch(forbiddenPatterns(), cmd);
     if (forb) {
+      logGate("guard-forbidden", "E_GUARD_DENY", cmd.slice(0, 200), "block");
       return {
         block: true,
         reason: `harness 禁区命令：${forb.source}（.harness/forbidden.txt）。高风险操作需人工确认（见 AGENTS.md 硬规则 4）。`,
@@ -144,13 +160,18 @@ export default function (pi: ExtensionAPI) {
         `命令命中 ASK 矩阵（${ask.source}）：\n\n${cmd}\n\n批准后才会执行；拒绝将阻止执行。`,
         { timeout: CONFIRM_TIMEOUT_MS },
       );
-      if (ok) return; // 用户批准，放行
+      if (ok) {
+        logGate("guard-ask", "E_GUARD_ASK", cmd.slice(0, 200), "approved");
+        return; // 用户批准，放行
+      }
+      logGate("guard-ask", "E_GUARD_ASK", cmd.slice(0, 200), "denied");
       return {
         block: true,
         reason: `harness：用户拒绝了高风险命令（${ask.source}）——已拦截。若确需执行，请让用户重新批准。`,
       };
     }
     // 无交互界面（print/json 模式）：无法弹窗确认，fail-closed 拦截。
+    logGate("guard-ask", "E_GUARD_ASK", cmd.slice(0, 200), "fail-closed");
     return {
       block: true,
       reason: `harness 需人工批准：命令含「${ask.source}」。当前 ${ctx.mode} 模式无弹窗界面——请先向用户展示完整命令并获得明确同意，然后重试。`,
