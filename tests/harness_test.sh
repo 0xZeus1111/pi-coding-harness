@@ -2194,5 +2194,57 @@ D50=$(mktemp -d)
 rm -rf "$D50"
 echo "  ✅ PASS checkpoint-retention-replay"
 
+echo "== T51: verify 矩阵对账恒等式键（实跑+复用+跳过 ≡ 总数）——计数说谎当轮 FAIL =="
+# 背景（onchain-mev probe lump 教训移植）：检查项跨层双计/漏计会让全绿信号静默说谎。
+# 本组钉：冷/热/聚焦/no-cache 四形态汇总行守恒；破坏 fixture（改副本计数）当轮非零 + reason code；
+# --state PASS 侧零新增行（旧状态形状逐字节不变），破坏时落 verify-identity FAIL 行供 deliver 机械阻塞；
+# 空命令结构 FAIL 行计入实跑桶（守恒覆盖 guard_empty 形态）。
+D51=$(mktemp -d)
+(
+  cd "$D51"
+  git init -q . && git config user.email t@t && git config user.name t
+  mkdir -p scripts .harness
+  cp "$ROOT/scripts/verify.sh" "$ROOT/scripts/fingerprint.sh" scripts/
+  printf '.harness/verify-cache*\n.cnt\n' > .gitignore
+  echo v1 > scripts/eng.sh
+  git add -A && git commit -qm init >/dev/null
+  printf 'fast\ttrue\nslow\tprintf x >> .cnt\tcache\nlate\ttrue\n' > .harness/checks.tsv
+  o=$(bash scripts/verify.sh) || { echo A0-全过轮应零退出; exit 11; }
+  printf '%s\n' "$o" | grep -qx '==> 矩阵对账：总 3 = 实跑 3 + 复用 0 + 跳过 0' || { echo A1-冷跑四键应守恒; exit 11; }
+  o=$(bash scripts/verify.sh) || { echo A2-热跑应零退出; exit 11; }
+  printf '%s\n' "$o" | grep -qx '==> 矩阵对账：总 3 = 实跑 2 + 复用 1 + 跳过 0' || { echo A2b-命中行计回复用桶; exit 11; }
+  o=$(bash scripts/verify.sh --test fast) || { echo A3-聚焦应零退出; exit 11; }
+  printf '%s\n' "$o" | grep -qx '==> 矩阵对账：总 3 = 实跑 1 + 复用 0 + 跳过 2' || { echo A3b-豁免行必须进跳过桶不得静默丢行; exit 11; }
+  o=$(bash scripts/verify.sh --no-cache) || { echo A4-no-cache应零退出; exit 11; }
+  printf '%s\n' "$o" | grep -qx '==> 矩阵对账：总 3 = 实跑 3 + 复用 0 + 跳过 0' || { echo A4b-no-cache复用归零; exit 11; }
+  bash scripts/verify.sh --state | grep -q 'verify-identity' && { echo A5-state正常态不应有新行; exit 11; }
+  printf 'bad\t\t\n' > .harness/checks.tsv
+  o=$(bash scripts/verify.sh); [ $? -ne 0 ] || { echo A6-空命令行应FAIL; exit 11; }
+  printf '%s\n' "$o" | grep -qx '==> 矩阵对账：总 1 = 实跑 1 + 复用 0 + 跳过 0' || { echo A6b-空命令行计入实跑保守恒; exit 11; }
+  # 跨域探针（开发期实锤形态）：memory.tsv guardrail 走 run_check 但不在对账域，不得污染三桶
+  printf 'c1\ttrue\nc2\ttrue\n' > .harness/checks.tsv
+  printf 'M900\ts\tr\tf\tg\ttrue\nM901\ts\tr\tf\tg\ttrue\n' > .harness/memory.tsv
+  o=$(bash scripts/verify.sh) || { echo A7-guardrail全过应零退出; exit 11; }
+  printf '%s\n' "$o" | grep -qx '==> 矩阵对账：总 2 = 实跑 2 + 复用 0 + 跳过 0' || { echo A7b-guardrail行禁入对账域实锤钉; exit 11; }
+  rm -f .harness/memory.tsv
+) || { echo "  ❌ FAIL matrix-identity 正常形态（A* 探针码见行尾）"; rm -rf "$D51"; exit 1; }
+(
+  cd "$D51"
+  # 破坏 fixture：把矩阵行计数自增改为 +2（模拟漏计一行）——恒等式必须当轮揭穿。
+  # 考卷重置为三行全过：破坏是唯一失败源，B1 的 rc≠0 才真归因恒等式而非残留 FAIL。
+  printf 'fast\ttrue\nslow\ttrue\nlate\ttrue\n' > .harness/checks.tsv
+  # 耦合声明：靶字符串属本套件自夹具，verify.sh 该行的守恒语义由 T51 钉住，重构时同步靶面。
+  sed 's/mat_total=$((mat_total+1))/mat_total=$((mat_total+2))/' scripts/verify.sh > scripts/verify.sh.new
+  mv scripts/verify.sh.new scripts/verify.sh
+  o=$(bash scripts/verify.sh); rc=$?
+  [ "$rc" -ne 0 ] || { echo B1-恒等破坏应非零退出（fail-closed）; exit 12; }
+  printf '%s\n' "$o" | grep -q 'E_VERIFY_IDENTITY_SUM' || { echo B2-应点名 reason code; exit 12; }
+  bash scripts/verify.sh --state > .st.txt; rc2=$?
+  [ "$rc2" -eq 0 ] || { echo B3-state退出码旧契约不变（阻塞靠FAIL行非退出码）; exit 12; }
+  grep -q "verify-identity$(printf '\t')FAIL" .st.txt || { echo B4-state路径应落FAIL行供deliver阻塞; exit 12; }
+) || { echo "  ❌ FAIL matrix-identity 破坏形态（B* 探针码见行尾）"; rm -rf "$D51"; exit 1; }
+rm -rf "$D51"
+echo "  ✅ PASS matrix-identity（四形态守恒 · 破坏当轮非零+码 · state零新行/FAIL行承接 · guard_empty守恒）"
+
 echo
 echo "== 全部测试通过 =="

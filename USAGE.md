@@ -252,7 +252,7 @@ memory.tsv 的 Detection 列是可执行命令，写入即成为 verify 的一�
 
 ### 6.5 计时与开关
 
-`VERIFY_TIMING=1 bash scripts/verify.sh` 逐项计时（慢先量化再优化，别猜）；`SYNC_REPO` 供跨仓同步场景，不设则跳过。
+`VERIFY_TIMING=1 bash scripts/verify.sh` 逐项计时（慢先量化再优化，别猜）；`SYNC_REPO` 供跨仓同步场景，不设则跳过。每轮尾行「矩阵对账」自证计数面：实跑+复用+跳过 ≡ checks.tsv 矩阵行数，不成立当轮报 E_VERIFY_IDENTITY_SUM 并阻塞（治跨层双计/漏计——计数说谎时全绿证据链作废；--state 路径以 verify-identity FAIL 行承接，退出码旧契约不变）。
 
 ### 6.6 重录 demo（模板仓专用）
 

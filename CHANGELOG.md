@@ -4,6 +4,9 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
+## Unreleased
+- **verify 矩阵对账恒等式键（新汇总行 + 新 reason code）**：每轮尾行报「总 N = 实跑 a + 复用 b + 跳过 c」（域=checks.tsv 矩阵行，required/memory 不在内）；不成立（跨层双计/漏计）当轮 FAIL：非 state 路径退出码非 0 报 E_VERIFY_IDENTITY_SUM，--state 路径守恒 exit 0 旧契约但落 verify-identity FAIL 行，由 deliver 的 FAIL 行判定机械阻塞（baseline 侧报当前失败项不硬拦，硬拦面=deliver）。PASS 侧 stdout 仅增尾行、state 零新增行；--quiet 只透退出码不变。动机：移植 onchain-mev probe lump 教训——计数说谎时全绿证据链静默作废。套件新增 T51，计数 50→51。
+
 ## 0.2.9 - 2026-12-14
 - 版本 0.2.8 → **0.2.9**：发布面 = 下条（验收套件消费者形态假红修复，单文件引擎件）。消费者同步要点：套件属强制同步引擎件（suite_sync）随升级自动到达，无需人工；自配 hygiene.tsv 声明域的仓升级后套件不再沙箱缺目录报红；无其余断点。
 - **套件沙箱与消费仓声明域对齐（两形态假红修复）**：消费者仓实锤驱动——① `release_gate_configs` 的 git rm 行补 `|| true`：沙箱 git init 在 T5，首调用若先于 init（或非仓环境），git rm fatal=128 在 set -eu 下静默杀整套件（T1 段首输出后无声死亡，比显式红更隐蔽；函数语义本就是无匹配即 no-op，失败面由后续断言暴露）；② 沙箱预建目录从硬编码四域清单改为按 ROOT `.harness/hygiene.tsv` 声明域动态对账（`*`/`#`/空行跳过，`./` 归一，仅建 ROOT 实际存在者——保留 T42 缺目录 fail-visible，不把消费仓 typo 声明调瞎）：消费仓声明 src/、config/ 等自有域时旧清单缺建，T8+ deliver 的 hygiene 闸门必吃 E_HYGIENE_CONFIG 假红。模板仓与消费仓双形态套件实测 exit 0；本仓 memory 票 M014（自用面不下发）。
