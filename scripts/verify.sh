@@ -13,6 +13,7 @@
 #   bash scripts/verify.sh --state   只输出 name<TAB>PASS|FAIL（供 baseline 消费）
 #   bash scripts/verify.sh --no-cache  强制重跑所有 mode=cache 项
 #   bash scripts/verify.sh --test NAME 开聚焦：只跑该检查项，绕过缓存；无匹配 = exit 1
+#   汇总尾行「矩阵对账」：实跑+复用+跳过 ≡ checks.tsv 矩阵行数，不成立当轮 FAIL（计数面自检）
 #   VERIFY_TIMING=1 …               逐项计时输出 stderr（慢要先量化，不要猜）
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,6 +32,9 @@ while [ $# -gt 0 ]; do
 done
 
 pass=0; fail=0; total=0; failed_names=""; test_hit=0
+# 矩阵对账四键（残差键）：域=checks.tsv 矩阵行（required/memory 不在对账域，三段序另源单管）——
+#   实跑=真执行或产出判定（含 guard_empty / scope 非法）；复用=cache 命中；跳过=聚焦豁免的矩阵行
+mat_total=0; exec_cnt=0; reuse_cnt=0; skip_cnt=0
 
 # rep name status [suffix] —— 结果呈报统一出口（normal/--state/required/guard_empty 四分支归并；
 #   --state 只落状态行不动计数=旧口径；suffix 原样拼接含所需空格，输出文案逐字节不变）
@@ -82,29 +86,31 @@ fp_store() { # $1=fp $2=name $3=state —— 先清同名旧条目（awk 字段�
   return 0
 }
 
-# run_check name cmd mode scope —— 执行命令，记录状态，按模式输出。
+# run_check name cmd mode scope domain —— 执行命令，记录状态，按模式输出。
+#   domain=1 仅 checks.tsv 矩阵调用方传入：三桶计数只在域内动（guardrail 段同走本函数但不在
+#   对账域，混计即本轮 E_VERIFY_IDENTITY_SUM 实锤形态：实跑 27 ≠ 总 12）。
 #   mode 缺省/"exit"：退出码 0 = 通过（原语义）
 #   mode = "silent"：退出码 0 且 无任何输出 = 通过——治"退出 0 但没做判断"的假绿
 #     （gofmt -l . 恒 exit 0、只打印待格式化文件名；这类检查应声明 silent：有输出即失败）
 #   scope（第四字段，仅 cache 生效）：该项输入面声明，键计算与非法判定见 fingerprint.sh/上段注释
 run_check() {
-  local name="$1" cmd="$2" mode="${3:-}" scope="${4:-}"
+  local name="$1" cmd="$2" mode="${3:-}" scope="${4:-}" dm="${5:-}"
   local ok=0 fprc=1
   # cache 命中：跳过执行直接复用上次 PASS（--state 下同样报 PASS；键为作用域内容指纹）
   if [ "$mode" = "cache" ] && [ "$NOCACHE" -eq 0 ] && [ -z "$TEST" ]; then
     scope_fp "$scope"; fprc="$FP_RC"
     if [ "$fprc" -eq 2 ]; then
-      total=$((total+1))
+      total=$((total+1)); [ "$dm" = 1 ] && exec_cnt=$((exec_cnt+1))
       rep "$name" FAIL " （E_SCOPE_PATHS_INVALID：第四字段声明的目录不存在——先修考卷再交付，禁静默按空作用域假命中）"
       return 0
     fi
     if [ "$fprc" -eq 0 ] && [ "$(fp_cached_state "$FP_VAL" "$name")" = "PASS" ]; then
-      total=$((total+1)); pass=$((pass+1))
+      total=$((total+1)); pass=$((pass+1)); [ "$dm" = 1 ] && reuse_cnt=$((reuse_cnt+1))
       if [ "$STATE" -eq 1 ]; then printf '%s\tPASS\n' "$name"; else [ "$QUIET" -eq 0 ] && echo "♻️ ${name} （cache：内容指纹命中上次 PASS）"; fi
       return 0
     fi
   fi
-  total=$((total+1))
+  total=$((total+1)); [ "$dm" = 1 ] && exec_cnt=$((exec_cnt+1))
   local t0=$SECONDS
   # 首轮捕获输出写临时文件（失败详情零重跑，故不用命令替换）：
   #   out=$(cmd 2>&1) 是管道，须等所有持写端 fd 的进程关闭才返回——闸门命令若泄漏
@@ -138,8 +144,8 @@ run_check() {
 # 原因：bash -c "" 恒 exit 0。空格/TAB 错位（要求 name<TAB>cmd，手写常写成空格分隔）会把整行读进 name、
 #       命令为空 → 每项都"通过"，验证从未真正执行（假绿）。空命令必须显式 FAIL，不能静默放行。
 guard_empty() {
-  local name="$1"
-  total=$((total+1))
+  local name="$1" dm="${2:-}"
+  total=$((total+1)); [ "$dm" = 1 ] && exec_cnt=$((exec_cnt+1))
   rep "$name" FAIL " （命令为空——结构性假绿：bash -c \"\" 恒 exit 0。检查 checks.tsv / memory.tsv 是否 TAB 分隔、命令非空）"
 }
 
@@ -159,12 +165,13 @@ if [ -f .harness/checks.tsv ]; then
   while IFS=$'\t' read -r name cmd mode scope; do
     [ -z "$name" ] && continue
     case "$name" in \#*) continue ;; esac
+    mat_total=$((mat_total+1))
     if [ -n "$TEST" ]; then
-      [ "$name" = "$TEST" ] || continue
+      [ "$name" = "$TEST" ] || { skip_cnt=$((skip_cnt+1)); continue; }
       test_hit=1
     fi
-    [ -z "$cmd" ] && { guard_empty "$name"; continue; }
-    run_check "$name" "$cmd" "$mode" "$scope"
+    [ -z "$cmd" ] && { guard_empty "$name" 1; continue; }
+    run_check "$name" "$cmd" "$mode" "$scope" 1
   done < .harness/checks.tsv
 fi
 
@@ -192,7 +199,22 @@ if [ "$total" -eq 0 ]; then
   exit 1
 fi
 
-if [ "$STATE" -eq 1 ]; then exit 0; fi
+# 矩阵恒等式对账（计数面自检）：实跑+复用+跳过 ≢ 总数 ⇒ 双计/漏计，本轮全绿证据链作废。
+# fail-closed：计数说谎时全绿证据链作废，故非 state 路径计入退出码；state 路径守恒 exit 0 旧契约，破坏时落
+# verify-identity FAIL 行供 deliver 的 FAIL 行判定机械阻塞（PASS 侧零新行，旧状态形状不变；
+#   baseline 单跑只列当前失败项不硬拦——硬拦面=deliver，声明覆盖面不超出实现）。
+ident_bad=0
+[ "$((exec_cnt + reuse_cnt + skip_cnt))" -eq "$mat_total" ] || ident_bad=1
+# 偏差方向：和<总=漏计（行被吞），和>总=双计（行被多层接账）——聚合面可分桶，不靠读者反推
+ident_dir=''; ident_mode='full'
+if [ "$ident_bad" -eq 1 ]; then
+  if [ "$((exec_cnt + reuse_cnt + skip_cnt))" -lt "$mat_total" ]; then ident_dir=漏计; else ident_dir=双计; fi
+  if [ -n "$TEST" ]; then ident_mode=focus; elif [ "$NOCACHE" -eq 1 ]; then ident_mode=no-cache; fi
+fi
+if [ "$STATE" -eq 1 ]; then
+  [ "$ident_bad" -eq 1 ] && printf 'verify-identity\tFAIL\n'
+  exit 0
+fi
 
 # --quiet 全静默（供扩展调用）：只留退出码，汇总/失败行均抑制（harness-stop 只依赖退出码）
 if [ "$QUIET" -eq 0 ]; then
@@ -200,5 +222,10 @@ if [ "$QUIET" -eq 0 ]; then
   if [ "$fail" -gt 0 ]; then
     echo "失败闸门：$failed_names"
   fi
+  if [ "$ident_bad" -eq 0 ]; then
+    echo "==> 矩阵对账：总 $mat_total = 实跑 $exec_cnt + 复用 $reuse_cnt + 跳过 $skip_cnt"
+  else
+    echo "❌ E_VERIFY_IDENTITY_SUM：实跑 $exec_cnt + 复用 $reuse_cnt + 跳过 $skip_cnt ≠ 总 ${mat_total}｜偏差=${ident_dir} 模式=${ident_mode}（计数面说谎——本轮证据作废，先修引擎再交付）"
+  fi
 fi
-exit "$((fail > 0))"
+exit "$(( fail > 0 || ident_bad > 0 ))"
