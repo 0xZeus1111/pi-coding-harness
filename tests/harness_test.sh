@@ -2271,7 +2271,7 @@ D52=$(mktemp -d)
   bash scripts/gate-log.sh deliver verify E_VERIFY_FAIL $(printf 'x\ty\nz\n') block
   last=$(tail -1 .harness/gate-log.tsv)
   [ "$(printf '%s' "$last" | awk -F'\t' '{print NF}')" = 6 ] || { echo A0b-列数必须恒为6; exit 11; }
-  printf '%s\n' "$last" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\t' || { echo A0c-UTC秒级时间戳; exit 11; }
+  printf '%s\n' "$last" | grep -qE "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$(printf '\t')" || { echo A0c-UTC秒级时间戳; exit 11; }
   n0=$(grep -c "" .harness/gate-log.tsv)
   bash scripts/gate-log.sh only-two >/dev/null 2>&1 || { echo A0d-误用参数不得非零（判定面无感）; exit 11; }
   [ "$(grep -c "" .harness/gate-log.tsv)" = "$n0" ] || { echo A0e-误用不得落行; exit 11; }
