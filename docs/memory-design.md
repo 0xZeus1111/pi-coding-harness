@@ -47,7 +47,7 @@ M###  Symptom → RootCause → Fix → Guardrail → Detection
 
 ## 行为被测试钉着
 
-套件对此层有独立断言：Detection 写入后 verify 必须实际注册执行；缺段 add 必须拒绝；空 Detection 必须阻塞。测试开跑前清空本仓真表（封闭性约定），保证套件判定不依赖部署态数据，历史坑的记录本身也不会让测试变绿变红。
+套件对此层有独立断言：Detection 写入后 verify 必须实际注册执行；缺段 add 必须拒绝；空 Detection 必须阻塞。套件开跑前会先清空本仓真实 memory.tsv（封闭性约定：判定不能依赖仓里历史积累了什么坑，既不让旧记录碰巧撑绿测试，也不让它干扰新用例断言）。
 
 ## 边界声明
 
