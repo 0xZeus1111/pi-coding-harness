@@ -5,6 +5,7 @@
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
 ## Unreleased
+- **技术建议大白话门禁入库（新增 skill .pi/skills/tech-plain-output/）**：对话回复与交付说明的输出判据单源在该 skill（首句结论/黑话首现即注/转述测试；读者口径=开发者常识+本仓具体——通用编程词零注释、自造词首现必须带人话注）；AGENTS.md 输出卫生节只留引用位。本 skill 只管对话回复与交付说明文字，长稿写作工序不在其范围。消费者同步要点：无考卷改动义务；对输出风格有既有约定的仓可 adopt 后自改。
 - **闸门拦截账本（新增引擎件 scripts/gate-log.sh）**：deliver 各阻塞出口与 harness-guard deny/ask/HC-GATE 命中时，向 `.harness/gate-log.tsv` 追加六列记录（时间/来源/门名/reason code/对象/结果，格式单源脚本头注）。只记拦截不记 PASS；写失败全链路无感（观测 fail-open）。账本定位=本地遥测：不入库（首装自动补 .gitignore 行），行数封顶轮转默认 1000（GATE_LOG_MAX 可调，旧事件被新事件顶出是设计行为）。消费者同步要点：拦截链路自证键上线，聚合读法 `cut -f3,4 .harness/gate-log.tsv | sort | uniq -c`；无考卷改动义务。套件新增 T52，计数 51→52。
 - **verify 矩阵对账恒等式键（新汇总行 + 新 reason code）**：每轮尾行报「总 N = 实跑 a + 复用 b + 跳过 c」（域=checks.tsv 矩阵行，required/memory 不在内）；不成立（跨层双计/漏计）当轮 FAIL：非 state 路径退出码非 0 报 E_VERIFY_IDENTITY_SUM，--state 路径守恒 exit 0 旧契约但落 verify-identity FAIL 行，由 deliver 的 FAIL 行判定机械阻塞（baseline 侧报当前失败项不硬拦，硬拦面=deliver）。PASS 侧 stdout 仅增尾行、state 零新增行；--quiet 只透退出码不变。动机：移植 onchain-mev probe lump 教训——计数说谎时全绿证据链静默作废。套件新增 T51，计数 50→51。
 
