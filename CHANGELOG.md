@@ -4,6 +4,10 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
+## 0.2.11 - 2026-12-17
+- 版本 0.2.10 → **0.2.11**：发布面 = 下条（大白话门禁引用位加固，纯规则文档）。消费者同步要点：AGENTS.md 属装机下发文件——未改过的仓升级自动到达；本地定制过的仓装机时模板落 AGENTS.harness.md 待人工合并（既有行为不变，自行决定采纳与否）；无闸门逻辑/脚本/考卷变化，无其余断点。
+- **大白话门禁引用位加固（AGENTS.md 输出卫生节）**：引用位删除判据摘要，改为硬动作——含建议或结论的对话回复发出前、文档成稿交稿前，必须 read `.pi/skills/tech-plain-output/SKILL.md` 全文并逐项过其「三查」，凭 AGENTS.md 记忆作答 = 未执行。驱动：本仓实测——agent 凭旧引用位里的三判据摘要跳过读全文直接输出，自造词未注释被用户打回；摘要本身成了免读幌子，删除后执行与否变成可检查的二值（读过或没读过）。判据单源仍在该 skill，本票只改引用位的声明方式。属模板自用面规则文字，无消费者同步义务。
+
 ## 0.2.10 - 2026-12-17
 - 版本 0.2.9 → **0.2.10**：发布面 = 下四条（verify 矩阵对账恒等式硬判 + 闸门拦截账本 + 大白话门禁 skill 两票）。消费者同步要点：① 套件计数 50→52（T51/T52，引擎件随升级自动到达，无考卷改动义务）；② deliver/guard 拦截事件起向 `.harness/gate-log.tsv` 追加六列本地遥测——首装自动补 .gitignore 行，不入库，轮转封顶默认 1000 行（GATE_LOG_MAX 可调）；③ verify 尾行新增「总 N = 实跑+复用+跳过」对账，不成立当轮 FAIL 报 E_VERIFY_IDENTITY_SUM（cache 行有 scope 的仓若删声明目录会在此显形，属 fail-visible 设计）；④ tech-plain-output 属模板仓输出措辞门禁，对输出风格有既有约定的仓可 adopt 后自改。README/USAGE 书籍链接与 .gitignore 补充属对外面。无其余断点。
 - **tech-plain-output 适用范围扩至文档成稿**（接同批入库条目）：对话回复之外，本仓产出供人阅读的全部文档文字（规格/ROADMAP/评审报告/CHANGELOG 条目）交稿前同样过三查；措辞层与结构契约（六段式/GWT，归各自 skill 与 task-template）两轨并行。引用位落 propose / code-review-expert / fix-bug / implement-feature / plan-execute 的输出步骤与 AGENTS.md 输出卫生节（均只引用不复述）。
