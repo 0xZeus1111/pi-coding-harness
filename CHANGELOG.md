@@ -4,7 +4,8 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
-## Unreleased
+## 0.2.10 - 2026-12-17
+- 版本 0.2.9 → **0.2.10**：发布面 = 下四条（verify 矩阵对账恒等式硬判 + 闸门拦截账本 + 大白话门禁 skill 两票）。消费者同步要点：① 套件计数 50→52（T51/T52，引擎件随升级自动到达，无考卷改动义务）；② deliver/guard 拦截事件起向 `.harness/gate-log.tsv` 追加六列本地遥测——首装自动补 .gitignore 行，不入库，轮转封顶默认 1000 行（GATE_LOG_MAX 可调）；③ verify 尾行新增「总 N = 实跑+复用+跳过」对账，不成立当轮 FAIL 报 E_VERIFY_IDENTITY_SUM（cache 行有 scope 的仓若删声明目录会在此显形，属 fail-visible 设计）；④ tech-plain-output 属模板仓输出措辞门禁，对输出风格有既有约定的仓可 adopt 后自改。README/USAGE 书籍链接与 .gitignore 补充属对外面。无其余断点。
 - **tech-plain-output 适用范围扩至文档成稿**（接同批入库条目）：对话回复之外，本仓产出供人阅读的全部文档文字（规格/ROADMAP/评审报告/CHANGELOG 条目）交稿前同样过三查；措辞层与结构契约（六段式/GWT，归各自 skill 与 task-template）两轨并行。引用位落 propose / code-review-expert / fix-bug / implement-feature / plan-execute 的输出步骤与 AGENTS.md 输出卫生节（均只引用不复述）。
 - **技术建议大白话门禁入库（新增 skill .pi/skills/tech-plain-output/）**：对话回复与交付说明的输出判据单源在该 skill（首句结论/黑话首现即注/转述测试；读者口径=开发者常识+本仓具体——通用编程词零注释、自造词首现必须带人话注）；AGENTS.md 输出卫生节只留引用位。本 skill 只管对话回复与交付说明文字，长稿写作工序不在其范围。消费者同步要点：无考卷改动义务；对输出风格有既有约定的仓可 adopt 后自改。
 - **闸门拦截账本（新增引擎件 scripts/gate-log.sh）**：deliver 各阻塞出口与 harness-guard deny/ask/HC-GATE 命中时，向 `.harness/gate-log.tsv` 追加六列记录（时间/来源/门名/reason code/对象/结果，格式单源脚本头注）。只记拦截不记 PASS；写失败全链路无感（观测 fail-open）。账本定位=本地遥测：不入库（首装自动补 .gitignore 行），行数封顶轮转默认 1000（GATE_LOG_MAX 可调，旧事件被新事件顶出是设计行为）。消费者同步要点：拦截链路自证键上线，聚合读法 `cut -f3,4 .harness/gate-log.tsv | sort | uniq -c`；无考卷改动义务。套件新增 T52，计数 51→52。
