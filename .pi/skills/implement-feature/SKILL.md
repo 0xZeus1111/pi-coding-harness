@@ -31,7 +31,7 @@ description: 实现功能（Dev + TDD 角色）。当用户说"实现 / 加个�
    - 重构（保持测试绿）
 5. **开发期只跑最窄聚焦验证**（单套件/单用例，验证阶梯见 AGENTS.md）；**收口只跑一条 `bash scripts/deliver.sh`**（内含 verify + baseline check，禁止在 deliver 前手工叠加全量 verify/全量测试；失败定位后单项窄重跑，再走一次 deliver）
 6. High-risk：一次独立 `code-reviewer` 评审（只读、不改码）
-7. 输出最终总结（交付格式：完成了什么/改了哪些文件/怎么验证/测试结果/已知限制/建议下一步）
+7. 输出最终总结（交付格式：完成了什么/改了哪些文件/怎么验证/测试结果/已知限制/建议下一步；文字口径过 `tech-plain-output` 三查）
 
 ## 禁忌
 
