@@ -19,16 +19,16 @@
 
 1. agent 先跑 `node --test` **复现红灯**，然后明确说「已复现，未动工」，给出单行修复方案逐项向你要审批
 2. 你确认 → 它把「用户回复」证据写进 Human Confirmation 勾选，**然后才**第一次编辑 `wf.js`
-3. 测试转绿（10/10）→ 收口 `deliver.sh` **全绿（exit 0，verify 14/0）**
+3. 测试转绿（10/10）→ 收口 `deliver.sh` **全绿（exit 0，示例项目的验证矩阵 14 项全过）**
 4. 一次 commit（代码 + 勾选 + 归档不悬空）→ 任务归档 → 四段格式证据化汇报；审批 2 复核确认无悬空变更
 
-模型真实调用、闸门真实执行，重录内容会变——这是实录的特性不是缺陷。复录管线（`DEMO_PROJECT` 模式把任意真实项目拷入临时目录布景，原仓零改动；产出 GIF、cast 源文件、逐字平滑 MP4，平滑仅是呈现层插值）见 `tools/record-demo.sh`。
+模型真实调用、闸门真实执行，重录内容会变——这是实录的特性不是缺陷。复录管线与参数见 [USAGE.md §6.6](USAGE.md) 和 `tools/record-demo.sh` 头注释。
 
 ## 五种翻车，五个机械回答
 
 | Agent 怎么坏                                     | harness 怎么接                                                                                 |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| **虚报完成**："测试已通过"，实际没跑             | 收口一条命令过六道闸门；想不停机直接收工，停下前被强制补验；你随时亲手复跑同一条命令对账退出码 |
+| **虚报完成**："测试已通过"，实际没跑             | 任务收尾（收口）一条命令过六道闸门（`deliver.sh`）；想不停机直接收工，停下前被强制补验；你随时亲手复跑同一条命令对账退出码 |
 | **规则遗忘**：上下文一长，AGENTS.md 里的约束失效 | 每轮对话注入验证状态；8 个 skill 走固定步骤，不靠自觉                                          |
 | **约束规避**：嫌流程慢就绕过去，还编出理由       | 禁区命令在 `tool_call` 当场拦截；待确认清单没逐条给你答复，源码文件根本不让编辑（HC-GATE）     |
 | **自审放水**：自己写码、自己评审、自己打勾       | qa / code-reviewer 只读子代理交叉验证"自述 vs 证据"，产出者不等于验收者                        |
@@ -41,7 +41,7 @@
 - **换语言，不换机制**：验证矩阵只认"命令 + 退出码"，引擎被 `lang-neutral` 闸门断言不得嵌任何工具链命令；Shell、Go、JS 项目跑的都是同一套
 - **装机便宜**：一行命令、零第三方依赖、幂等、不动你任何既有文件；MIT
 
-机制总图见 [docs/harness-design.md](docs/harness-design.md)；判定面三来源（考卷 / 卷子存在性 / 坑注册）各有专文：[checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md)。
+机制总图见 [docs/harness-design.md](docs/harness-design.md)；三类判定来源各有专文——验证命令矩阵（checks.tsv）、必交测试存在性（required-files.txt）、踩坑复发检测（memory.tsv）：[checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md)。
 
 **想弄明白"凭什么"——配套在线书籍**：[《AI 编码的真相：不是模型不够强，是流程缺了位》](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei)。本书是这套 harness 的理论版，用一条「纸面网格交易机器人」主线把同一套机制讲透：第 1–2 章讲四个结构性缺陷与"换更强模型不是解药"（对应上文五种翻车表），第 3–9 章讲四段接力六步落地（知识库、grill-me、任务分解、三段式、契约先行、实证更新知识），Part 3 讲复利 / 控制权 / 退场三条弧线，第 13 章诚实交代这套流程保证不了什么。免费在线阅读，全书路径与术语表见[扉页](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei/readme)。
 
