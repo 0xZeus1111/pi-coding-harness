@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: 结构化的设计访谈，解决后果性/不可逆决策，不纠缠可逆细节。当用户想压力测试自己的想法、要求被拷问、或任务悬于未决的重大决策时触发。产出 Handover Artifact 直接喂给 plan。
+description: 结构化的设计访谈，解决后果性/不可逆决策，不纠缠可逆细节。当用户想压力测试自己的想法、要求被拷问、或任务悬于未决的重大决策时触发。产出交接工件（Handover Artifact）直接喂给 plan。
 ---
 
 # Skill: grill-me（设计访谈）

@@ -11,12 +11,12 @@ description: 代码评审（CR 角色）。当用户说"review / 审查 / 评审
 
 1. 确定评审对象：当前分支 / 未提交 diff / 指定文件（问清楚，不要猜）
 2. 逐项检查：
-   - 意图 vs 需求（对照 `.harness/tasks/current.md` 验收标准 / Handover Artifact）
+   - 意图 vs 需求（对照 `.harness/tasks/current.md` 的验收标准 / grill-me 产出的交接工件）
    - 安全问题 / 并发问题 / API 兼容性 / 测试覆盖 / 错误处理 / 不必要依赖
    - 是否符合 `.harness/architecture.md` 架构规约（分层、依赖方向、禁止模式）
    - 是否符合 TDD（测试是否先于实现存在，有无删测试/改测试适配坏实现）
    - 是否有禁区操作（rm -rf / force push / 生产变更）
-   - **gates 边界**：对照 `.harness/checks.tsv`——闸门已抓的诊断不重报，判断闸门是否覆盖变更行为
+   - **自动检查边界**：对照 `.harness/checks.tsv`（自动检查清单）——已被自动检查抓到的问题不重报，但要判断检查是否盖住了本次改动的行为
 3. 用 `code-review-expert` 的分级输出结构化评审
 
 ## 输出格式
