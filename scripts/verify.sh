@@ -9,6 +9,9 @@
 #
 # 用法：
 #   bash scripts/verify.sh           正常输出 + 退出码（0=全绿可交付 / 1=阻塞）
+#   bash scripts/verify.sh --fast    快档：跳过 checks.tsv 第五列声明为 slow 的项（供回合结束自动校验；
+#     被跳项在汇总行点名——不得静默丢条目，对账恒等式仍成立。快档绿≠全量绿：慢检查由无参全量/deliver 兜底，
+#     两套结论不互用（缓存档位见 scripts/verify-cache.sh）；无慢声明的仓快档=全量逐字节一致（零破坏）
 #   bash scripts/verify.sh --quiet   静默（供扩展调用：全静默，只留退出码）
 #   bash scripts/verify.sh --state   只输出 name<TAB>PASS|FAIL（供 baseline 消费）
 #   bash scripts/verify.sh --no-cache  强制重跑所有 mode=cache 项
@@ -21,13 +24,14 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-QUIET=0; STATE=0; NOCACHE=0; TEST=""
+QUIET=0; STATE=0; NOCACHE=0; TEST=""; FAST=0
 GUARD_FOCUS=""   # --test guardrail:ID 聚焦模式：非空=只在踩坑记忆段找该编号（窄重跑通道）
 while [ $# -gt 0 ]; do
   case "$1" in
     --quiet) QUIET=1 ;;
     --state) STATE=1 ;;
     --no-cache) NOCACHE=1 ;;
+    --fast) FAST=1 ;;
     --test) shift; case "${1:-}" in ''|-*) echo "❌ --test 需要检查名参数（或写 --test=NAME）" >&2; exit 1 ;; *) TEST="$1" ;; esac ;;
     --test=*) TEST="${1#--test=}" ;;
   esac
@@ -37,6 +41,7 @@ done
 case "$TEST" in guardrail:*) GUARD_FOCUS="${TEST#guardrail:}" ;; esac
 
 pass=0; fail=0; total=0; failed_names=""; test_hit=0
+slow_skipped=""   # --fast 被跳的慢声明项（汇总点名用，空=无声明）
 # 矩阵对账四键（残差键）：域=checks.tsv 矩阵行（required/memory 不在对账域，三段序另源单管）——
 #   实跑=真执行或产出判定（含 guard_empty / scope 非法）；复用=cache 命中；跳过=聚焦豁免的矩阵行
 mat_total=0; exec_cnt=0; reuse_cnt=0; skip_cnt=0
@@ -165,12 +170,45 @@ if [ -z "$TEST" ] && [ -f .harness/required-files.txt ]; then
   done < .harness/required-files.txt
 fi
 
-# 2) 验证矩阵（第三列 mode 可选：silent / cache；第四列 scope 可选：仅 cache 行的输入面路径集）
+# tab_field <row> <n> —— 按 TAB 保空位取第 n 字段置入 TF（超尾字段=整段余文，cmd 含空格安垒）
+# 为何不用 IFS=$'\t' read：TAB 属 IFS 空白字符，连续 TAB 被折叠成一个分隔符——带空占位列的行
+# 会串位（如 name\tcmd\t\t\tslow 的 slow 落进 mode）；第五列 tier 必须按位取列，故引擎换保空解析。
+# 行为差异仅在旧格式非法行（空 mode 直接声明 scope）：旧解析串位本就是 bug（scope 被当 mode），新解析归位。
+tab_field() {
+  local s="$1" i=1 f
+  while :; do
+    f="${s%%$'\t'*}"
+    if [ "$i" -eq "$2" ]; then TF="$f"; return 0; fi
+    case "$s" in
+      *$'\t'*) s="${s#*$'\t'}" ;;
+      *) TF=""; return 0 ;;
+    esac
+    i=$((i+1))
+  done
+}
+
+# 2) 验证矩阵（第三列 mode 可选：silent / cache；第四列 scope 可选：仅 cache 行的输入面路径集；第五列 tier 可选：slow=快档跳过）
 if [ -f .harness/checks.tsv ]; then
-  while IFS=$'\t' read -r name cmd mode scope; do
+  while IFS= read -r row; do
+    [ -z "$row" ] && continue
+    case "$row" in \#*) continue ;; esac
+    tab_field "$row" 1; name="$TF"
+    tab_field "$row" 2; cmd="$TF"
+    tab_field "$row" 3; mode="$TF"
+    tab_field "$row" 4; scope="$TF"
+    tab_field "$row" 5; tier="$TF"
     [ -z "$name" ] && continue
-    case "$name" in \#*) continue ;; esac
     mat_total=$((mat_total+1))
+    # 第五列档位声明：空=快项（一切模式都跑）；slow=仅全量跑；其它值=拼错的防线，直接判红不静默降级
+    if [ -n "$tier" ] && [ "$tier" != "slow" ]; then
+      total=$((total+1)); exec_cnt=$((exec_cnt+1))
+      rep "$name" FAIL " （E_TIER_DECL_INVALID：checks.tsv 第五列只允许空或 slow，实际='$tier'——拼错的慢声明会静默失效，此处显式阻塞）"
+      continue
+    fi
+    if [ "$FAST" -eq 1 ] && [ "$tier" = "slow" ]; then
+      skip_cnt=$((skip_cnt+1)); slow_skipped="$slow_skipped $name"
+      continue
+    fi
     if [ -n "$TEST" ]; then
       [ "$name" = "$TEST" ] || { skip_cnt=$((skip_cnt+1)); continue; }
       test_hit=1
@@ -241,6 +279,13 @@ if [ "$QUIET" -eq 0 ]; then
     echo "==> 矩阵对账：总 $mat_total = 实跑 $exec_cnt + 复用 $reuse_cnt + 跳过 $skip_cnt"
   else
     echo "❌ E_VERIFY_IDENTITY_SUM：实跑 $exec_cnt + 复用 $reuse_cnt + 跳过 $skip_cnt ≠ 总 ${mat_total}｜偏差=${ident_dir} 模式=${ident_mode}（计数面说谎——本轮证据作废，先修引擎再交付）"
+  fi
+  if [ "$FAST" -eq 1 ]; then
+    if [ -n "$slow_skipped" ]; then
+      echo "==> 快档跳过（慢声明，全量/deliver 仍跑）：$slow_skipped"
+    else
+      echo "==> 快档跳过（慢声明）：无——本轮与全量执行集一致"
+    fi
   fi
 fi
 exit "$(( fail > 0 || ident_bad > 0 ))"

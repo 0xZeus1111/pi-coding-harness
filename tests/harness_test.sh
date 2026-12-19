@@ -1406,7 +1406,7 @@ else
   echo "  （非模板仓：跳过规约接线自检格）"
 fi
 
-echo "== T35: verify-cache v2 三要素（fp/head/at）+ 旧格式视为无缓存 + 单源接线 =="
+echo "== T35: verify-cache 格式契约（fp/head/at/tier 四键 · 旧格式视为无缓存 · 单源接线）=="
 FAKE=$(mktemp -d)
 git -C "$FAKE" init -q
 git -C "$FAKE" config user.email t@t && git -C "$FAKE" config user.name t
@@ -2444,6 +2444,51 @@ printf '*.md\tscripts/taskid-leak.sh --file\n' > "$F54/.harness/diag.tsv"
 grep -q 'ZQ9' "$O54" || { echo "  ❌ FAIL diag 报告应携带命中详情"; exit 1; }
 rm -f "$O54"; rm -rf "$F54"
 echo "  ✅ PASS taskid-leak --file（泄漏/干净/任务域/豁免/ignored/缺路径六态）+ diag 接线钉"
+
+# ── T55：settle 快档分档（current.md 2026-12-19，HC 四项已批）──
+echo "== T55: verify --fast 快档——慢声明项跳过并点名、未声明项目零破坏、快档绿不冒充全量绿、非法声明显式失败 =="
+S55=$(mktemp -d)
+( cd "$S55" && git init -q . && git config user.email t@t && git config user.name t )
+mkdir -p "$S55/scripts" "$S55/.harness"
+cp "$ROOT/scripts/verify.sh" "$ROOT/scripts/fingerprint.sh" "$ROOT/scripts/verify-cache.sh" "$S55/scripts/"
+: > "$S55/.harness/required-files.txt"
+: > "$S55/.harness/memory.tsv"
+printf 'fastcheck\ttouch ok_fast\nslowcheck\ttouch ok_slow\t\t\tslow\n' > "$S55/.harness/checks.tsv"
+O55=$(mktemp)
+# 断1：全量（无档参数）——慢项照跑（向后兼容：既有调用方零变化）
+( cd "$S55" && bash scripts/verify.sh ) >"$O55" 2>&1 || { echo "  ❌ FAIL 全量应绿：$(cat "$O55")"; exit 1; }
+[ -f "$S55/ok_fast" ] && [ -f "$S55/ok_slow" ] || { echo "  ❌ FAIL 全量模式下两个检查都应实际执行"; exit 1; }
+rm -f "$S55/ok_fast" "$S55/ok_slow"
+# 断2：快档——慢声明项不执行、汇总点名被跳项、对账恒等式成立（实跑1+复用0+跳过1≡总2）
+( cd "$S55" && bash scripts/verify.sh --fast ) >"$O55" 2>&1 || { echo "  ❌ FAIL 快档应绿：$(cat "$O55")"; exit 1; }
+[ -f "$S55/ok_fast" ] || { echo "  ❌ FAIL 快档应执行秒级项"; exit 1; }
+[ ! -f "$S55/ok_slow" ] || { echo "  ❌ FAIL 快档不得执行慢声明项"; exit 1; }
+grep -q 'slowcheck' "$O55" || { echo "  ❌ FAIL 被跳过的慢项应在汇总点名（不得静默丢条目）：$(cat "$O55")"; exit 1; }
+grep -qE '总 2 = 实跑 1 \+ 复用 0 \+ 跳过 1' "$O55" || { echo "  ❌ FAIL 快档对账恒等式不成立：$(tail -2 "$O55")"; exit 1; }
+rm -f "$S55/ok_fast" "$S55/ok_slow"
+# 断3：零破坏——无慢声明时，快档与全量逐项执行一致
+printf 'fastcheck\ttouch ok_fast\nothercheck\ttouch ok_other\n' > "$S55/.harness/checks.tsv"
+( cd "$S55" && bash scripts/verify.sh --fast ) >"$O55" 2>&1 || { echo "  ❌ FAIL 无慢声明快档应绿"; exit 1; }
+[ -f "$S55/ok_fast" ] && [ -f "$S55/ok_other" ] || { echo "  ❌ FAIL 未声明慢=默认快项，快档须全执行（消费者零破坏）"; exit 1; }
+rm -f "$S55/ok_fast" "$S55/ok_other"
+# 断4：非法档位列声明——显式失败点名，不得静默降级为快项（拼写错的防线不得悄悄失效）
+printf 'fastcheck\ttouch ok_fast\nbadcheck\ttrue\t\t\tsloow\n' > "$S55/.harness/checks.tsv"
+( cd "$S55" && bash scripts/verify.sh ) >"$O55" 2>&1 && { echo "  ❌ FAIL 非法档位声明应阻塞"; exit 1; }
+grep -q 'E_TIER_DECL_INVALID' "$O55" || { echo "  ❌ FAIL 应报 E_TIER_DECL_INVALID：$(cat "$O55")"; exit 1; }
+# 结论隔离：先快档全绿（慢项未跑），再全量——慢项必须仍被实际执行（快档绿不构成全量证据）
+printf 'fastcheck\ttouch ok_fast\nslowcheck\ttouch ok_slow\t\t\tslow\n' > "$S55/.harness/checks.tsv"
+( cd "$S55" && bash scripts/verify.sh --quiet --fast ) >"$O55" 2>&1 || { echo "  ❌ FAIL 快档quiet应绿"; exit 1; }
+[ ! -f "$S55/ok_slow" ] || { echo "  ❌ FAIL quiet快档也不得跑慢项"; exit 1; }
+( cd "$S55" && bash scripts/verify.sh --quiet ) >"$O55" 2>&1 || { echo "  ❌ FAIL 后续全量应绿"; exit 1; }
+[ -f "$S55/ok_slow" ] || { echo "  ❌ FAIL 快档全绿后全量仍须实跑慢项（结论隔离，防假绿）"; exit 1; }
+# 缓存档位契约：verify-cache.sh 写读带 tier，旧调用方单参数兼容；stop 接线钉 --fast
+FP55=$( cd "$S55" && bash scripts/fingerprint.sh )
+bash "$S55/scripts/verify-cache.sh" write "$FP55" fast >/dev/null 2>&1 || { echo "  ❌ FAIL 缓存写入(fast档)应成功"; exit 1; }
+grep -q 'fast' "$S55/.harness/verify-cache" || { echo "  ❌ FAIL 缓存文件应记录档位"; exit 1; }
+bash "$S55/scripts/verify-cache.sh" match "$FP55" >/dev/null 2>&1 || { echo "  ❌ FAIL 同指纹 match 应命中（旧调用方单参数兼容）"; exit 1; }
+grep -q -- '--fast' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL harness-stop 应接线 --fast（settle 换档）"; exit 1; }
+rm -f "$O55"; rm -rf "$S55"
+echo "  ✅ PASS settle 快档（全量兼容/跳慢点名/零破坏/非法声明显式红/结论隔离/缓存档位/stop接线）"
 
 echo
 echo "== 全部测试通过 =="

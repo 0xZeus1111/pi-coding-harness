@@ -37,6 +37,7 @@ memory.tsv          →  踩坑记忆的 Detection 命令（自动注册，见 �
 | `verify.sh --state` | 输出 `名称<TAB>PASS\|FAIL`，baseline 逐行差分——开工前本来就红的旧账，不算到本次改动头上 |
 | `mode=cache` | 确定性检查按内容指纹复用上次 PASS，收口冷跑数十秒降到秒级；FAIL 永不缓存 |
 | `cache` 第四列 `scope` | 输入面声明（空格分隔路径，尾 /=目录）：失效面跟随声明域——域外改动/域外提交（如纯文档批次）不再误伤重跑；声明的目录不存在直接 fatal `E_SCOPE_PATHS_INVALID` 报错停下——若不拦，路径打错会让作用域变成空集、指纹恒定不变，缓存永远命中旧结果，闸门假绿；缺省=全局工作区指纹旧语义 |
+| `tier` 第五列 `slow` | 快档声明：`verify.sh --fast`（回合结束自动校验 harness-stop 消费）跳过该项并在汇总点名，无参全量与 deliver 照跑——适用分钟级重检查；档位隔离由 `scripts/verify-cache.sh` 的 tier 字段机械保证（快档绿只短路快档重验，永不满足全量要求）。空/缺列=快项，未声明的消费者项目快档与全量逐字节一致；其它值 `E_TIER_DECL_INVALID` 判红 |
 | `mode=silent` | "退出码 0 但有输出 = FAIL"，治输出即失败型检查 |
 | `VERIFY_TIMING=1` | 逐项计时输出，慢检查先量化再优化，不靠猜 |
 

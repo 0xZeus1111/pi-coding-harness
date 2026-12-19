@@ -32,6 +32,10 @@
 #   确定性慢检查另标 mode=cache，重复全量不重跑墙钟。改行序前先 VERIFY_TIMING=1 量化。
 #   已知例外：引擎三段序固定为 required→checks→memory（跨仓统一契约，单源防漂移），
 #   毫秒级 guardrail 实排在 checks 之后（本段内序才是快→慢）；cache 命中时 harness-test 不再是大头，例外代价可接受。
+#
+# tier 列（可选，第五列）：`slow` = 回合结束自动校验（verify.sh --fast，harness-stop 消费）跳过该项，
+#   仅无参全量/deliver 执行——适用分钟级重检查；快档绿≠全量绿（档位隔离单源 scripts/verify-cache.sh tier）。
+#   空/缺列 = 快项，一切模式都跑——未声明的消费者项目快档与全量逐字节一致，零破坏；其它值 = E_TIER_DECL_INVALID 判红。
 
 # ── 本仓库自检闸门（harness 模板仓库自身，check-in 前跑；行序 = 快→慢，见上方顺序纪律）──
 syntax-bash	sh -c 'for f in scripts/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'	silent
@@ -53,7 +57,7 @@ syntax-ts	sh -c 'for f in .pi/extensions/*.ts; do bash scripts/diag.sh "$f" || e
 # 全量自测（冷跑数十秒级——裸数值易腐烂，VERIFY_TIMING=1 现测为准；套件判定只依赖 git 可见内容；工具链版本不进缓存键，升级后 --no-cache 跑一次）：
 # 垫底 + cache + scope——套件输入面=引擎四目录+装机必读文档+考卷件（声明面依据：套件读 $ROOT 路径全谱扫描）；
 #   纯文档批次（如 README）命中缓存不重跑，引擎/考卷/域内文档改动才失效；FAIL 永不缓存
-harness-test	bash tests/harness_test.sh	cache	scripts/ tests/ tools/ docs/ .pi/ package.json AGENTS.md USAGE.md CHANGELOG.md .gitignore .harness/checks.tsv .harness/memory.tsv .harness/required-files.txt .harness/forbidden.txt .harness/append-only.txt .harness/architecture.md .harness/diag.tsv .harness/build-step.sh .harness/taskid-allow.txt .harness/tasks/task-template.md
+harness-test	bash tests/harness_test.sh	cache	scripts/ tests/ tools/ docs/ .pi/ package.json AGENTS.md USAGE.md CHANGELOG.md .gitignore .harness/checks.tsv .harness/memory.tsv .harness/required-files.txt .harness/forbidden.txt .harness/append-only.txt .harness/architecture.md .harness/diag.tsv .harness/build-step.sh .harness/taskid-allow.txt .harness/tasks/task-template.md	slow
 
 # ── 消费者项目按变更类型启用（Go 示例，导出后按项目替换）──
 # go-test	go test ./...

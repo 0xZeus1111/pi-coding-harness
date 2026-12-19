@@ -18,8 +18,10 @@
 //   双实现靠人肉纪律对齐 = 漂移源）。缓存文件 v2 格式（fp/head/at）的解析与写入单源
 //   = scripts/verify-cache.sh（内联解析是第二实现=漂移源，同 tasklist 教训；旧格式存量
 //   一律视为无缓存——升级后首次全量重跑即覆写 v2，用户裁决保持格式干净）。绿判定：deliver/上次 verify 全绿写 .harness/verify-cache
-//   （工作区指纹），settle 时指纹命中 = 字节未变且上次全绿 → 跳过重复全量（教训：同一套
-//   测试一下午跑 3 遍）。红判定：FAIL 按同一指纹另缓存结论 + TTL（字节未变时红是确定性的，
+//   （工作区指纹 + 档位 tier），settle 时指纹命中 = 字节未变且上次全绿或快绿 → 跳过重复验证（教训：同一套
+//   测试一下午跑 3 遍）。档位隔离（settle 快档）：settle 只跑 verify.sh --fast——跳过 checks.tsv 第五列
+//   声明 slow 的分钟级检查（本仓=验收套件），慢检查由 deliver 全量兜底；写入缓存 tier=fast，
+//   快档绿只短路后续快档重验，永不冒充全量绿（verify-cache.sh match 第二参数 full 机械拦截）。红判定：FAIL 按同一指纹另缓存结论 + TTL（字节未变时红是确定性的，
 //   重跑只得同样的红，还触发 continue 循环反复付全价——治"红相每轮 settle 分钟级全量"；
 //   行为仍 fail-closed：复用红结论注入警告，不制造假绿）。超时 = 结果未知，不缓存且作废旧缓存。
 //   前提：verify 只依赖 git 可见文件；若某闸门读 gitignored 产物（state/*.json），
@@ -79,7 +81,7 @@ function greenCacheValid(fp: string | null): boolean {
 function greenCacheStore(fp: string | null): void {
   if (!fp) return;
   try {
-    execFileSync("bash", ["scripts/verify-cache.sh", "write", fp]);
+    execFileSync("bash", ["scripts/verify-cache.sh", "write", fp, "fast"]); // 本轮是快档结论，如实标 tier
     rmSync(FAIL_FILE, { force: true }); // 转绿即清红缓存，不留双结论
   } catch {
     /* 写不了就算了，下次多跑一次全量 */
@@ -107,7 +109,7 @@ function failCacheStore(fp: string | null): void {
 
 async function runVerify(): Promise<"pass" | "fail" | "timeout"> {
   try {
-    await execFileAsync("bash", ["scripts/verify.sh", "--quiet"], {
+    await execFileAsync("bash", ["scripts/verify.sh", "--quiet", "--fast"], {
       timeout: VERIFY_TIMEOUT_MS,
       maxBuffer: VERIFY_MAX_BUFFER,
     });
