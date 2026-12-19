@@ -74,7 +74,7 @@ For bigger changes, start with a propose — the agent writes the spec and a hum
 
 > propose: I want retry with exponential backoff for the order service. Draft the plan and the list I need to confirm.
 
-The full dialogue walkthrough (design interview → task breakdown → closed loop), troubleshooting, and customization: [USAGE.md](USAGE.md) (Chinese). Note: the harness instruction files (skills/agents) are currently written in Chinese.
+The five-layer reliable-delivery tutorial (spec → breakdown → orchestration → verification → safeguards) with the full timeline and honest boundaries: [USAGE.md](USAGE.md) (Chinese); customization details live in the header comments of each `.harness/` config file. Note: the harness instruction files (skills/agents) are currently written in Chinese.
 
 ## Why trust these gates
 
