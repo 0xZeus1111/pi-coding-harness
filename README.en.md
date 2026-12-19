@@ -21,7 +21,7 @@
 1. The agent runs `node --test` to **reproduce the red**, then explicitly says "reproduced, not started" — it lists the one-line fix and asks for item-by-item approval
 2. You confirm → it writes your literal reply as HC evidence, and **only then** makes its first `wf.js` edit
 3. Tests go green (10/10) → `deliver.sh` runs the gates → **all green (exit 0, verify 14/0)** on the first attempt
-4. One commit (code + checklist + archive, nothing dangling) → task archived → four-section evidence-backed report; the approval-2 turn re-verifies a clean working tree
+4. One commit (code + checklist + archive, nothing dangling) → task archived → four-section evidence-backed report (what got done / files changed / verification evidence / unfinished); the approval-2 turn re-verifies a clean working tree
 
 Real model calls, real gate execution — re-recording yields different content. That's a property, not a defect. The pipeline (`DEMO_PROJECT` mode stages any real project into a temp copy, never touching the original; emits the GIF, the cast source, and the smoothed HD MP4 — smoothing is presentation-layer interpolation only): `tools/record-demo.sh`.
 
@@ -29,17 +29,17 @@ Real model calls, real gate execution — re-recording yields different content.
 
 | How agents fail | How the harness answers |
 |---|---|
-| **False completion**: "all tests pass" — zero tests run | Closing a task runs one six-gate command; try to settle without it and a hook force-verifies first; you can always re-run the same command yourself and diff the exit code |
-| **Rules forgotten**: mid-context, AGENTS.md constraints evaporate | Verification status injected at every turn; 8 skills run fixed steps instead of relying on memory |
+| **False completion**: "all tests pass" — zero tests run | Closing a task runs one command that performs six pre-delivery checks (`deliver.sh`); try to settle without it and a hook force-verifies first; you can always re-run the same command yourself and diff the exit code |
+| **Rules forgotten**: mid-context, AGENTS.md constraints evaporate | Verification status injected at every turn; 8 built-in skills (fixed workflows like propose, fix-bug, review, in `.pi/skills/`) run fixed steps instead of relying on memory |
 | **Constraints circumvented**: path B is faster, so the agent takes B and writes a rationale | Forbidden commands are denied at `tool_call` time; source files stay uneditable until every Human-Confirmation item carries your literal reply (HC-GATE) |
 | **Self-review rubber-stamping**: writes the code, grades its own homework | Read-only `qa` / `code-reviewer` subagents cross-check "claims vs evidence" — producer ≠ acceptor |
-| **Recurring incidents**: last month's fix reappears in a new disguise | One word logs an incident; its detection command auto-registers into the verification matrix — a repeat becomes a build failure |
+| **Recurring incidents**: last month's fix reappears in a new disguise | One word logs an incident; its detection command auto-registers into the verification matrix (the project's acceptance-command list, `.harness/checks.tsv`) — a repeat becomes a build failure |
 | **Debugging by archaeology**: something breaks after launch and nobody knows where to look — the repro steps lived only in some old agent session | Specs must carry a Diagnostics section: "when it breaks, run what, look where" is pinned before code lands; `deliver.sh` blocks delivery when the section is missing or empty, and the investigation commands are archived with the task for the next debugger to follow |
 
 ## Features
 
-- **Engineering reliability**: write-the-failing-test-first is a hard gate (a missing acceptance-test file blocks delivery outright); both approval gates sit with the human; reports follow a fixed four-section format, silent skips prohibited
-- **Recoverable after the fact**: per-turn snapshots with `/restore` to any step; verification fingerprints and task archives keep the full evidence trail, so delivery audits aren't git archaeology
+- **Engineering reliability**: write-the-failing-test-first is a hard gate (a missing acceptance-test file blocks delivery outright); both approval gates sit with the human (approve the plan once, approve the delivery once); reports follow a fixed four-section format, silent skips prohibited
+- **Recoverable after the fact**: per-turn snapshots with `/restore` to any step; verification fingerprints (content signatures recorded when a full verify passes, invalidated by later edits) and task archives keep the full evidence trail, so delivery audits aren't git archaeology
 - **Investigable when it breaks**: every spec must ship a Diagnostics section — "when this breaks, which command, look where" is written before the code; `deliver.sh` mechanically checks the section exists (missing or empty = blocked), and the commands stay archived with the task so the next debugger follows them instead of digging
 - **Language-agnostic**: the verification matrix accepts only "command + exit code", and a `lang-neutral` gate forbids toolchain commands inside the engine itself — the same machinery runs on Shell, Go, and JS projects
 - **Cheap to adopt**: one command, zero third-party dependencies, idempotent, never touches your existing files; MIT
@@ -64,7 +64,7 @@ npx -y pi-coding-harness@latest /path/to/your/project
 
 Machinery files (scripts/extensions/skills) you never touched sync to the new version; ones you modified are never overwritten — the new copy is dropped in a merge folder beside the install manifest for manual merge. Your own files (checks matrix, AGENTS.md, …) are never overwritten. Cross-version upgrades print the behavior-breaking entries from CHANGELOG. Details in [USAGE.md](USAGE.md).
 
-Restart the pi session afterwards — everything from there is conversation: fill the checks matrix, propose, implement, deliver, log incidents.
+Restart the pi session afterwards — everything from there is conversation: fill the checks matrix (register your test/build commands as its rows), propose (get a spec drafted, then approve it), implement, deliver, log incidents.
 
 ### Quick Start
 
