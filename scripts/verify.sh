@@ -13,6 +13,8 @@
 #   bash scripts/verify.sh --state   只输出 name<TAB>PASS|FAIL（供 baseline 消费）
 #   bash scripts/verify.sh --no-cache  强制重跑所有 mode=cache 项
 #   bash scripts/verify.sh --test NAME 开聚焦：只跑该检查项，绕过缓存；无匹配 = exit 1
+#     NAME 带 guardrail: 前缀 → 只在踩坑记忆段找该编号单跑（矩阵其余行计入跳过，对账仍成立）；
+#     该段无此编号 = E_TEST_GUARDRAIL_NOT_FOUND 显式失败（指向 memory.tsv，不误导向 checks.tsv）
 #   汇总尾行「矩阵对账」：实跑+复用+跳过 ≡ checks.tsv 矩阵行数，不成立当轮 FAIL（计数面自检）
 #   VERIFY_TIMING=1 …               逐项计时输出 stderr（慢要先量化，不要猜）
 set -u
@@ -20,6 +22,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 QUIET=0; STATE=0; NOCACHE=0; TEST=""
+GUARD_FOCUS=""   # --test guardrail:ID 聚焦模式：非空=只在踩坑记忆段找该编号（窄重跑通道）
 while [ $# -gt 0 ]; do
   case "$1" in
     --quiet) QUIET=1 ;;
@@ -30,6 +33,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# 解析 guardrail 聚焦前缀（不带前缀的矩阵名匹配逻辑零变化）
+case "$TEST" in guardrail:*) GUARD_FOCUS="${TEST#guardrail:}" ;; esac
 
 pass=0; fail=0; total=0; failed_names=""; test_hit=0
 # 矩阵对账四键（残差键）：域=checks.tsv 矩阵行（required/memory 不在对账域，三段序另源单管）——
@@ -175,20 +180,30 @@ if [ -f .harness/checks.tsv ]; then
   done < .harness/checks.tsv
 fi
 
-# --test 无匹配 = 名字打错，显式失败（防聚焦跑绿造成"已验证"假象）
-if [ -n "$TEST" ] && [ "$test_hit" -eq 0 ]; then
+# --test 无匹配 = 名字打错，显式失败（防聚焦跑绿造成"已验证"假象）；
+# guardrail: 前缀的匹配在记忆段裁决，此处不拦（否则单跑永远被误导向 checks.tsv"名字打错"）
+if [ -n "$TEST" ] && [ -z "$GUARD_FOCUS" ] && [ "$test_hit" -eq 0 ]; then
   [ "$QUIET" -eq 0 ] && echo "❌ --test ${TEST} ：checks.tsv 无匹配检查项（名字打错？）"
   exit 1
 fi
 
 # 3) 踩坑记忆 Guardrail（Detection 自动注册为闸门；不允许 cache——guardrail 应恒为毫秒级快查）
-if [ -z "$TEST" ] && [ -f .harness/memory.tsv ]; then
+#    --test 不带前缀仍整段跳过（旧语义）；带 guardrail: 前缀则只执行命中编号那一条
+if { [ -z "$TEST" ] || [ -n "$GUARD_FOCUS" ]; } && [ -f .harness/memory.tsv ]; then
   while IFS=$'\t' read -r id sym rc fx gr det; do
     [ -z "$id" ] && continue
     case "$id" in \#*) continue ;; esac
+    if [ -n "$GUARD_FOCUS" ]; then
+      [ "$id" = "$GUARD_FOCUS" ] || continue
+      test_hit=1
+    fi
     [ -z "$det" ] && { guard_empty "guardrail:$id"; continue; }
     run_check "guardrail:$id" "$det" ""
   done < .harness/memory.tsv
+fi
+if [ -n "$GUARD_FOCUS" ] && [ "$test_hit" -eq 0 ]; then
+  [ "$QUIET" -eq 0 ] && echo "❌ --test guardrail:${GUARD_FOCUS} ：E_TEST_GUARDRAIL_NOT_FOUND——memory.tsv 注册表无该编号（跑 bash scripts/verify.sh 全量可列真实闸门名）"
+  exit 1
 fi
 
 # 空矩阵防空转：无任何检查项 = 虚绿不可交付

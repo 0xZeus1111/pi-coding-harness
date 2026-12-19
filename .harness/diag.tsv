@@ -7,3 +7,7 @@
 # *.py	python3 -m py_compile
 # *.ts	tsc --noEmit -p .
 # ↑ 注：表行会静默关闭同 glob 的内置检查——命令必须真实有效，勿用 true 类占位（评审 P3-5 footgun 提醒）
+# 任务编号不出任务文档域（architecture.md §5.3）防线前移：Markdown 落盘当场报命中，
+#   不等收口全量；判定单源在 scripts/taskid-leak.sh（与 checks.tsv 的 task-id-leak 行同一实现）。
+#   排除域/豁免表/静默口径与全量一致；无已注册编号的仓零输出零成本。
+*.md	scripts/taskid-leak.sh --file
