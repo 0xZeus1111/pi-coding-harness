@@ -24,7 +24,7 @@
 
 模型真实调用、闸门真实执行，重录内容会变——这是实录的特性不是缺陷。复录管线与参数见 `tools/record-demo.sh` 头注释。
 
-## 五种翻车，五个机械回答
+## 六种翻车，六个机械回答
 
 | Agent 怎么坏                                     | harness 怎么接                                                                                 |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -33,17 +33,19 @@
 | **约束规避**：嫌流程慢就绕过去，还编出理由       | 禁区命令在 `tool_call` 当场拦截；待确认清单没逐条给你答复，源码文件根本不让编辑（HC-GATE）     |
 | **自审放水**：自己写码、自己评审、自己打勾       | qa / code-reviewer 只读子代理交叉验证"自述 vs 证据"，产出者不等于验收者                        |
 | **坑反复踩**：上次修好的问题，这次换个马甲再来   | 说一声"记坑"，检测命令自动注册进验证矩阵——同类问题复发即构建失败                               |
+| **出事靠考古**：上线后功能坏了不知从哪查，排查步骤只存在于当初某段会话里 | 规格强制带 Diagnostics 节——"坏了查哪、跑什么命令"在代码落盘前钉死；每次编辑后 harness-diag 扩展按项目登记的检查表跑单文件诊断，不过当场报 |
 
 ## 特点
 
 - **编程可靠性**：先写会失败的测试是硬闸门（缺验收测试文件，收口直接阻塞）；两道人工审批都在人的位置上；交付报告固定四段，禁止静默跳过
-- **出事后查得到现场**：每回合自动快照，`/restore` 可回任何一步；任务规格强制带 Diagnostics 节，"功能坏了怎么查"先于代码落盘；验证指纹与任务归档留下全程证据链，排查不用考古 git log
+- **出事后回得去**：每回合自动快照，`/restore` 可回任何一步；验证指纹与任务归档留下全程证据链，收口对账不用考古 git log
+- **坏了知道怎么查**：Diagnostics 节是规格的强制槽位——"这个功能上线后坏了查哪、跑什么命令"先于代码写定；编辑后 harness-diag 扩展按 `.harness/diag.tsv` 登记的检查表跑单文件诊断，失败当场报回，不留到线上才发现
 - **换语言，不换机制**：验证矩阵只认"命令 + 退出码"，引擎被 `lang-neutral` 闸门断言不得嵌任何工具链命令；Shell、Go、JS 项目跑的都是同一套
 - **装机便宜**：一行命令、零第三方依赖、幂等、不动你任何既有文件；MIT
 
 机制总图见 [docs/harness-design.md](docs/harness-design.md)；三类判定来源各有专文——验证命令矩阵（checks.tsv）、必交测试存在性（required-files.txt）、踩坑复发检测（memory.tsv）：[checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md)。
 
-**想弄明白"凭什么"——配套在线书籍**：[《AI 编码的真相：不是模型不够强，是流程缺了位》](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei)。本书是这套 harness 的理论版，用一条「纸面网格交易机器人」主线把同一套机制讲透：第 1–2 章讲四个结构性缺陷与"换更强模型不是解药"（对应上文五种翻车表），第 3–9 章讲四段接力六步落地（知识库、grill-me、任务分解、三段式、契约先行、实证更新知识），Part 3 讲复利 / 控制权 / 退场三条弧线，第 13 章诚实交代这套流程保证不了什么。免费在线阅读，全书路径与术语表见[扉页](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei/readme)。
+**想弄明白"凭什么"——配套在线书籍**：[《AI 编码的真相：不是模型不够强，是流程缺了位》](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei)。本书是这套 harness 的理论版，用一条「纸面网格交易机器人」主线把同一套机制讲透：第 1–2 章讲四个结构性缺陷与"换更强模型不是解药"（对应上文翻车表），第 3–9 章讲四段接力六步落地（知识库、grill-me、任务分解、三段式、契约先行、实证更新知识），Part 3 讲复利 / 控制权 / 退场三条弧线，第 13 章诚实交代这套流程保证不了什么。免费在线阅读，全书路径与术语表见[扉页](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei/readme)。
 
 ## 安装
 

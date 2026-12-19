@@ -25,7 +25,7 @@
 
 Real model calls, real gate execution — re-recording yields different content. That's a property, not a defect. The pipeline (`DEMO_PROJECT` mode stages any real project into a temp copy, never touching the original; emits the GIF, the cast source, and the smoothed HD MP4 — smoothing is presentation-layer interpolation only): `tools/record-demo.sh`.
 
-## Five failure modes, five mechanical answers
+## Six failure modes, six mechanical answers
 
 | How agents fail | How the harness answers |
 |---|---|
@@ -34,11 +34,13 @@ Real model calls, real gate execution — re-recording yields different content.
 | **Constraints circumvented**: path B is faster, so the agent takes B and writes a rationale | Forbidden commands are denied at `tool_call` time; source files stay uneditable until every Human-Confirmation item carries your literal reply (HC-GATE) |
 | **Self-review rubber-stamping**: writes the code, grades its own homework | Read-only `qa` / `code-reviewer` subagents cross-check "claims vs evidence" — producer ≠ acceptor |
 | **Recurring incidents**: last month's fix reappears in a new disguise | One word logs an incident; its detection command auto-registers into the verification matrix — a repeat becomes a build failure |
+| **Debugging by archaeology**: something breaks after launch and nobody knows where to look — the repro steps lived only in some old agent session | Specs must carry a Diagnostics section: "when it breaks, run what, look where" is pinned before code lands; after every edit the `harness-diag` extension runs the project's registered check table and reports a failing diagnosis on the spot |
 
 ## Features
 
 - **Engineering reliability**: write-the-failing-test-first is a hard gate (a missing acceptance-test file blocks delivery outright); both approval gates sit with the human; reports follow a fixed four-section format, silent skips prohibited
-- **Debuggable after the fact**: per-turn snapshots with `/restore` to any step; every spec must ship a Diagnostics section — "how to investigate this when it breaks" is written before the code; verification fingerprints and task archives keep the evidence trail, so debugging isn't git archaeology
+- **Recoverable after the fact**: per-turn snapshots with `/restore` to any step; verification fingerprints and task archives keep the full evidence trail, so delivery audits aren't git archaeology
+- **Investigable when it breaks**: every spec must ship a Diagnostics section — "when this breaks, which command, look where" is written before the code; after each edit the `harness-diag` extension runs the checks registered in `.harness/diag.tsv` and reports failures on the spot
 - **Language-agnostic**: the verification matrix accepts only "command + exit code", and a `lang-neutral` gate forbids toolchain commands inside the engine itself — the same machinery runs on Shell, Go, and JS projects
 - **Cheap to adopt**: one command, zero third-party dependencies, idempotent, never touches your existing files; MIT
 
