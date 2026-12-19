@@ -4,6 +4,9 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
+## Unreleased
+- CI 断链检查误报修复（`arch-doc-refs-exist`，驱动：Actions run 50486635310 全新 clone 下报「断链: .harness/gate-log.tsv」exit 1，而本机文件存在导致本地 verify 恒绿——本地/CI 环境差异实锤第二次，前例为 core.quotePath）：`.harness/gate-log.tsv` 是闸门拦截账本，按设计 gitignored 不入库（0.2.10 引入，测试侧 tests/harness_test.sh 早已按「与 verify-cache 同豁免口径」处理，本行豁免清单漏更）。修法为窄豁免：case 清单加精确文件名，非通配、非规则替换——文档笔误引用不存在路径仍会被本检查抓出（豁免窄度已探针验证）。消费者同步要点：模板自用面——消费者装机得到的 checks.tsv 只含 harness-test 行，本行不下发，无同步义务。
+
 ## 0.2.15 - 2026-12-19
 - 版本 0.2.14 → **0.2.15**：settle 快档分档（回合结束自动校验实测 ~100s→秒级）+ 编号泄漏防线前移（taskid-leak --file + diag.tsv 接线）+ 窄重跑通道（verify --test guardrail: 单跑）+ USAGE 手册收敛直达核心版（300→104 行→并入后约 90 行级）。以下为明细条目（原 Unreleased 整段切节，逐条保留）。
 - settle 快档（新增 1 组验收测试,套件 54→55):`scripts/verify.sh` 增 `--fast`--跳过 `checks.tsv` 第五列声明 `slow` 的检查项并在汇总点名(对账恒等式仍成立,非法档位值 E_TIER_DECL_INVALID 判红);`harness-stop` 回合结束校验改用快档;`scripts/verify-cache.sh` 格式升 v3(新增 tier 键:快档绿只短路快档重验,全量要求 match 第二参数 full 机械拦截,存量 v2 缺 tier 行视为 full);驱动:连续文档轮次每 settle 被迫重跑分钟级套件(实测 ~100s,用户反馈"每次交互结束都卡"),改后 settle 实测 ~1.6s。连带修正引擎解析 bug:`IFS=$'\t' read` 会折叠连续 TAB(带空占位列的行串位,第五列因此不可用),矩阵行改用保空字段位解析。消费者同步要点:1 未声明 slow 的仓行为零变化(快档=全量逐字节一致);声明方法是在 checks.tsv 第五列填 slow;2 verify-cache 旧格式存量首遇新格式作废重跑一次(既有升级语义);3 deliver/无参 verify 永远全量,本档不改收口口径。
