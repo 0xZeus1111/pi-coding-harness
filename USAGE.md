@@ -44,7 +44,7 @@ pi > 检测到 Go module + npm 前端，起草 4 项：
 pi > 已写 3 行（fmt 留作注释）。可以验证这套机制本身了：说"跑一下 harness 自测"。
 
 你 > 跑一下 harness 自测
-pi > bash tests/harness_test.sh → 52 组全绿：临时建仓、逐个触发闸门，
+pi > bash tests/harness_test.sh → 54 组全绿：临时建仓、逐个触发闸门，
      连"拦截器自己坏了"都有反向用例。全绿说明这套真能拦、真能判。
 ```
 
@@ -202,7 +202,7 @@ flowchart TD
 
 **4. deliver 红在回归对比（4/6）。** 报的是"基线原本通过、本次新增失败"。对报出的检查名单独跑一遍（`bash scripts/verify.sh --test <名>`）：真回归就修代码；环境波动（工具链升级之类）确认后重跑 `bash scripts/baseline.sh snap` 更新基线。别改 checks.tsv 放行：那是改考卷。
 
-**5. verify 某项红了但你认为不该红。** `bash scripts/verify.sh --test <名>` 单项重跑定位。确属误报，改 checks.tsv 对应行；这是考卷变更，需要你确认（§5）。
+**5. verify 某项红了但你认为不该红。** `bash scripts/verify.sh --test <名>` 单项重跑定位；失败项是踩坑记忆闸门（名字形如 `guardrail:M012`）时同样支持单跑：`bash scripts/verify.sh --test guardrail:<编号>`，编号不在注册表会报 E_TEST_GUARDRAIL_NOT_FOUND 显式失败，不会静默假绿。确属误报，改 checks.tsv 对应行；这是考卷变更，需要你确认（§5）。
 
 **6. 用例在 CI 红、本地绿（或相反）。** 典型根因是宿主机 git 配置差异（quotePath、仓库没配 `user.name/user.email`）。新仓库先配好 git identity；测试套件对已知环境依赖已自带显式处理。
 
@@ -257,7 +257,7 @@ memory.tsv 的 Detection 列是可执行命令，写入即成为 verify 的一�
 
 ### 6.4 多语言诊断
 
-诊断覆盖单源在 `scripts/diag.sh` 头注释：内置 `.sh/.bash/.ts`；加新语言写 `.harness/diag.tsv`（`glob<TAB>命令模板`，表优先覆盖内置，go/rust/py/ts 示例在注释里），缺检查器时明确提示"诊断未完成"，不冒充通过。
+诊断覆盖单源在 `scripts/diag.sh` 头注释：内置 `.sh/.bash/.ts`；加新语言写 `.harness/diag.tsv`（`glob<TAB>命令模板`，表优先覆盖内置，go/rust/py/ts 示例在注释里），缺检查器时明确提示"诊断未完成"，不冒充通过。模板自带一行 `*.md → scripts/taskid-leak.sh --file`：任务编号写进 Markdown 落盘后当场报命中（防线前移，不等收口全量）；判定与 checks.tsv 的 task-id-leak 行同一脚本同一规则，无已注册编号的仓零输出零成本。
 
 ### 6.5 计时与开关
 

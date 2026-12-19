@@ -2380,5 +2380,70 @@ if [ -f "$ROOT/package.json" ] && grep -q '"name": *"pi-coding-harness"' "$ROOT/
   echo "  ✅ PASS gate-log-distribution（首装分发 · 强制同步登记 · ignore 行随件到达）"
 fi
 
+# ── T53/T54：防线前移 + 窄重跑通道（2026-12-19 立项，current.md 两件套）──
+echo "== T53: verify --test 支持单跑踩坑记忆闸门（guardrail: 前缀；不存在显式失败；矩阵名旧语义不变）=="
+S53=$(mktemp -d)
+( cd "$S53" && git init -q . && git config user.email t@t && git config user.name t )
+mkdir -p "$S53/scripts" "$S53/.harness"
+cp "$ROOT/scripts/verify.sh" "$ROOT/scripts/fingerprint.sh" "$S53/scripts/"
+printf 'fast\ttrue\nslow\ttrue\n' > "$S53/.harness/checks.tsv"
+: > "$S53/.harness/required-files.txt"
+printf 'M001\t症\t因\t修\t防\ttrue\nM002\t症\t因\t修\t防\tgrep -q no_such_token_zz /nonexistent_path_zz\n' > "$S53/.harness/memory.tsv"
+O53=$(mktemp)
+# 断1：单跑绿项——应只执行该条，矩阵行全部计入跳过，对账成立
+( cd "$S53" && bash scripts/verify.sh --test guardrail:M001 ) >"$O53" 2>&1 && r53=0 || r53=$?
+[ "$r53" -eq 0 ] || { echo "  ❌ FAIL 单跑存在的绿闸门应退出 0：$(cat "$O53")"; exit 1; }
+grep -q '✅ guardrail:M001' "$O53" || { echo "  ❌ FAIL 应报告 guardrail:M001 通过"; exit 1; }
+grep -qE '矩阵对账：总 2 = 实跑 0 \+ 复用 0 \+ 跳过 2' "$O53" || { echo "  ❌ FAIL 聚焦单跑 guardrail 时矩阵行应全计入跳过：$(tail -2 "$O53")"; exit 1; }
+# 断2：单跑红项——退出码非 0，不得静默放行
+( cd "$S53" && bash scripts/verify.sh --test guardrail:M002 ) >"$O53" 2>&1 && { echo "  ❌ FAIL 红闸门单跑应非 0 退出"; exit 1; }
+grep -q '❌ guardrail:M002' "$O53" || { echo "  ❌ FAIL 应点名失败的 guardrail:M002"; exit 1; }
+# 断3：不存在的编号——显式失败且指向踩坑注册表（非“名字打错？”误导向 checks.tsv）
+( cd "$S53" && bash scripts/verify.sh --test guardrail:M999 ) >"$O53" 2>&1 && { echo "  ❌ FAIL 不存在的 guardrail 编号应显式失败"; exit 1; }
+grep -q 'E_TEST_GUARDRAIL_NOT_FOUND' "$O53" || { echo "  ❌ FAIL 应报 E_TEST_GUARDRAIL_NOT_FOUND 并指向 memory.tsv：$(cat "$O53")"; exit 1; }
+# 绿1：不带前缀——矩阵名聚焦旧语义不变；乱名仍报 checks.tsv 无匹配
+( cd "$S53" && bash scripts/verify.sh --test fast ) >"$O53" 2>&1 || { echo "  ❌ FAIL 矩阵名单跑应绿"; exit 1; }
+( cd "$S53" && bash scripts/verify.sh --test no_such_check ) >"$O53" 2>&1 && { echo "  ❌ FAIL 乱名应显式失败（防假绿）"; exit 1; }
+grep -q 'checks.tsv 无匹配' "$O53" || { echo "  ❌ FAIL 非 guardrail 乱名保持旧文案"; exit 1; }
+rm -f "$O53"; rm -rf "$S53"
+echo "  ✅ PASS verify --test guardrail 单跑（绿/红/乱名三态 + 矩阵旧语义不变）"
+
+echo "== T54: taskid-leak --file 单文件模式 + diag.tsv 接线（编号泄漏防线前移到编辑后当场）=="
+F54=$(mktemp -d)
+git -C "$F54" init -q && git -C "$F54" config user.email t@t && git -C "$F54" config user.name t
+mkdir -p "$F54/.harness/tasks" "$F54/scripts" "$F54/docs"
+cp "$ROOT/scripts/taskid-leak.sh" "$ROOT/scripts/diag.sh" "$F54/scripts/"
+printf '# ZQ9 重启快进\n' > "$F54/.harness/tasks/ROADMAP.md"
+O54=$(mktemp)
+# 断1：域内文档含注册编号——--file 应报该文件命中行（与全量同格式），且全量模式同判红（两模式同源一致）
+printf '参见 ZQ9 任务\n' > "$F54/docs/a.md"
+( cd "$F54" && bash scripts/taskid-leak.sh --file docs/a.md ) >"$O54" 2>&1 && { echo "  ❌ FAIL --file 应抓出泄漏"; exit 1; }
+grep -q 'docs/a.md:' "$O54" || { echo "  ❌ FAIL --file 应定位到文件+行号：$(cat "$O54")"; exit 1; }
+( cd "$F54" && bash scripts/taskid-leak.sh ) >"$O54" 2>&1 && { echo "  ❌ FAIL 全量模式同内容应同样红（两模式同源一致性）"; exit 1; }
+# 绿1：干净文件——silent 口径零输出退出 0
+printf '领域语言描述，无编号\n' > "$F54/docs/ok.md"
+( cd "$F54" && bash scripts/taskid-leak.sh --file docs/ok.md ) >"$O54" 2>&1 || { echo "  ❌ FAIL 干净文件 --file 应绿"; exit 1; }
+[ -s "$O54" ] && { echo "  ❌ FAIL 绿路径不得有输出（silent 口径）"; exit 1; }
+# 绿2：任务文档域/豁免域同样生效
+( cd "$F54" && bash scripts/taskid-leak.sh --file .harness/tasks/ROADMAP.md ) >"$O54" 2>&1 || { echo "  ❌ FAIL 任务文档域 --file 应放行"; exit 1; }
+printf 'ZQ9\n' > "$F54/.harness/taskid-allow.txt"
+( cd "$F54" && bash scripts/taskid-leak.sh --file docs/a.md ) >"$O54" 2>&1 || { echo "  ❌ FAIL 裸 ID 全域豁免 --file 同样生效：$(cat "$O54")"; exit 1; }
+unlink "$F54/.harness/taskid-allow.txt"
+# 绿3：gitignored 文件不进判定（与全量扫描域一致：ls-files --exclude-standard 不可见的文件 --file 也不报）
+printf 'ZQ9 入忽略产物\n' > "$F54/docs/gen.md"
+printf 'docs/gen.md\n' >> "$F54/.gitignore"
+( cd "$F54" && bash scripts/taskid-leak.sh --file docs/gen.md ) >"$O54" 2>&1 || { echo "  ❌ FAIL gitignored 文件 --file 应静默（两模式扫描域一致）"; exit 1; }
+unlink "$F54/docs/gen.md"; unlink "$F54/.gitignore"
+# 断2：路径不存在——fail-visible 显式报错（接线错不得静默假绿）
+( cd "$F54" && bash scripts/taskid-leak.sh --file docs/nosuch.md ) >"$O54" 2>&1 && { echo "  ❌ FAIL 不存在的路径应显式报错"; exit 1; }
+# 接线钉：模板 diag.tsv 登记行存在（分发件携带）+ 沙箱内经 diag.sh 走通编辑后检查回路
+awk -F'\t' -v want='scripts/taskid-leak.sh --file' '$1=="*.md" && $2==want{f=1} END{exit !f}' "$ROOT/.harness/diag.tsv" || { echo "  ❌ FAIL 模板 .harness/diag.tsv 应登记 *.md → taskid-leak --file 行（防线前移接线）"; exit 1; }
+printf '*.md\tscripts/taskid-leak.sh --file\n' > "$F54/.harness/diag.tsv"
+( cd "$F54" && bash scripts/diag.sh docs/ok.md ) >"$O54" 2>&1 || { echo "  ❌ FAIL diag 干净文件应绿：$(cat "$O54")"; exit 1; }
+( cd "$F54" && bash scripts/diag.sh docs/a.md ) >"$O54" 2>&1 && { echo "  ❌ FAIL diag 对泄漏文件应报非 0"; exit 1; }
+grep -q 'ZQ9' "$O54" || { echo "  ❌ FAIL diag 报告应携带命中详情"; exit 1; }
+rm -f "$O54"; rm -rf "$F54"
+echo "  ✅ PASS taskid-leak --file（泄漏/干净/任务域/豁免/ignored/缺路径六态）+ diag 接线钉"
+
 echo
 echo "== 全部测试通过 =="

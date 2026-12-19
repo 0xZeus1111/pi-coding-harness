@@ -18,11 +18,23 @@
 #   确定性不依赖运行者 git 配置。
 # 豁免：.harness/taskid-allow.txt —— 裸行 `<ID>` = 全域豁免（长期领域撞名词）；
 #   `ID<TAB>路径前缀` = 仅历史文件豁免（同 ID 新文件泄漏仍红）。理由写独立注释行。
+# 单文件模式：`bash scripts/taskid-leak.sh --file PATH` ——编辑后即时检查入口（.harness/diag.tsv
+#   接线 *.md，防线前移：泄漏在落盘当场报告，不等收口全量）。判定与全量同源（本脚本同一实现），
+#   排除域/豁免表/静默口径同样生效；路径不存在 = E_TASKID_FILE_NOT_FOUND 显式失败（接线错不得静默假绿）；
+#   gitignored 文件静默（与全量扫描域一致，防两模式结论分叉）。
 # 性能：合并 alternation 一次全树粗筛候选，再逐编号精判（无泄漏仓毫秒级）。
 # 非 git 仓 / 无任务文档 / 注册表空 / 无候选 → 静默通过（silent 口径：PASS 零输出）。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 0
+# --file 模式入参解析（相对 ROOT 归一；绝对路径外于仓 = 不属于扫描域，静默同 ignored 口径）
+FMODE=""
+if [ "${1:-}" = "--file" ]; then
+  FMODE="${2:-}"
+  [ -n "$FMODE" ] || { echo "❌ --file 需要文件路径参数" >&2; exit 1; }
+  FMODE="${FMODE#"$ROOT/"}"
+  FMODE="${FMODE#./}"
+fi
 TASKS=".harness/tasks"
 ALLOW=".harness/taskid-allow.txt"
 [ -d "$TASKS" ] || exit 0
@@ -40,6 +52,15 @@ fi
 [ -n "$ids" ] || exit 0
 
 files=$( { git -c core.quotePath=false ls-files; git -c core.quotePath=false ls-files --others --exclude-standard; } 2>/dev/null | sort -u | grep -vE "$EXCLUDE" )
+# 单文件模式：文件列表换为归一后的目标路径，同样过排除域；不存在/目录/ignored → 显式失败或静默（见头注）
+if [ -n "$FMODE" ]; then
+  if [ ! -f "$FMODE" ]; then
+    case "$FMODE" in /*) echo "❌ E_TASKID_FILE_NOT_FOUND：${FMODE}（仓外绝对路径，不属于扫描域；调用方应传仓内相对路径）" >&2; exit 1 ;; esac
+    echo "❌ E_TASKID_FILE_NOT_FOUND：${FMODE}（--file 路径不存在或非普通文件——接线错不静默假绿）" >&2; exit 1
+  fi
+  git -c core.quotePath=false check-ignore -q -- "$FMODE" && exit 0
+  files=$(printf '%s\n' "$FMODE" | grep -vE "$EXCLUDE")
+fi
 [ -n "$files" ] || exit 0
 
 # 粗筛 alternation（-i 只为缩小候选集；精判规则见下）
