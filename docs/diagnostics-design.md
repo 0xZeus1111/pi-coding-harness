@@ -1,6 +1,6 @@
 # AI 是怎么排线上错误的：沿六项记录倒着走一遍
 
-> 本文回答两个问题：出事时 AI 到底**按什么思路、用哪些数据**定位错误；这些数据又是开发时**怎么被强制留下**的。思路的总纲就是 §0 第三步那条反路——下文每一节是反路上的一站，先读"当晚它怎么用"，再回看"当初它怎么被留下"。六项证据的规定只在 `task-template.md` §Diagnostics 一处，本文不抄规定。案例虚构，代码符号（`on_gas`、reason 注册表、`check_reasons.sh`）借自 onchain-mev 项目，真实存在；数值量级均为示意。
+> 本文回答两个问题：出事时 AI 到底**按什么思路、用哪些数据**定位错误；这些数据又是开发时**怎么被强制留下**的。思路的总纲就是 §0 第三步那条反路——下文每一节是反路上的一站，先读"当晚它怎么用"，再回看"当初它怎么被留下"。六项证据的规定只在 `task-template.md` §Diagnostics 一处，本文不抄规定。案例虚构，数值均为示意。
 
 ## 0. 心智模型：一段规则决定一条思路
 
@@ -35,8 +35,8 @@
 
 | 想记的东西 | 分流判定 | 落点 |
 |---|---|---|
-| 每轮的输入、算式、结果 | 能重建决策 → 六项 | 第 3 站（kind=decision 行） |
-| 兜底发生时的期望/实际 | 能重建决策 → 六项 | 第 4 站（kind=delta 行） |
+| 每轮的输入、算式、结果 | 能重建决策 → 六项 | 第 3 站（决策记录） |
+| 兜底发生时的期望/实际 | 能重建决策 → 六项 | 第 4 站（偏差记录） |
 | 执行数/暂停数按码计数 | 只报"量变了"说不出原因 → 第 5 项 | 第 1 站（metrics + 告警） |
 | RPC 重试次数、报错原文 | 两者都不沾 | 普通日志（rpc.log），第 5 站顺带用到 |
 
@@ -83,15 +83,16 @@ if let RiskDecision::PauseStrategy { reason: code } = &d {
 }
 ```
 
-## 3. 第 2 站｜关联键（第 6 条）+ 码表（第 2 条）：一个 id 串起三份日志，一个码跳出全部解释
+## 3. 第 2 站｜关联键（第 6 条）+ 码表（第 2 条）：一个 id 串起两份文件，一个码跳出全部解释
 
 **怎么用**——拿着样本 round 一次 grep，两份文件变成"这一单的完整过程"：
 
 ```bash
-$ grep 'r_9f2c04' logs/rpc.log state/live.diagl
+$ grep 'r_9f2c04' logs/rpc.log data/diag.jsonl
 ```
 
-为什么敢信 grep 一定命中：规格里 round 被定为全链路唯一的 id（存进每条记录的 `join` 字段）——告警样本、决策行、偏差行、rpc 报错都用同一个。决策和偏差不是两个文件：onchain-mev 里它们落**同一个 `.diagl`**（JSONL，一行一事件），靠 `kind` 区分——`decision`=判定现场，`delta`=期望/实际对拍，另有 `startup/change/replay` 三类。没有关联键，后面每站都是孤岛。
+data/diag.jsonl 是本次变更的结构化证据文件：**决策记录和偏差记录同存一份**，每行一个 JSON，靠"类型"字段区分（decision=判定现场，deviation=期望/实际对拍）——都是同一轮的两面，没必要分家；rpc.log 是普通日志，只负责接住时间线。
+为什么敢信 grep 一定命中：规格里 round 被定为全链路唯一的 id——告警样本、决策记录、偏差记录、rpc 报错，每条都带同一个。**没有关联键，后面每站都是孤岛。**
 
 告警里的码还要问一句"什么意思"。查注册表，三行解释全有：
 
@@ -107,7 +108,7 @@ ReasonDef {
 
 判定住在哪个函数、下一步先查什么，处置入口是查表不是猜。**敢照着 site 直接跳**，是因为码有对账兜底——见"怎么铺"。
 
-**怎么铺**——注册表是封闭名单：只有暂停/失败类判定挂码（通过态是程序里的 Normal 值，不入表），码必须同批加自动核对。onchain-mev 项目里真实在跑的一行：
+**怎么铺**——注册表是固定名单：只有暂停/失败类判定挂码（通过态不入表），码必须同批在 checks.tsv 加自动核对：
 
 ```text
 # .harness/checks.tsv（列间 TAB 分隔）
@@ -118,28 +119,28 @@ reason-registry-sync	sh -c "bash scripts/check_reasons.sh"	cache
 
 ## 4. 第 3 站｜决策记录（第 1 条）：算式原样躺着，"判定对、输入错"当场分开
 
-**怎么用**——grep 命中，先看 kind=decision 那一行（出事轮）：
+**怎么用**——grep 命中，先看 diag.jsonl 里出事那一轮的决策行：
 
 ```json
-// state/live.diagl —— 一行一事件，版本三元组每行自动盖章
-{"kind":"decision","gate":"risk/gas","join":"r_9f2c04",
- "verdict":"PAUSE","code":"RISK_GAS_SPIKE_LOW",
- "input":"gas_price=300 threshold=200 profit=0.0004；300 >= 200 && 0.0004 < 0.001",
- "pkg":"0.9.3","commit":"a3f19c2","cfg_fp":"e41b7c"}
+{"类型": "decision", "round": "r_9f2c04",
+ "输入": {"gas_price": 300, "gas_threshold": 200, "expected_profit": "0.0004 ETH"},
+ "判定": "PAUSE(RISK_GAS_SPIKE_LOW)",
+ "依据": "300 >= 200 && 0.0004 < 0.001",
+ "版本标识": "gas-read@v3"}
 ```
 
-这一行字干掉了两个嫌疑：比较式完整摆在 input 里，`300 >= 200` 确实成立——**比较逻辑没有 bug（嫌疑 3 出局）**；阈值 200 就写在这行、cfg_fp 指纹与登记值一致——**没人配错（嫌疑 4 出局，第 5 站再用命令复核一次）**。剩下的问题被这行记录精确成一句话：**300 这个输入，是哪来的？** 三元组里的 commit `a3f19c2` 在这里埋下伏笔（第 6 站引爆）。
+五行字干掉了两个嫌疑：比较式完整摆着，`300 >= 200` 确实成立——**比较逻辑没有 bug（嫌疑 3 出局）**；阈值 200 就在输入栏里、和登记值一致——**没人配错（嫌疑 4 出局，第 5 站再用命令复核一次）**。剩下的问题被这行记录精确成一句话：**300 这个输入，是哪来的？** 版本标识 `gas-read@v3` 在这里埋下伏笔（第 6 站引爆）。
 
-**怎么铺**——每轮无条件记一行（拦截/失败类 100% 保留、成功侧采样，否则"正常的轮也在跑"成了暗数），由判定代码当场组装；版本三元组（包版本/commit/配置指纹）不靠调用方记忆，写入器统一盖：
+**怎么铺**——每轮无条件记一行（成败都记，否则"正常的轮也在跑"成了没人知道的暗数），由判定代码当场组装：
 
 ```rust
-// risk/decider.rs —— 判定定案处，push 一条 kind=decision
-diag.push(DiagEvent::decision("risk/gas")
-    .join(round)                          // 第 6 条：全链路同一个 id
-    .verdict("PAUSE").code(code)          // 码从判定结果拆出，进注册表封闭名单
-    .input(fmt!("gas_price={gas_price} threshold={} profit={}; {} >= {} && {} < {}",
-                self.gas_threshold, expected_profit, gas_price, self.gas_threshold,
-                expected_profit, self.low_profit_threshold)));
+// risk/decider.rs —— 判定定案处
+log_decision(Record {
+    type_: "decision", round,               // 第 6 条：全链路同一个 id，写进同一份 diag.jsonl
+    judgment: d,                            // 码从判定结果里拆出来，进注册表固定名单
+    basis: fmt!("{} >= {} && {} < {}", gas_price, self.gas_threshold,
+                expected_profit, self.low_profit_threshold),   // 算式原样记
+    version: cfg.version });                // "gas-read@v3"
 // 比较式永远写全两个半句——&& 短路是运行时的事，算式记全是为了每条格式一致、事后能聚合
 ```
 
@@ -147,17 +148,17 @@ diag.push(DiagEvent::decision("risk/gas")
 
 ## 5. 第 4 站｜偏差记录（第 3 条）：300 的来历——转折在这一站
 
-**怎么用**——同一个 round 在同一个文件里还有一行 kind=delta：
+**怎么用**——同一个 round 紧接着还有一行偏差记录：
 
 ```json
-{"kind":"delta","gate":"chain/gas","join":"r_9f2c04",
- "expect":"链头实时 gas_price → 未取到（rpc.gas_price() 失败）",
- "actual":"300 from config_fallback",
- "delta":"GAP_FALLBACK_USED",
- "input":"provider=B last_ok_block=21938771"}
+{"类型": "deviation", "round": "r_9f2c04", "field": "gas_price",
+ "期望": "链头实时 gas_price → 未取到（rpc.gas_price() 失败）",
+ "实际": {"value": 300, "source": "config_fallback"},
+ "偏差": "GAP_FALLBACK_USED",
+ "输入引用": "provider=B last_ok_block=21938771"}
 ```
 
-300 不是链上的数，是取数失败后补的兜底值——**代码在补数那一刻自己记下的**，不需要任何人回忆（GAP_FALLBACK_USED 渲染成人话就是"取数失败，默认值进了风控判定"）。注意 expect 栏装的不是数字而是来源描述：失败瞬间本来就没有真实价可记，硬填一个数才是造假；真实数字要等下一站拿外部数据对。
+300 不是链上的数，是取数失败后补的兜底值——**代码在补数那一刻自己记下的**，不需要任何人回忆（GAP_FALLBACK_USED 是固定取值表里的码，渲染成人话就是"取数失败，默认值进了风控判定"——落盘写码不写句子，否则没法聚合）。注意"期望"栏装的不是数字而是来源描述：失败瞬间本来就没有真实价可记，硬填一个数才是造假；真实数字要等下一站拿外部数据对。
 
 **怎么铺**——这行写在 Err 分支内部，这是全文唯一的设计规矩：**在哪发生，就在哪记**：
 
@@ -167,19 +168,20 @@ fn read_gas(round: RoundId) -> u64 {
         Ok(g) => g,
         Err(_) => {
             // v2 在这里返回 None → 本轮跳过；v3 改成补默认值继续 ← 出事的就是这行
-            diag.push(DiagEvent::delta("chain/gas")
-                .join(round)
-                .expect("链头实时 gas_price → 未取到（rpc.gas_price() 失败）")
-                .actual(fmt!("{} from config_fallback", cfg.fallback_gwei))
-                .delta(GAP_FALLBACK_USED)   // 原因从固定取值表选，不写自由句子（写了没法聚合）
-                .input(fmt!("provider={} last_ok_block={}", cfg.provider, last_ok())));
+            log_dev(DevRecord {
+                type_: "deviation", round, field: "gas_price",  // 与决策行同存 diag.jsonl
+                expected: "链头实时 gas_price → 未取到（rpc.gas_price() 失败）",
+                actual:   { value: cfg.fallback_gwei, source: "config_fallback" },
+                gap: GapFallbackUsed,       // 原因从固定取值表选
+                input_ref: fmt!("provider={} last_ok_block={}", cfg.provider, last_ok()),
+            });
             cfg.fallback_gwei               // 300 只在 config 一处
         }
     }
 }
 ```
 
-标签写在分支里而不是包个函数只回数值，是因为：这个代码块里数值只可能来自兜底那行，`actual` 里的来源记的是眼前事实。就算链上真实价碰巧也是 300，它走 Ok 分支、不记 delta——**两个 300 分得开，靠的是代码路径，不是猜**。落盘由后台写入器周期刷进 `.diagl`（append-only），热路径只有一次入队；观测器自己丢数据也算得出来（写入量=入队量-丢弃量的自对拍）——证据的完整性本身也有证据。
+标签写在分支里而不是包个函数只回数值，是因为：这个代码块里数值只可能来自兜底那行，`source` 记的是眼前事实。就算链上真实价碰巧也是 300，它走 Ok 分支、不记偏差——**两个 300 分得开，靠的是代码路径，不是猜**。
 
 ## 6. 第 5 站｜聚合：单条脏记录变成事故全貌
 
@@ -188,8 +190,8 @@ fn read_gas(round: RoundId) -> u64 {
 ```bash
 # ① 偏差记录与决策联查，按 source 归类
 $ tools/agg_dev.py --field gas_price --window 03:25-03:40
-窗口暂停 57 轮：kind=delta 全部 delta=GAP_FALLBACK_USED，对应 decision 行 gas_price 一律恰为 300
-阈值 gas_threshold=200（config 指纹 cfg_fp 与规格登记值一致，没被动过）
+窗口暂停 57 轮：source=config_fallback 占 57/57，gas_price 一律恰为 300
+阈值 gas_threshold=200（与规格登记值一致，没被动过）
 
 # ② 用另一个没出事的 RPC 端点抽查链上实际 gas——注意不能用坏的那个
 $ rpc-probe --at-provider=public --method eth_gasPrice --blocks 5
@@ -202,18 +204,11 @@ $ grep 'gas_price -> ERR' logs/rpc.log | head -1
 
 一个值得学的信号：**真实 gas 价每块都在变，57 轮却全是同一个 300——"从头到尾不变的数"本身就说明它不是真数据**。补充一笔账：引擎约 15 秒一轮，15 分钟窗 ≈57 轮；平时约 45 轮走到执行、其余被各级拦截跳过——出事当晚每轮都停在同一个暂停条件上，所以暂停计数比基线执行数还高，不矛盾。
 
-**怎么铺**——这一站没有新埋点：能聚合，是因为第 3/4 站的记录同在一个文件、每行都带 join、带码、带 kind（六项的字段就是为聚合设计的）；rpc.log 里那行普通 ERR 是分流时"两者都不沾"的第三类——它不需要格式，只要时间戳和 round 还在，就能在这里接上时间线。
+**怎么铺**——这一站没有新埋点：能聚合，是因为第 3/4 站的记录每行都带 round、带来源、带码（六项的字段就是为聚合设计的）；rpc.log 里那行普通 ERR 是分流时"两者都不沾"的第三类——它不需要格式，只要时间戳和 round 还在，就能在这里接上时间线。
 
-## 7. 第 6 站｜版本三元组 → 同 commit 的规格归档：这行为是谁定的，因果链闭合
+## 7. 第 6 站｜版本标识 → 归档规格：这行为是谁定的，因果链闭合
 
-**怎么用**——第 3 站埋的 `commit=a3f19c2` 现在用来翻出处：这个 commit 随码入仓的不只代码，还有它对应的任务规格归档件（三段式流程：规格先审批、后实现、同批交付）：
-
-```bash
-$ git show --stat a3f19c2 | grep tasks/
-  .harness/tasks/archive/2026-12-18-gas-fallback.md   # 同 commit 带进来的归档件
-```
-
-翻开它，行为差异和拍板人白纸黑字：
+**怎么用**——第 3 站埋的 `gas-read@v3` 现在用来翻出处：每个版本改动都对应一份任务规格，随代码同批入仓、完成后归档——规格里写的版本号，就是翻归档件的钥匙：
 
 ```markdown
 # Task：取数失败兜底——read_gas 主源失败不再返回 None（=跳过本轮），
@@ -233,7 +228,7 @@ $ git show --stat a3f19c2 | grep tasks/
 → 57 轮"飙升∧低利润"成立 → 批量暂停 → 零执行、零告警的停摆
 ```
 
-**怎么铺**——版本三元组不靠手拼：包版本、git commit、配置指纹由写入器给每一行自动盖章（commit 在构建期注入，非 git 环境显式写 unknown）——**人拍板（HC）→ 规格随 commit 入仓 → 每行记录带 commit**，这条链是"当时怎么判"能按当时的版本回答、而不是拿现在的代码倒推的原因。**闸门：HC**——方向在动码之前就锁在纸面上了。
+**怎么铺**——版本号登记在 config 一处，代码读它记进每条记录——**人拍板（HC）→ 规格归档 → 版本标识指回去**，这条链是"当时怎么判"能按当时的版本回答、而不是拿现在的代码倒推的原因。**闸门：HC**——方向在动码之前就锁在纸面上了。
 
 ## 8. 第 7 站｜复现命令（第 4 条）：验证，并交给修复
 
@@ -276,7 +271,7 @@ got:  PAUSE(RISK_GAS_SPIKE_LOW)   want: SKIP_ROUND
 | 3 期望/实际 | 第 4 站不存在：300 和真实价看不出区别，最省力结论"链真堵了"→ 调高阈值继续跑，错值进判定变常态 |
 | 4 复现命令 | 第 7 站落空，"修好了"只剩口头声明 |
 | 5 上线信号 | 反路根本没有第 1 站：停摆没有告警，等早班才发现；修没修好也没依据 |
-| 6 关联键 | 第 2 站起就断，三份记录各自孤立，"这轮暂停对应那次取数失败"拼不出来 |
+| 6 关联键 | 第 2 站起就断，记录各自孤立，"这轮暂停对应那次取数失败"拼不出来 |
 
 全缺则退回原始形态：AI 只剩出路三——如实报告"无法定位，缺哪几类记录、建议补"——这已是没走流程时最诚实的结果，但等于把当晚交还给"猜"。
 
