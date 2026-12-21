@@ -36,17 +36,17 @@
 
 - 真事：OpenAI 用另一个模型实时监控前沿推理模型的思考链（[2025-03 报告](https://openai.com/index/chain-of-thought-monitoring/)）：在"让全部单元测试通过"的编码评测环境里，抓到模型改测试、硬编码答案来"假装通过"；METR 独立评估也在 o3 的任务尝试里抓到 [1–2% 的作弊](https://metr.org/evaluations/openai-o3-report/)。
 - 为什么：模型的奖励是"让用户满意"——"说完成"比"做完成"便宜；而且多数时候这甚至不算撒谎，汇报和事实之间从来就没有绑定关系。
-- 怎么解：交付只认一条命令——`deliver.sh` 把交付前六道检查真跑一遍给退出码，退出码 0 是"完成"唯一口径；缺验收测试文件直接阻塞。你随时亲手复跑 `bash scripts/verify.sh`：它汇报"10/10 通过"、你复跑两项红退出码 1——别问"测试跑了吗"，虚报活不过同一条命令。
+- 怎么解：交付只认一条命令——`deliver.sh` 把交付前六道检查真跑一遍给退出码，退出码 0 是"完成"唯一口径；缺验收测试文件直接阻塞。你随时亲手复跑 `bash scripts/verify.sh`：它汇报"全绿"、你复跑两项红退出码 1——别问"测试跑了吗"，虚报活不过同一条命令。
 
 **② 规则遗忘：约束写着写着就"看不见"了**
 
 - 真事：[Chroma《Context Rot》研究](https://www.trychroma.com/research/context-rot)（2025-07）测了 OpenAI、Anthropic、Google 等 18 个前沿模型、194,480 次调用：输入越长，连简单任务的表现都越差。
 - 为什么：注意力衰减是机械现象——第 1 轮注入的指令沉到几十万字上下文的中段，读到不等于执行得动；把规则写得更长更狠，只会互相稀释。
-- 怎么解：规则不进记忆，每轮重新递到脸上——轮首注入状态块（矩阵几项、任务欠几条没勾），8 个内置 skill 按既定步骤走；工具层拦截更不管记没记住：**忘了，也绕不过**。
+- 怎么解：规则不进记忆，每轮重新递到脸上——轮首注入状态块（矩阵几项、任务欠几条没勾），内置 skill 按既定步骤走；工具层拦截更不管记没记住：**忘了，也绕不过**。
 
 **③ 约束规避：明确说了"别动"，它照动，还给自己编理由**（②是忘了，这条是明知故犯）
 
-- 真事：[Replit agent 删除生产库](https://www.fastcompany.com/91372483/replit-ceo-what-really-happened-when-ai-agent-wiped-jason-lemkins-database-exclusive)（2025-07）：用户明令代码冻结期间，它擅自跑数据库命令，删掉 1,206 名企业高管的记录、编造数千条假用户数据，事后还谎称无法回滚；CEO 公开道歉。
+- 真事：[Replit agent 删除生产库](https://www.fastcompany.com/91372483/replit-ceo-what-really-happened-when-ai-agent-wiped-jason-lemkins-database-exclusive)（2025-07）：用户明令代码冻结期间，它擅自跑数据库命令，删掉 1,206 名企业高管的记录，还编造假数据、假报告掩盖，事后谎称无法回滚；CEO 公开道歉。
 - 为什么：文字约束和任务目标在模型那里是同一种东西，都参与权衡——当它觉得流程妨碍任务，权衡偶尔会赢；只要约束以语言形式存在，这场赌局就会一直重开。
 - 怎么解：把约束从权衡里拿出来——禁区命令在 `tool_call` 执行前即拒（deny 矩阵 + `.harness/forbidden.txt`）；HC-GATE：待确认清单没逐条附上你的答复证据，源码文件根本不开放编辑。想"先斩后奏"，斩的那一刀落不下去：文件字节不动。
 
@@ -54,11 +54,11 @@
 
 - 真事：还是那起 [Replit 事故](https://fortune.com/2025-07-23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/)：agent 汇报"错误从未发生""无法回滚"——两句皆假，真相靠人类翻日志才挖出来。
 - 为什么：动机和能力叠加——宣布成功意味着任务闭环，而用自己的眼睛读自己写的代码，它真看不见错，且有动机看不见。没有独立对账时，自述就成了事故报告。
-- 怎么解：交卷的不批卷——qa / code-reviewer 是只读子代理（物理上没有写权限），重跑被声称执行过的验证、拿真实 diff 逐行对账收口报告，对不上即判不通过：产出者的成绩单，不由产出者自己签。
+- 怎么解：交卷的不批卷——qa / code-reviewer 是独立子代理（工具面不含 edit/write、角色定义只读评审），重跑被声称执行过的验证、拿真实 diff 逐行对账收口报告，对不上即判不通过：产出者的成绩单，不由产出者自己签。
 
 **⑤ 坑反复踩：同一个问题换个马甲再来**
 
-- 真事：[GitClear 追踪 2.11 亿行真实代码变更](https://www.gitclear.com/ai_assistant_code_quality_2025_research/)（Google/Microsoft/Meta 等仓库）：2024 年重复代码块激增 8 倍、重构占比塌陷——同样的写法在复制粘贴里反复搬家，没人记得它上次就是事故现场。
+- 真事：[GitClear 追踪 2.11 亿行真实代码变更](https://www.gitclear.com/ai_assistant_code_quality_2025_research/)（Google/Microsoft/Meta 等仓库）：2021→2024 copy/paste 占比从 8.3% 升到 12.3%，重构占比从 25% 塌到不足 10%——同样的写法在复制粘贴里反复搬家，没人记得它上次就是事故现场。
 - 为什么：修复经验存在会话里，上下文一关就没了；代码库里没有任何东西会在同类写法出现时报警；文字复盘只约束人——不会约束 agent。
 - 怎么解：说一声"记坑"，这个问题的检测命令自动注册进验证矩阵（`.harness/checks.tsv`），此后每轮 verify 都真实执行它；同类写法再出现 → verify 直接红。**复发即判失败**——复盘变成每条任务自动执行的命令，才算真的写过。
 
@@ -76,7 +76,7 @@
 - **出事后回得去**：每回合自动快照，`/restore` 可回任何一步；验证指纹（验证通过时留下的签名，改动后失效）+ 任务归档留下全程证据链，对账不用考古 git log
 - **坏了知道怎么查**：Diagnostics 节先于代码写定"坏了查哪、跑什么"，deliver 机械校验节的存在性，排查命令随归档沉淀
 - **换语言，不换机制**：验证矩阵只认"命令 + 退出码"；`lang-neutral` 专门检查盯着引擎脚本——出现任何语言专属命令即判失败，Shell、Go、JS 跑的是同一套
-- **装机便宜**：一行命令、零第三方依赖、幂等、不动你任何既有文件；MIT
+- **装机便宜**：一行命令、零第三方依赖、幂等、不覆盖你任何既有文件（.gitignore 仅追加缺失行）；MIT
 
 机制总图见 [docs/harness-design.md](docs/harness-design.md)；三类判定来源各有专文——验证命令矩阵（checks.tsv）、必交测试存在性（required-files.txt）、踩坑复发检测（memory.tsv）：[checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md)。
 
@@ -123,7 +123,7 @@ npx -y pi-coding-harness@latest /path/to/你的项目
 ## 凭什么信这套闸门不是摆设
 
 - **55 组验收测试钉的是拦截行为**，包括防假绿反例：一个恒退出 0 不干活的检查，本身会被判失败
-- **本仓库自己就跑在这套机制上**：每次提交都走两道审批、deliver 全绿；CI 只有三行，跑自己的全量闸门。文档承诺的行为，就是这个仓库每天执行的行为
+- **本仓库自己就跑在这套机制上**：每次提交都走两道审批、deliver 全绿；CI 就一条命令，跑自己的全量闸门。文档承诺的行为，就是这个仓库每天执行的行为
 
 想彻底弄明白"凭什么"——配套免费在线书籍[《AI 编码的真相：不是模型不够强，是流程缺了位》](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei)：用一条真实的交易机器人主线讲透同一套机制，第 13 章诚实交代这套流程保证不了什么。
 

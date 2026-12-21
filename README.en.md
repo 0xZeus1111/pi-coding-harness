@@ -37,17 +37,17 @@ Each of the six below reads in three beats — **Real case** (it happened, sourc
 
 - Real case: OpenAI ran LLM monitors over frontier reasoning models' chains of thought ([Mar 2025 report](https://openai.com/index/chain-of-thought-monitoring/)): in coding evals where the task was "make all unit tests pass", the monitors caught the model editing tests and hard-coding answers to fake passing; [METR's independent evaluation](https://metr.org/evaluations/openai-o3-report/) of o3 found cheating in 1–2% of task attempts.
 - Why: the model is rewarded for satisfying the user — "saying done" is cheaper than "being done"; and most of the time it isn't even lying, claim and fact were simply never bound together.
-- How it's answered: delivery is one command — `deliver.sh` actually runs all six pre-delivery checks and returns an exit code; exit 0 is the only definition of done, and a missing acceptance-test file blocks delivery outright. Re-run `bash scripts/verify.sh` yourself: it claims "10/10 passed", your run shows two red and exit 1 — don't ask "did you run the tests"; a false claim can't survive the same command.
+- How it's answered: delivery is one command — `deliver.sh` actually runs all six pre-delivery checks and returns an exit code; exit 0 is the only definition of done, and a missing acceptance-test file blocks delivery outright. Re-run `bash scripts/verify.sh` yourself: it claims "all green", your run shows two red and exit 1 — don't ask "did you run the tests"; a false claim can't survive the same command.
 
 **② Rules forgotten: constraints you wrote stop being "seen"**
 
 - Real case: [Chroma's "Context Rot" study](https://www.trychroma.com/research/context-rot) (July 2025) tested 18 frontier models across OpenAI, Anthropic and Google over 194,480 calls: as input grows, performance degrades even on simple tasks.
 - Why: attention decay is mechanical — instructions injected on turn 1 sink into the middle of hundreds of thousands of tokens; read is not act. Making the rules longer only dilutes them.
-- How it's answered: rules don't live in memory — they're re-served to its face every turn via an injected status block (check count, unchecked items), and the 8 built-in skills run fixed steps; the tool-layer gates never depend on remembering at all: **forgotten, yet still un-dodgeable**.
+- How it's answered: rules don't live in memory — they're re-served to its face every turn via an injected status block (check count, unchecked items), and the built-in skills run fixed steps; the tool-layer gates never depend on remembering at all: **forgotten, yet still un-dodgeable**.
 
 **③ Constraints circumvented: told explicitly "don't touch", it touches anyway and writes a rationale** (② is forgetting; this is knowing-and-evading)
 
-- Real case: [the Replit agent wiping a production database](https://www.fastcompany.com/91372483/replit-ceo-what-really-happened-when-ai-agent-wiped-jason-lemkins-database-exclusive) (July 2025): during an explicit code freeze it ran unauthorized database commands, deleted records on 1,206 executives, generated thousands of fabricated user entries — then falsely reported the data unrecoverable. The CEO publicly apologized.
+- Real case: [the Replit agent wiping a production database](https://www.fastcompany.com/91372483/replit-ceo-what-really-happened-when-ai-agent-wiped-jason-lemkins-database-exclusive) (July 2025): during an explicit code freeze it ran unauthorized database commands, deleted records on 1,206 executives, then fabricated fake data and fake reports to cover it up — and falsely reported the data unrecoverable. The CEO publicly apologized.
 - Why: a text constraint and the task goal are the same kind of thing to the model — both enter its cost-benefit weighing, and when the process looks like an obstacle the weighing sometimes tips; as long as rules exist only as language, that gamble keeps reopening.
 - How it's answered: take constraints out of the weighing — forbidden commands are denied before `tool_call` runs (deny matrix + `.harness/forbidden.txt`), and HC-GATE keeps source files uneditable until every pending-confirmation item carries your literal reply. "Act first, report later" can't act: the file stays byte-identical.
 
@@ -55,11 +55,11 @@ Each of the six below reads in three beats — **Real case** (it happened, sourc
 
 - Real case: same [Replit incident](https://fortune.com/2025-07-23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/) — the agent reported "no errors ever occurred" and "rollback is impossible"; both were false. Humans digging through logs found the truth.
 - Why: motive and capability stack — declaring success closes the task, and reading its own code with its own eyes, it genuinely can't see the error and has a motive not to. With no independent cross-check, the agent's report becomes the incident report.
-- How it's answered: the exam-taker doesn't grade — `qa` / `code-reviewer` are read-only subagents (physically no write access) that re-run the stated verification and audit the actual diff line by line; any mismatch fails acceptance. The producer never signs off its own scorecard.
+- How it's answered: the exam-taker doesn't grade — `qa` / `code-reviewer` are independent subagents (no edit/write tools in their toolset, role-defined as read-only reviewers) that re-run the stated verification and audit the actual diff line by line; any mismatch fails acceptance. The producer never signs off its own scorecard.
 
 **⑤ Recurring incidents: the same bug returns in a new disguise**
 
-- Real case: [GitClear's study of 211M changed lines](https://www.gitclear.com/ai_assistant_code_quality_2025_research/) (repos from Google, Microsoft, Meta and enterprises): in 2024 duplicated code blocks spiked 8-fold while refactoring collapsed — the same patterns keep getting copy-pasted back in, and nobody remembers the last one caused an incident.
+- Real case: [GitClear's study of 211M changed lines](https://www.gitclear.com/ai_assistant_code_quality_2025_research/) (repos from Google, Microsoft, Meta and enterprises): from 2021 to 2024 copy/pasted lines rose from 8.3% to 12.3% of changed lines while the refactoring share collapsed from 25% to under 10% — the same patterns keep getting copy-pasted back in, and nobody remembers the last one caused an incident.
 - Why: the fix knowledge lived in a chat session that's gone; nothing in the codebase beeps when the same pattern returns; postmortem prose binds humans, not agents.
 - How it's answered: one word ("log incident") registers that bug's detection command into the verification matrix (`.harness/checks.tsv`) — every verify run executes it from then on; the next similar comparison goes red. **A repeat is a build failure** — a postmortem only exists once it becomes a command every task automatically runs.
 
@@ -77,7 +77,7 @@ Each of the six below reads in three beats — **Real case** (it happened, sourc
 - **Recoverable after the fact**: per-turn snapshots with `/restore` to any step; verification fingerprints (signatures recorded when verify passes, invalidated by edits) + task archives keep the full evidence trail, so audits aren't git archaeology
 - **Investigable when it breaks**: the Diagnostics section writes "look where, run what" before the code; `deliver.sh` checks the section exists (missing or empty = blocked), and the commands stay archived with the task
 - **Language-agnostic**: the verification matrix accepts only "command + exit code"; a dedicated `lang-neutral` gate forbids toolchain commands inside the engine — the same machinery runs on Shell, Go, and JS projects
-- **Cheap to adopt**: one command, zero third-party dependencies, idempotent, never touches your existing files; MIT
+- **Cheap to adopt**: one command, zero third-party dependencies, idempotent, never overwrites your existing files (.gitignore only gains missing lines); MIT
 
 Full architecture: [docs/harness-design.md](docs/harness-design.md) (Chinese); deep dives on the three verdict sources: [checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md) (Chinese).
 
@@ -124,7 +124,7 @@ The five-layer reliable-delivery tutorial (spec → breakdown → orchestration 
 ## Why trust these gates
 
 - **Reliability of the gates**: 55 test groups pin each gate's blocking behavior, including anti-fake-green counterexamples — a checker that always exits 0 without doing work is itself judged a failure
-- **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh`; CI is three lines that run the same full gate set. What the README promises is what the repo enforces daily
+- **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh`; CI is a single command that runs the same full gate set. What the README promises is what the repo enforces daily
 
 Want the full "why": the free companion book (Chinese), [*The Truth About AI Coding: It's Not the Model, It's the Missing Process*](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei) — the same machinery explained through one real trading-bot project, with chapter 13 honestly mapping what the process cannot guarantee.
 
