@@ -42,7 +42,7 @@
 
 - 真事：[Chroma《Context Rot》研究](https://www.trychroma.com/research/context-rot)（2025-07）测了 OpenAI、Anthropic、Google 等 18 个前沿模型、194,480 次调用：输入越长，连简单任务的表现都越差。
 - 为什么：注意力衰减是机械现象——第 1 轮注入的指令沉到几十万字上下文的中段，读到不等于执行得动；把规则写得更长更狠，只会互相稀释。
-- 怎么解：规则不进记忆，每轮重新递到脸上——轮首注入状态块（矩阵几项、任务欠几条没勾），内置 skill 按既定步骤走；工具层拦截更不管记没记住：**忘了，也绕不过**。
+- 怎么解：规则不进记忆，每轮重新递到脸上——轮首注入状态块（矩阵几项、任务欠几条没勾），内置 skill 按既定步骤走；工具层拦截干脆不问记没记住——禁区命令送进 shell 之前就被扩展拒掉（拦截行为由验收套件运行态探针真实钉住，本仓收口后本地账本可查）：**忘了，也绕不过**。
 
 **③ 约束规避：明确说了"别动"，它照动，还给自己编理由**（②是忘了，这条是明知故犯）
 
@@ -78,7 +78,7 @@
 - **换语言，不换机制**：验证矩阵只认"命令 + 退出码"；`lang-neutral` 专门检查盯着引擎脚本——出现任何语言专属命令即判失败，Shell、Go、JS 跑的是同一套
 - **装机便宜**：一行命令、零第三方依赖、幂等、不覆盖你任何既有文件（.gitignore 仅追加缺失行）；MIT
 
-机制总图见 [docs/harness-design.md](docs/harness-design.md)；三类判定来源各有专文——验证命令矩阵（checks.tsv）、必交测试存在性（required-files.txt）、踩坑复发检测（memory.tsv）：[checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md)。
+机制总图见 [docs/harness-design.md](docs/harness-design.md)；三类判定来源各有专文——验证命令矩阵（checks.tsv）、必交测试存在性（required-files.txt）、踩坑复发检测（memory.tsv）：[checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md)；退出码凭什么叫得响"完成"：[deliver 收口语义](docs/deliver-design.md)。
 
 ## 安装
 

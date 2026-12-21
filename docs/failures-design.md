@@ -1,6 +1,6 @@
 # 六种翻车详讲：是什么、为什么会发生、怎么接
 
-> 本文是 [README「六种翻车，六个机械回答」](../README.md)的深读版：README 每条三行给扫视读者，本文每条展开"是什么 → 为什么会发生 → harness 怎么接 → 一句话"给想弄明白的人。**问题面在此，机制面不在**——每条防线的实现细节归各自专文（[checks](checks-design.md) · [required-files](required-files-design.md) · [memory](memory-design.md) · [diagnostics](diagnostics-design.md) · [总图](harness-design.md)），本文不复述。外部案例锚点经 2026-12-21 检索核实，随文带出处；这些数字若要二次传播，请以出处原文为准。
+> 本文是 [README「六种翻车，六个机械回答」](../README.md)的深读版：README 每条三行给扫视读者，本文每条展开"是什么 → 为什么会发生 → harness 怎么接 → 一句话"给想弄明白的人。**问题面在此，机制面不在**——每条防线的实现细节归各自专文（[checks](checks-design.md) · [required-files](required-files-design.md) · [memory](memory-design.md) · [diagnostics](diagnostics-design.md) · [deliver 收口语义](deliver-design.md) · [baseline 回归对比](baseline-design.md) · [任务规格全解](spec-design.md) · [规则生命周期](rules-lifecycle-design.md) · [总图](harness-design.md)），本文不复述。外部案例锚点经 2026-12-21 检索核实，随文带出处；这些数字若要二次传播，请以出处原文为准。
 
 ## ① 虚报完成："测试全部通过"，实际没跑
 
@@ -26,7 +26,7 @@
 
 1. `harness-status` 扩展每轮对话开头注入状态块——验证矩阵几项、基线何时打的、任务还欠几条没勾：规则不进模型记忆，每轮重新递到脸上；
 2. 规则程序化：propose、修 bug、评审等流程写死在 `.pi/skills/` 的流程 skill 里，按步骤走、不走步骤出不了产物——把"记住要做什么"降格成"照着单子勾"；
-3. 最硬的一层不管记没记住：HC-GATE 这类拦截在工具调用层执行（见③），**遗忘不影响拦截**——规则忘了，源码照样编辑不了。
+3. 最硬的一层干脆不问记没记住：HC-GATE 这类拦截在工具调用发生时、执行之前就判定（见③），**遗忘不影响拦截**——规则忘了，源码照样编辑不了。
 
 **一句话。** 规则不该依赖模型记性好——每轮重新送到眼前，忘了也绕不过。
 

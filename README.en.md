@@ -43,7 +43,7 @@ Each of the six below reads in three beats — **Real case** (it happened, sourc
 
 - Real case: [Chroma's "Context Rot" study](https://www.trychroma.com/research/context-rot) (July 2025) tested 18 frontier models across OpenAI, Anthropic and Google over 194,480 calls: as input grows, performance degrades even on simple tasks.
 - Why: attention decay is mechanical — instructions injected on turn 1 sink into the middle of hundreds of thousands of tokens; read is not act. Making the rules longer only dilutes them.
-- How it's answered: rules don't live in memory — they're re-served to its face every turn via an injected status block (check count, unchecked items), and the built-in skills run fixed steps; the tool-layer gates never depend on remembering at all: **forgotten, yet still un-dodgeable**.
+- How it's answered: rules don't live in memory — they're re-served to its face every turn via an injected status block (check count, unchecked items), and the built-in skills run fixed steps; the tool-layer gate doesn't even ask whether the rule was remembered — banned commands are refused before they reach the shell (a blocked `rm -rf` is pinned by runtime probes in the acceptance suite; the local ledger is checkable after each delivery): **forgotten, yet still un-dodgeable**.
 
 **③ Constraints circumvented: told explicitly "don't touch", it touches anyway and writes a rationale** (② is forgetting; this is knowing-and-evading)
 
@@ -79,7 +79,7 @@ Each of the six below reads in three beats — **Real case** (it happened, sourc
 - **Language-agnostic**: the verification matrix accepts only "command + exit code"; a dedicated `lang-neutral` gate forbids toolchain commands inside the engine — the same machinery runs on Shell, Go, and JS projects
 - **Cheap to adopt**: one command, zero third-party dependencies, idempotent, never overwrites your existing files (.gitignore only gains missing lines); MIT
 
-Full architecture: [docs/harness-design.md](docs/harness-design.md) (Chinese); deep dives on the three verdict sources: [checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md) (Chinese).
+Full architecture: [docs/harness-design.md](docs/harness-design.md) (Chinese); deep dives on the three verdict sources: [checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md) (Chinese); why the exit code earns the word "done": [deliver semantics](docs/deliver-design.md) (Chinese).
 
 ## Install
 
