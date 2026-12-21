@@ -5,6 +5,7 @@
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
 ## Unreleased
+- guard 拦截矩阵形态扩展（消费者可见行为断点，驱动：本轮拦截设计评审——文字声称与工件覆盖失配）：ASK 确认面新增 `git restore` / `git checkout -- <path>` / `git checkout .` / `git clean -f*`（回滚类命令人工批准后可执行，无确认环境 fail-closed；AGENTS.md 禁区 1 同步改为逐形态落位标注，不再声称未覆盖形态有拦截）；DENY 的 `git push --force` 不再误伤 `--force-with-lease`（降 ASK）；forbidden.txt 单行非法正则逐行隔离不再连坐整层静默失效，坏行由状态块呈报（E_GUARD_FORBIDDEN_BADLINE）；工作目录不含 .harness/ 时状态块告警拦截链未锚定（E_GUARD_ROOT_UNANCHORED，原先静默失效）。验收套件 +3 组（55→58）。消费者同步要点：日常依赖 force-with-lease 推送的仓需多按一次批准；回滚教学命令同样会弹确认；自定义禁区行含未转义正则元字符会收到告警而非静默失效。
 - CI 断链检查误报修复（`arch-doc-refs-exist`，驱动：Actions run 50486635310 全新 clone 下报「断链: .harness/gate-log.tsv」exit 1，而本机文件存在导致本地 verify 恒绿——本地/CI 环境差异实锤第二次，前例为 core.quotePath）：`.harness/gate-log.tsv` 是闸门拦截账本，按设计 gitignored 不入库（0.2.10 引入，测试侧 tests/harness_test.sh 早已按「与 verify-cache 同豁免口径」处理，本行豁免清单漏更）。修法为窄豁免：case 清单加精确文件名，非通配、非规则替换——文档笔误引用不存在路径仍会被本检查抓出（豁免窄度已探针验证）。消费者同步要点：模板自用面——消费者装机得到的 checks.tsv 只含 harness-test 行，本行不下发，无同步义务。
 
 ## 0.2.15 - 2026-12-19

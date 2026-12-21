@@ -56,7 +56,7 @@
 |---|---|---|
 | 低 | 读代码 / 写文档 / 生成测试 | 直接做 |
 | 中 | 改业务代码 / 改配置 / 装依赖 | 做，交付时说明 |
-| 高 | DB 迁移 / 删文件 / 部署生产 / 改权限密钥 | **动手前必须向用户确认**（见工作流四档 High-risk；harness-guard 扩展 ask 类拦截兜底） |
+| 高 | DB 迁移 / 删文件 / 部署生产 / 改权限密钥 | **动手前必须向用户确认**（见工作流四档 High-risk；矩阵内命令形态由 harness-guard deny/ask 强制打断，部署/密钥等非命令形态无机械拦截，靠动手前确认兜底） |
 
 ## 不变式（正向，流程骨架）
 
@@ -71,7 +71,7 @@
 
 ## 禁区（反向，未经用户确认禁止）
 
-1. **高风险破坏性动作**：`rm -rf` / `git push --force` / `git reset --hard` / `git checkout <path>` 与 `git restore <path>`（对未提交工作等效局部 hard reset，跨仓三次复发实锤：撤销探针/临时改动禁用 git 系还原——改什么用同源精确文本回什么）/ 部署生产 / 修改 secrets / DB `DROP`/`DELETE`；且高风险面（权限/密钥/DB/生产）动手前先说明影响面与回滚方案。harness-guard 扩展 deny + `.harness/forbidden.txt` 双重兜底。
+1. **高风险破坏性动作**（逐形态落位标注；harness-guard 代码矩阵是唯一权威源，本文只做索引）：**deny（无条件拒）**——`rm -rf` 及变体、`git push --force`（`--force-with-lease` 除外，降 ask）、`git reset --hard`；**ask（人工批准后方可执行）**——`git push`、`git restore <path>`、`git checkout -- <path>`、`git checkout .`、`git clean -f*`、`psql`/`mysql`、`terraform apply`、DB `DROP TABLE`/`DELETE FROM`（对未提交工作 git 系还原等效局部 hard reset，跨仓三次复发实锤：撤销探针/临时改动优先用同源精确文本回，git 系还原命令需批准才可走；短参 `git push -f` 形态无法安全区分同义短选项，由 ask 的 `git push` 行兜住；不带 `--` 的裸路径 `git checkout <path>` 无法与分支名机械区分，不在矩阵、靠评审轴）；**无机械判（动手前必须向用户说明影响面与回滚方案，人工确认+评审兜底）**——部署生产、修改权限密钥等非命令形态；长尾禁区可登记 `.harness/forbidden.txt`（加行即生效，属禁区 3 六件配置）。
 2. **禁止删除失败测试绕开闸门；禁止修改测试以适配坏实现**。
 3. **禁止静默修改 `.harness/` 配置**：`checks.tsv` / `required-files.txt` / `forbidden.txt` / `append-only.txt` / `memory.tsv` / `hygiene.tsv` 的增删改，是把验证矩阵/禁区/TDD 闸门/防复发防线/卫生扫描面调成看不见违规——**必须经用户确认**。改 checks.tsv 让闸门放行 = 改证据链，等同作弊。机械闸门：deliver 配置面对账（`scripts/confgate.sh`）——六件文件相对 HEAD 有改动而 current.md HC 节无「勾选+用户回复+点名该文件」证据即阻塞交付（拦无意非安全边界，bash 直改仍只靠本禁区软约束兜底）。
 4. **禁止需求级缺陷在 apply 内偷偷修**：你以为在"修 bug"，实际在"改需求"——唯一正确做法：停下来、打回去、重新走 propose。

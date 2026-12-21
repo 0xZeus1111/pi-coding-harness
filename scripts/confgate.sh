@@ -39,7 +39,7 @@ done
 
 if [ -n "$missing" ]; then
   echo "❌ CONFIG-UNAPPROVED: 闸门配置面文件被改动，current.md HC 节无点名证据（勾选+用户回复）:$missing"
-  echo "   改考卷 = 改证据链（AGENTS.md 禁区 3）。补救：与用户确认后在 current.md HC 节勾选并附「用户回复：<摘要>」且点名文件名，或回滚改动（git checkout -- <文件>）。"
+  echo "   改考卷 = 改证据链（AGENTS.md 禁区 3）。补救：与用户确认后在 current.md HC 节勾选并附「用户回复：<摘要>」且点名文件名；或由用户同意后回滚该配置文件改动（git 系回滚命令本身命中 ask 确认面，需批准）。"
   echo "   口径：拦无意非安全边界；本对账仅在交付时阻塞，不拦编辑（propose 段可写草案）。"
   exit 1
 fi

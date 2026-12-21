@@ -2490,5 +2490,95 @@ grep -q -- '--fast' "$ROOT/.pi/extensions/harness-stop.ts" || { echo "  ❌ FAIL
 rm -f "$O55"; rm -rf "$S55"
 echo "  ✅ PASS settle 快档（全量兼容/跳慢点名/零破坏/非法声明显式红/结论隔离/缓存档位/stop接线）"
 
+# ---------------------------------------------------------------------------
+echo "== T56: guard bash 矩阵新形态运行态钉——回滚类命令进确认面、force-with-lease 不再被硬拒、force 维持硬拒、分支切换不误伤 =="
+if command -v node >/dev/null 2>&1 && node --experimental-strip-types -e "" >/dev/null 2>&1; then
+  S56=$(mktemp -d)
+  mkdir -p "$S56/.harness/tasks" "$S56/scripts" "$S56/ext-stub/node_modules/@earendil-works/pi-coding-agent"
+  printf '{"name":"@earendil-works/pi-coding-agent","version":"0.0.0","type":"module","main":"index.js"}' > "$S56/ext-stub/node_modules/@earendil-works/pi-coding-agent/package.json"
+  printf 'export const isToolCallEventType = (n, e) => !!e && (e.name === n || e.toolName === n);\nexport default {};\n' > "$S56/ext-stub/node_modules/@earendil-works/pi-coding-agent/index.js"
+  cp "$ROOT/.pi/extensions/harness-guard.ts" "$S56/ext-stub/harness-guard.ts"
+  cat > "$S56/ext-stub/probe56.mjs" <<'EOF'
+const m = await import("./harness-guard.ts")
+let h
+m.default({ on: (ev, fn) => { if (ev === "tool_call") h = fn } })
+const fail = (msg) => { console.error(msg); process.exit(1) }
+const bash = (command) => h({ toolName: "bash", input: { command } }, { mode: "print" })
+// 确认面：print 模式无弹窗 → fail-closed 拦截，但文案必须是"人工批准"类（非 deny 硬禁），且不得回退成 deny
+for (const c of ["git restore src/a.ts", "git checkout -- src/a.ts", "git checkout .", "git clean -fd", "git push --force-with-lease origin main"]) {
+  const r = await bash(c)
+  if (!(r?.block === true && r.reason.includes("人工批准") && !r.reason.includes("硬规则禁止"))) fail(`应进确认面被拦: ${c}`)
+}
+// deny 面不变
+for (const c of ["git push --force origin main", "rm -rf /tmp/x", "git reset --hard"]) {
+  const r = await bash(c)
+  if (!(r?.block === true && r.reason.includes("硬规则禁止"))) fail(`应硬拒: ${c}`)
+}
+// 非禁区形态不误伤
+for (const c of ["git checkout main", "git status", "echo ok"]) {
+  const r = await bash(c)
+  if (r !== undefined) fail(`不应被拦: ${c}`)
+}
+console.log("guard-ask-matrix-ok")
+EOF
+  ( cd "$S56" && node --experimental-strip-types --no-warnings ext-stub/probe56.mjs >/dev/null 2>&1 ) || { echo "  ❌ FAIL T56 guard 矩阵新形态运行态断言未通过（手跑 ext-stub/probe56.mjs 看详情）"; exit 1; }
+  rm -rf "$S56"
+  echo "  ✅ PASS T56 guard bash 矩阵新形态（回滚进确认/with-lease豁免/force硬拒/分支不误伤）"
+else
+  echo "  （无 node 或 node 不支持 strip-types（需 ≥22.6）：跳过 T56，不判假红）"
+fi
+
+# ---------------------------------------------------------------------------
+echo "== T57: forbidden.txt 坏行隔离（单行非法正则不连坐整层）+ 注入面呈报（坏行 E_GUARD_FORBIDDEN_BADLINE / 未锚定 E_GUARD_ROOT_UNANCHORED）=="
+if command -v node >/dev/null 2>&1 && node --experimental-strip-types -e "" >/dev/null 2>&1; then
+  S57=$(mktemp -d)
+  mkdir -p "$S57/.harness" "$S57/ext-stub/node_modules/@earendil-works/pi-coding-agent" "$S57/empty"
+  printf '{"name":"@earendil-works/pi-coding-agent","version":"0.0.0","type":"module","main":"index.js"}' > "$S57/ext-stub/node_modules/@earendil-works/pi-coding-agent/package.json"
+  printf 'export const isToolCallEventType = (n, e) => !!e && (e.name === n || e.toolName === n);\nexport default {};\n' > "$S57/ext-stub/node_modules/@earendil-works/pi-coding-agent/index.js"
+  cp "$ROOT/.pi/extensions/harness-guard.ts" "$S57/ext-stub/harness-guard.ts"
+  cp "$ROOT/.pi/extensions/harness-status.ts" "$S57/ext-stub/harness-status.ts"
+  printf '# 注释\n\nDROP SCHEMA\nfoo ( bar\n' > "$S57/.harness/forbidden.txt"
+  cat > "$S57/ext-stub/probe57.mjs" <<'EOF'
+import { existsSync } from "node:fs"
+const g = await import("./harness-guard.ts")
+let h
+g.default({ on: (ev, fn) => { if (ev === "tool_call") h = fn } })
+const fail = (msg) => { console.error(msg); process.exit(1) }
+const bash = (command) => h({ toolName: "bash", input: { command } }, { mode: "print" })
+// 正常行仍生效
+const r2 = await bash("DROP SCHEMA public")
+if (!(r2?.block === true)) fail("正常禁区行在坏行存在时必须仍拦截")
+const s = await import("./harness-status.ts")
+let f
+s.default({ on: (ev, fn) => { if (ev === "before_agent_start") f = fn } })
+const ev1 = { systemPromptOptions: { sections: {} } }
+await f(ev1, {})
+const sec1 = ev1.systemPromptOptions.sections["harness-status"]
+if (!sec1.includes("E_GUARD_FORBIDDEN_BADLINE")) fail("坏行必须在注入面呈报（不静默降级）")
+process.chdir("empty")
+const ev2 = { systemPromptOptions: { sections: {} } }
+await f(ev2, {})
+const sec2 = ev2.systemPromptOptions.sections["harness-status"]
+if (!sec2.includes("E_GUARD_ROOT_UNANCHORED")) fail("未锚定目录必须显式告警，不得静默输出 0 项假健康")
+console.log("status-alert-ok")
+EOF
+  ( cd "$S57" && node --experimental-strip-types --no-warnings ext-stub/probe57.mjs >/dev/null 2>&1 ) || { echo "  ❌ FAIL T57 坏行隔离/注入面呈报断言未通过（手跑 ext-stub/probe57.mjs 看详情）"; exit 1; }
+  rm -rf "$S57"
+  echo "  ✅ PASS T57 forbidden 坏行不连坐 + 两类告警注入可见"
+else
+  echo "  （无 node 或 node 不支持 strip-types（需 ≥22.6）：跳过 T57）"
+fi
+
+# ---------------------------------------------------------------------------
+echo "== T58: 拦截形态双向同步——AGENTS 禁区 1 声称的形态必须在矩阵源码存在，矩阵新增形态必须落字面 =="
+row58=$(grep -m1 "高风险破坏性动作" "$ROOT/AGENTS.md")
+guard58="$ROOT/.pi/extensions/harness-guard.ts"
+for form in "rm -rf" "git push --force" "git reset --hard" "git push" "git restore" "git checkout --" "git clean -f" "psql" "mysql" "terraform apply" "DROP TABLE" "DELETE FROM"; do
+  grep -qF -- "$form" "$guard58" || { echo "  ❌ FAIL 禁区声称形态 '$form' 不在 guard 源码（文字超售工件=本任务立项病）"; exit 1; }
+  echo "$row58" | grep -qF -- "$form" || { echo "  ❌ FAIL 矩阵形态 '$form' 未落 AGENTS 禁区 1 字面（下次加行忘同步即重蹈）"; exit 1; }
+done
+grep -qF "with-lease" "$guard58" && echo "$row58" | grep -qF "force-with-lease" || { echo "  ❌ FAIL force-with-lease 豁免未双向落字"; exit 1; }
+echo "  ✅ PASS T58 AGENTS↔guard 形态清单双向对账"
+
 echo
 echo "== 全部测试通过 =="

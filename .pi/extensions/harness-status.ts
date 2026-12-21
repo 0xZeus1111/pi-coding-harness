@@ -4,11 +4,16 @@
 // 验证矩阵 / 必选文件 / 踩坑记忆 / 任务进度 / 基线快照 / 最近提交 / 交付判据。
 // 任务进度：current.md 未勾项经 scripts/tasklist.sh 提取注入——长任务/compaction 后
 // “做到哪了”不靠模型自觉；无 current.md 零注入（Direct 模式零噪音）。
+// 拦截链健康呈报（两类告警，fail-visible 原则同 hygiene 配置面）：
+//   E_GUARD_ROOT_UNANCHORED——cwd 无 .harness/：guard/账本等相对路径判定整体失效，必须喊出来；
+//   E_GUARD_FORBIDDEN_BADLINE——forbidden.txt 存在无法编译的行：解析单源在 harness-guard.forbiddenLoad，
+//   本文件只消费不重解析（双实现=漂移源）。
 // 用 sections 原地 diff（保缓存），比整段替换 system prompt 更优。
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { forbiddenLoad } from "./harness-guard.ts";
 
 // tsv 非注释非空行数
 function tsvCount(file: string): number {
@@ -41,6 +46,13 @@ function taskProgress(): string[] {
 }
 
 function harnessStatus(): string {
+  // 未锚定：拦截链全部相对 cwd，目录不对时整体静默失效——告警代替假健康输出
+  if (!existsSync(".harness")) {
+    return [
+      "=== harness status ===",
+      `⚠️ E_GUARD_ROOT_UNANCHORED：当前工作目录 ${process.cwd()} 未见 .harness/——harness-guard 拦截链在此目录不生效。请切回项目根后重启会话。`,
+    ].join("\n");
+  }
   let baseline = "未建立（建议先 bash scripts/baseline.sh snap）";
   if (existsSync(".harness/baseline/state.tsv")) {
     const mtime = statSync(".harness/baseline/state.tsv").mtime;
@@ -57,6 +69,10 @@ function harnessStatus(): string {
   } catch {
     /* 无 git 环境 */
   }
+  const fb = forbiddenLoad();
+  const alerts = fb.bad.length > 0
+    ? [`⚠️ E_GUARD_FORBIDDEN_BADLINE：forbidden.txt 有 ${fb.bad.length} 行无法编译为规则，已跳过（其余禁区行照常生效）——${fb.bad.slice(0, 3).join("；")}`]
+    : [];
   return [
     "=== harness status ===",
     `验证矩阵: ${tsvCount(".harness/checks.tsv")} 项检查`,
@@ -65,6 +81,7 @@ function harnessStatus(): string {
     ...taskProgress(),
     `基线快照: ${baseline}`,
     `最近提交: ${lastCommit}`,
+    ...alerts,
     "=== 交付判据：bash scripts/verify.sh 全绿（exit 0）===",
   ].join("\n");
 }

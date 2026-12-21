@@ -3,8 +3,10 @@
 // 四道防线：
 //   1. DENY 矩阵 —— rm -rf / git push --force / git reset --hard（直接拒）
 //   2. ASK 矩阵 —— psql / mysql / terraform apply / git push / DB DROP-DELETE
+//      / git restore / git checkout -- <path> / git checkout . / git clean -f*
 //      （pi 原生 ctx.ui.confirm 弹确认框：批准放行，拒绝/超时 = 拦截）
-//   3. .harness/forbidden.txt —— 用户可编辑禁区矩阵，逐行命中即拒
+//   3. .harness/forbidden.txt —— 用户可编辑禁区矩阵，逐行命中即拒；单行非法正则
+//      逐行隔离（坏行跳过并由 harness-status 呈报，不连坐整层静默失效）
 //   4. HC-GATE —— .harness/tasks/current.md 存在未勾选确认项（- [ ]）时，
 //      拒绝对源码文件的 edit/write（人工审批 1 未过禁止开工——防“按建议值自勾开工 → 回滚重建”——实测曾为最大单点浪费）；文档/规格/.harness/.pi 仍可改，不阻 propose 段
 // 无 UI（print/json 模式）时 ASK 类 fail-closed：无法弹窗确认 = 拦截。
@@ -27,7 +29,7 @@ const DENY: RegExp[] = [
   /\brm -fr\b/,
   /\brm -f -r\b/,
   /\brm --recursive\b/,
-  /\bgit push --force\b/,
+  /\bgit push --force(?!-with-lease)\b/, // 安全替代降 ASK：全拒会逼用户绕闸门（误伤三重门判据）
   /\bgit reset --hard\b/,
 ];
 
@@ -41,19 +43,34 @@ const ASK: RegExp[] = [
   /\bgit push\b/,
   /\bDROP TABLE\b/,
   /\bDELETE FROM\b/,
+  /\bgit restore\b/,
+  /\bgit checkout --(?=\s|$)/,
+  /\bgit checkout \.(?=\s|$)/, // 丢弃全部未提交改动；"."不可能是分支名，零误伤
+  /\bgit clean -f[a-z]*\b/,
 ];
 
-// forbidden.txt 每行转词边界正则（与 DENY 矩阵一致，防误伤：注释/文档里提到禁区词不应拦截）
-function forbiddenPatterns(): RegExp[] {
+// forbidden.txt 每行转词边界正则（与 DENY 矩阵一致，防误伤：注释/文档里提到禁区词不应拦截）。
+// 单行编译失败仅跳过该行并记入 bad（呈报数据单源在本函数，harness-status 只消费不重解析）；
+// 文件缺失 = 空集（无自定义禁区，属正常态）。
+export function forbiddenLoad(): { patterns: RegExp[]; bad: string[] } {
+  const patterns: RegExp[] = [];
+  const bad: string[] = [];
+  let raw: string;
   try {
-    return readFileSync(".harness/forbidden.txt", "utf8")
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l !== "" && !l.startsWith("#"))
-      .map((l) => new RegExp("\\b" + l + "\\b"));
+    raw = readFileSync(".harness/forbidden.txt", "utf8");
   } catch {
-    return [];
+    return { patterns, bad };
   }
+  raw.split("\n").forEach((line, i) => {
+    const t = line.trim();
+    if (t === "" || t.startsWith("#")) return;
+    try {
+      patterns.push(new RegExp("\\b" + t + "\\b"));
+    } catch {
+      bad.push(`第${i + 1}行：${t.slice(0, 40)}`);
+    }
+  });
+  return { patterns, bad };
 }
 
 // 第一个命中的模式；无命中返回 undefined
@@ -88,7 +105,7 @@ function hcAudit(): { blocked: boolean; detail: string } {
 // cwd 非项目根时拦截链路整体失效，非账本独有失效面。
 function logGate(gate: string, code: string, target: string, result: string): void {
   try {
-    execFileSync("bash", ["scripts/gate-log.sh", "guard", gate, code, target, result], { timeout: 2000 });
+    execFileSync("bash", ["scripts/gate-log.sh", "guard", gate, code, target, result], { timeout: 2000, stdio: "ignore" });
   } catch {
     /* 观测面失败静默：判定面不受影响 */
   }
@@ -141,7 +158,7 @@ export default function (pi: ExtensionAPI) {
       };
     }
 
-    const forb = firstMatch(forbiddenPatterns(), cmd);
+    const forb = firstMatch(forbiddenLoad().patterns, cmd);
     if (forb) {
       logGate("guard-forbidden", "E_GUARD_DENY", cmd.slice(0, 200), "block");
       return {

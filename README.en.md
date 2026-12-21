@@ -14,7 +14,7 @@
 
 **The model sets the ceiling; the harness sets the floor.** A stronger model doesn't fail less — it fails more subtly: reporting tests passed without running them, or reaching for the test file when tests stay red. This template casts the floor as machine verdicts: false completion claims, unapproved source edits, missing acceptance-test files, and recurring logged incidents are all hard blocks, not advice on paper.
 
-Why it's more than prompt discipline: 55 test groups pin exactly these blocking behaviors, and this repo ships itself with the same gates daily.
+Why it's more than prompt discipline: 58 test groups pin exactly these blocking behaviors, and this repo ships itself with the same gates daily.
 
 **[▶ Watch the terminal session recording · MP4, 46s](https://cdn.jsdelivr.net/gh/0xZeus1111/pi-coding-harness@main/assets/demo.mp4)** — the GIF preview autoplays; click it to open the 1080p typewriter-smoothed master (same session, same content).
 
@@ -123,7 +123,7 @@ The five-layer reliable-delivery tutorial (spec → breakdown → orchestration 
 
 ## Why trust these gates
 
-- **Reliability of the gates**: 55 test groups pin each gate's blocking behavior, including anti-fake-green counterexamples — a checker that always exits 0 without doing work is itself judged a failure
+- **Reliability of the gates**: 58 test groups pin each gate's blocking behavior, including anti-fake-green counterexamples — a checker that always exits 0 without doing work is itself judged a failure
 - **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh`; CI is a single command that runs the same full gate set. What the README promises is what the repo enforces daily
 
 Want the full "why": the free companion book (Chinese), [*The Truth About AI Coding: It's Not the Model, It's the Missing Process*](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei) — the same machinery explained through one real trading-bot project, with chapter 13 honestly mapping what the process cannot guarantee.
