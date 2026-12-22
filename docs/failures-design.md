@@ -1,6 +1,6 @@
 # 六种翻车详讲：是什么、为什么会发生、怎么接
 
-> 本文是 [README「六种翻车，六个机械回答」](../README.md)的深读版：README 每条三行给扫视读者，本文每条展开"是什么 → 为什么会发生 → harness 怎么接 → 一句话"给想弄明白的人。**问题面在此，机制面不在**——每条防线的实现细节归各自专文（[checks](checks-design.md) · [required-files](required-files-design.md) · [memory](memory-design.md) · [diagnostics](diagnostics-design.md) · [deliver 收口语义](deliver-design.md) · [baseline 回归对比](baseline-design.md) · [任务规格全解](spec-design.md) · [规则生命周期](rules-lifecycle-design.md) · [总图](harness-design.md)），本文不复述。外部案例锚点经 2026-12-21 检索核实，随文带出处；这些数字若要二次传播，请以出处原文为准。
+> 本文是 [README「主张」一节](../README.md)的逐条深读版：README 把该防的翻车收拢成四态外置、逐态给判点（每态一段给扫视读者）；本文按六类翻车逐条展开"是什么 → 为什么会发生 → harness 怎么接 → 一句话"给想弄明白的人。**问题面在此，机制面不在**——每条防线的实现细节归各自专文（[checks](checks-design.md) · [required-files](required-files-design.md) · [memory](memory-design.md) · [diagnostics](diagnostics-design.md) · [deliver 收口语义](deliver-design.md) · [baseline 回归对比](baseline-design.md) · [任务规格全解](spec-design.md) · [规则生命周期](rules-lifecycle-design.md) · [总图](harness-design.md)），本文不复述。外部案例锚点经 2026-12-21 检索核实，随文带出处；这些数字若要二次传播，请以出处原文为准。
 
 ## ① 虚报完成："测试全部通过"，实际没跑
 
@@ -62,7 +62,7 @@
 
 **是什么。** 这个坑这个月修过，下个月换个位置复发；或修复本身被后续改动悄悄破坏而测试仍全绿。复盘开了、文档写了、下次照犯。
 
-**为什么会发生。** 三个漏点：经验存在**会话里**，上下文一关就没了；修复条件没变成**判据**——你知道"上次是浮点比较没留容差"，但代码库里没有任何东西会在同类写法出现时报警；文字复盘只约束人——agent 不会开工前把历史事故文档读一遍。[GitClear 对 2.11 亿行真实代码变更](https://www.gitclear.com/ai_assistant_code_quality_2025_research/)的分析显示 2021→2024 copy/paste 占比从 8.3% 升到 12.3%、重构占比从 25% 塌到不足 10%——复制粘贴正是"坑搬家"的物理载体。
+**为什么会发生。** 三个漏点：经验存在**会话里**，上下文一关就没了；修复条件没变成**判据**：你知道"上次是浮点比较没留容差"，但代码库里没有任何东西会在同类写法出现时报警；文字复盘只约束人：agent 不会开工前把历史事故文档读一遍。[GitClear 对 2.11 亿行真实代码变更](https://www.gitclear.com/ai_assistant_code_quality_2025_research/)的分析显示 2021→2024 copy/paste 占比从 8.3% 升到 12.3%、重构占比从 25% 塌到不足 10%——复制粘贴正是"坑搬家"的物理载体。
 
 **harness 怎么接。** 把坑从"经验"变成"每次构建都会执行的命令"：
 
@@ -88,7 +88,7 @@
 
 ## 六条的共同结构
 
-每条都是同一个套路：**不在语言层要承诺，在机制层让违例变贵或变不可能**。四层强度递增——每轮注入（提醒）→ skill 固定步骤（流程）→ tool_call 拦截（闸门）→ 退出码与独立对账（证据）。软层失效时硬层还在，这就是"模型定上限，harness 定下限"里下限的具体形状。
+每条都是同一个套路：**不在语言层要承诺，在机制层让违例变贵或变不可能**。防线强度逐级递增：每轮注入（提醒）→ skill 固定步骤（流程）→ tool_call 拦截（闸门）→ 退出码与独立对账（证据）。软层失效时硬层还在，这就是"模型定上限，harness 定下限"里下限的具体形状。
 
 ## 边界（与 README「诚实的边界」同口径）
 

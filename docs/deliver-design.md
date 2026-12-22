@@ -8,8 +8,8 @@
 
 ## 退出码凭什么可信：三个设计性质
 
-1. **每一项都是命令的真实退出码，不是谁的转述。** 全量 verify 逐条执行 29 项：`.harness/checks.tsv` 12 项配置检查 + `.harness/memory.tsv` 16 条踩坑防复发防线 + `.harness/required-files.txt` 1 条必交文件存在性；其中 harness-test 项跑的是整套 55 组验收测试。模型对命令返回值没有编辑权——它只能看见，不能改写。
-2. **失败只有一条出口。** 六道闸门的阻塞路径全部收口在同一个 `gate_block` 函数（`scripts/deliver.sh:18-21`）：先把"门名 + reason code + 涉及对象"写入拦截账本 `.harness/gate-log.tsv`，再 `exit 1`。不存在"某项失败后继续往下跑、最后汇总说通过"的路径；也不存在无痕放行——放行与阻塞在账本里各留各的痕迹。
+1. **每一项都是命令的真实退出码，不是谁的转述。** 全量 verify 逐条执行 29 项：`.harness/checks.tsv` 12 项配置检查 + `.harness/memory.tsv` 16 条踩坑防复发防线 + `.harness/required-files.txt` 1 条必交文件存在性；其中 harness-test 项跑的是整套 58 组验收测试。模型对命令返回值没有编辑权——它只能看见，不能改写。
+2. **失败只有一条出口。** 六个环节的阻塞路径全部收口在同一个 `gate_block` 函数（`scripts/deliver.sh:18-21`）：先把"门名 + reason code + 涉及对象"写入拦截账本 `.harness/gate-log.tsv`，再 `exit 1`。不存在"某项失败后继续往下跑、最后汇总说通过"的路径；也不存在无痕放行——放行与阻塞在账本里各留各的痕迹。
 3. **同工作树必复现。** 任何人 `clone` 后跑同一条 `bash scripts/deliver.sh`，结论必须复现；本仓库的 CI 就一条命令，跑的是同一个入口。这个命题的完整推演在 [checks-design](checks-design.md) 末节，本文不重复展开。
 
 ## "绿"可能是装的——四种形态与对应判法
