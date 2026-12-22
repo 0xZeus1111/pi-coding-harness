@@ -10,9 +10,11 @@
 [![pi ≥1.5.2](https://img.shields.io/badge/pi--ver-%E2%89%A51.5.2-blue)](https://pi.dev)
 [![3rd-party deps: 0](https://img.shields.io/badge/deps-0-brightgreen)](#install)
 
-**The model gives capability; the harness gives the floor.** An outer delivery-quality-control layer bolted onto the pi coding agent.
+**The model gives capability; the harness gives the floor.** A project-level engineering delivery-control layer bolted onto the Pi Coding Agent.
 
-The agent forgets rules, dodges boundaries, fakes completion, and makes calls unasked — reporting tests passed without running them, reaching for the test file when tests stay red; a stronger model isn't immune, it just fails more subtly. This harness bets nothing on self-discipline: **rules live on disk and are re-read every turn, boundaries are enforced by code on every call, "done" means `deliver.sh` exit code 0, and direction plus acceptance belong to two human approvals.** Words don't count; evidence does.
+The agent understands requirements and writes the code; the harness constrains execution, verifies the delivery, and keeps the critical calls with the human.
+
+The agent saying "done" doesn't make it done — reporting "tests passed" without running them, eyeing the test file when tests stay red, is exactly where it trips; a stronger model isn't immune, it just fails more subtly. Only after delivery verification passes does the work go to human acceptance.
 
 One command installs it into your git repo ([jump to Install](#install)) · 58 test groups pin exactly the blocking behaviors · this repo ships itself with these same gates daily · zero third-party runtime dependencies (the optional independent-acceptance layer excepted)
 
@@ -26,7 +28,7 @@ Real model calls, real gate execution — re-recording yields different content.
 
 The emerging abstraction (not a strict definition) is **agent = model + harness** — everything outside the model: the loop, the context, the tools, the controls (the definition used by [an arXiv source study of 11 coding agents](https://arxiv.org/abs/2609.00006)). By this equation there are two layers: the **inner harness** ships with the product and decides whether the agent can work; the **outer harness** is the extra layer users add on top for their own scenarios — the term [Martin Fowler's site](https://martinfowler.com/articles/harness-engineering.html) uses for it. **This repo is that outer layer** — it changes neither the model nor the pi runtime, and decides whether the agent's work can be trusted as a delivery: done-or-not, done-right-or-not, approved-by-whom, all machine-checkable and auditable after the fact.
 
-One-line split: **Pi makes the agent able to work; this repo makes its work safe to ship.**
+In plain terms: **Pi runs the agent; pi Coding Harness manages how that agent works and delivers inside your specific project.**
 
 Three clarifications:
 
@@ -52,13 +54,13 @@ Whether a model behaves is a probability problem; whether a mechanism blocks is 
 | No longer left to the model | Externalized as | What you gain |
 |---|---|---|
 | Rules it remembers | Files on disk, re-read every turn | Forgetting loses its grip — verdicts don't depend on who still remembers |
-| Boundaries it self-enforces | Judgment code executed on every call | Overreach within coverage goes from "shouldn't" to "can't" |
-| Claims it makes | Machine-re-runnable evidence (exit codes, files, a ledger of every block) | Faking goes from free to — within gate coverage — exposed by one rerun of deliver.sh |
+| Boundaries it self-enforces | Judgment code executed on every call | Overreach within coverage goes from "shouldn't" to "blocked at execution" |
+| Claims it makes | Machine-re-runnable evidence (exit codes, files, a ledger of every block) | Faking goes from free to: within coverage, anyone can check it by rerunning deliver.sh |
 | Decisions it makes | Two appearances of the human | Irreversible decisions get a signatory |
 
 One-line decode: **artifacts govern remembering, constraints govern acting, verdicts govern claiming, approvals govern deciding.** Six failure classes, one by one (what → why it happens → how the harness catches it): [docs/failures-design.md](docs/failures-design.md); the four targets' rationale and the residual faces no mechanism seals: [docs/targets-design.md](docs/targets-design.md) · [docs/rules-lifecycle-design.md](docs/rules-lifecycle-design.md).
 
-Then run the four externalizations across a task's life — the human appears exactly twice for **formal sign-off**, at the two most expensive judgment points (routine discussion and clarifications can involve you anywhere; signatures live only at these two):
+Then run the four externalizations across a task's life — the human signs off exactly twice, at the two most expensive judgment points: the first decides what to build, the second whether to accept the delivery. Routine discussion and clarifications can involve you anywhere; signatures live only at these two:
 
 ![Delivery lifecycle: 1 Propose → Approval 1 rules on direction (HC-GATE blocks source until checked off) → 2 Apply: reproduce red, turn green → 3 Deliver: one command closes → Approval 2 rules on acceptance → 4 Archive; fallbacks: rejected direction returns to propose, a red deliver reruns narrow checks, a rejected acceptance returns to implementation or requirements](assets/diagrams/lifecycle-en.png)
 
