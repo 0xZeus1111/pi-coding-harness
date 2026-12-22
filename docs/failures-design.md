@@ -1,6 +1,6 @@
 # 六种翻车详讲：是什么、为什么会发生、怎么接
 
-> 本文是 [README「主张」一节](../README.md)的逐条深读版：README 把该防的翻车收拢成四态外置、逐态给判点（每态一段给扫视读者）；本文按六类翻车逐条展开"是什么 → 为什么会发生 → harness 怎么接 → 一句话"给想弄明白的人。**问题面在此，机制面不在**——每条防线的实现细节归各自专文（[checks](checks-design.md) · [required-files](required-files-design.md) · [memory](memory-design.md) · [diagnostics](diagnostics-design.md) · [deliver 收口语义](deliver-design.md) · [baseline 回归对比](baseline-design.md) · [任务规格全解](spec-design.md) · [规则生命周期](rules-lifecycle-design.md) · [总图](harness-design.md)），本文不复述。外部案例锚点经 2026-12-21 检索核实，随文带出处；这些数字若要二次传播，请以出处原文为准。
+> 本文是 [README「机制总览」节](../README.md)的逐条深读版：README 把该防的翻车收拢成一张四态表加判点；本文按六类翻车逐条展开"是什么 → 为什么会发生 → harness 怎么接 → 一句话"给想弄明白的人。**问题面在此，机制面不在**——每条防线的实现细节归各自专文（[checks](checks-design.md) · [required-files](required-files-design.md) · [memory](memory-design.md) · [diagnostics](diagnostics-design.md) · [deliver 收口语义](deliver-design.md) · [baseline 回归对比](baseline-design.md) · [任务规格全解](spec-design.md) · [规则生命周期](rules-lifecycle-design.md) · [总图](harness-design.md)），本文不复述。外部案例锚点经 2026-12-21 检索核实，随文带出处；这些数字若要二次传播，请以出处原文为准。
 
 ## ① 虚报完成："测试全部通过"，实际没跑
 
