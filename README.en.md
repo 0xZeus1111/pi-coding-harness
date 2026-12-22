@@ -36,14 +36,14 @@ Three clarifications:
 - **The exit code certifies process, not premise**: it proves the gates passed; whether the requirement itself is right is still yours to rule on at approval.
 - **A perfect model still waits for approvals**: decision authority isn't a reliability question — sign-off was never the executor's to hold.
 
-Why not assemble your own? A rules file alone can't enforce execution; test scripts alone can't cover direction and approvals — the three pieces each leave a gap, and this repo binds them onto one shared task state:
+Why not assemble your own? A rules file alone can't enforce execution; test scripts alone can't cover direction and approvals. The value isn't one more check command — it's putting scattered rules, blocks, checks, and approvals into one complete loop:
 
 | Approach | Solves | Missing |
 |---|---|---|
 | AGENTS.md only | Tells the agent what to follow | Whether it follows stays the model's call |
 | Test scripts only | Whether code passes existing checks | No direction control, no interception, no approvals |
 | Event hooks only | Run an action at a given moment | Point fixes — rules, blocks, and verdicts never see each other |
-| This harness | The three bound onto one shared task state — one traceable delivery loop | Channels outside coverage still aren't guaranteed (see Honest limits) |
+| This harness | The three bound onto one task state (`.harness/tasks/current.md`) — traceable end to end | Channels outside coverage still aren't guaranteed (see Honest limits) |
 
 ## Mechanism overview: four self-disciplines, all externalized, run across the task lifecycle
 
