@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="500" viewBox="0 0 1240 500" font-family="PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1240" height="500" fill="#ffffff"/>
+
+  <!-- captions -->
+  <text x="620" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#334155">把模型的自觉，变成外部工程机制</text>
+  <text x="165" y="58" text-anchor="middle" font-size="12.5" fill="#94a3b8">原本依赖自觉</text>
+  <text x="610" y="58" text-anchor="middle" font-size="12.5" fill="#94a3b8">外置机制</text>
+  <text x="1065" y="58" text-anchor="middle" font-size="12.5" fill="#94a3b8">换来的判定</text>
+
+  <!-- agent box -->
+  <g filter="url(#sh)">
+    <rect x="40" y="154" width="250" height="210" rx="16" fill="#0f172a"/>
+  </g>
+  <text x="165" y="205" text-anchor="middle" font-size="19" font-weight="bold" fill="#ffffff">AI Coding Agent</text>
+  <line x1="72" y1="228" x2="258" y2="228" stroke="#334155" stroke-width="1"/>
+  <text x="165" y="258" text-anchor="middle" font-size="14.5" fill="#cbd5e1">生成代码 · 调用工具</text>
+  <text x="165" y="284" text-anchor="middle" font-size="14.5" fill="#cbd5e1">汇报结果 · 提出决策</text>
+  <text x="165" y="330" text-anchor="middle" font-size="12" fill="#64748b">这四种输出，过去全凭它自觉</text>
+
+  <!-- lane cards -->
+  <g filter="url(#sh)">
+    <rect x="400" y="72"  width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="72"  width="6" height="76" rx="3" fill="#3b82f6"/>
+    <rect x="400" y="174" width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="174" width="6" height="76" rx="3" fill="#ef4444"/>
+    <rect x="400" y="276" width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="276" width="6" height="76" rx="3" fill="#22c55e"/>
+    <rect x="400" y="378" width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="378" width="6" height="76" rx="3" fill="#8b5cf6"/>
+  </g>
+  <text x="428" y="104" font-size="17" font-weight="bold" fill="#0f172a">规则记忆</text>
+  <text x="428" y="130" font-size="14" fill="#64748b">磁盘工件 · 每轮现读 · 撞墙即重注入</text>
+  <text x="428" y="206" font-size="17" font-weight="bold" fill="#0f172a">行为约束</text>
+  <text x="428" y="232" font-size="14" fill="#64748b">每次调用判定：DENY / ASK / HC-GATE</text>
+  <text x="428" y="308" font-size="17" font-weight="bold" fill="#0f172a">结果判定</text>
+  <text x="428" y="334" font-size="14" fill="#64748b">verify / deliver · 退出码硬判 · 可复跑</text>
+  <text x="428" y="410" font-size="17" font-weight="bold" fill="#0f172a">决策审批</text>
+  <text x="428" y="436" font-size="14" fill="#64748b">人工两次审批 + 独立评审对账</text>
+
+  <!-- delivery box -->
+  <g filter="url(#sh)">
+    <rect x="930" y="139" width="270" height="240" rx="16" fill="#065f46"/>
+  </g>
+  <text x="1065" y="182" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffffff">可验证的工程交付</text>
+  <line x1="958" y1="200" x2="1172" y2="200" stroke="#047857" stroke-width="1"/>
+  <text x="962" y="234" font-size="14" fill="#d1fae5">做没做　<tspan fill="#6ee7b7">退出码为 0</tspan></text>
+  <text x="962" y="264" font-size="14" fill="#d1fae5">做对没　<tspan fill="#6ee7b7">AC 转成测试</tspan></text>
+  <text x="962" y="294" font-size="14" fill="#d1fae5">谁批的　<tspan fill="#6ee7b7">两道人工审批</tspan></text>
+  <text x="962" y="324" font-size="14" fill="#d1fae5">如何复查　<tspan fill="#6ee7b7">账本 + 归档</tspan></text>
+  <text x="1065" y="358" text-anchor="middle" font-size="12" fill="#34d399">措辞不算，证据才算</text>
+
+  <!-- fan-out: agent to lanes -->
+  <path d="M 290 208 C 348 208 348 110 396 110" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 290 242 C 348 242 348 212 396 212" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 290 278 C 348 278 348 314 396 314" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 290 312 C 348 312 348 416 396 416" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- converge: lanes to delivery -->
+  <path d="M 820 110 C 886 110 876 180 926 180" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 820 212 C 886 212 876 236 926 236" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 820 314 C 886 314 876 292 926 292" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 820 416 C 886 416 876 348 926 348" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+</svg>

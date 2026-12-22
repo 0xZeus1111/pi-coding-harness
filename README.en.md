@@ -30,6 +30,8 @@ Three external evidence lines say self-discipline is not a safe bet: [Chroma's "
 
 The whole system therefore does exactly one thing: **the four states that shouldn't be left to model self-discipline all get moved outside the model** —
 
+![Turning the model's self-discipline into external engineering: the agent's four outputs are each taken over by an externalized mechanism — rules memory → files re-read every turn, behavioral constraints → DENY / ASK / HC-GATE, outcome claims → verify / deliver exit codes, decision rights → two human approvals plus independent review — converging into verifiable delivery: done? correct? who approved? how to re-check?](assets/diagrams/four-states-en.png)
+
 | What is not left inside | Externalized into | What that buys |
 |---|---|---|
 | Rules it remembers | Files on disk, re-read every turn | Forgetting loses its leverage — verdicts never depend on who remembers |
@@ -93,6 +95,8 @@ This repo says out loud that the seal is not complete. **Spoken constraints** �
 ## The pipeline: the four externalizations, run across a task's life
 
 **propose (write the spec) → ✋ approval 1 → apply (reproduce red → turn green → run only the narrowest focused checks) → deliver (one closing command) → ✋ approval 2 → archive.** The 46-second recording above walks exactly this line: it runs the tests to reproduce the red first, states "reproduced, not started", and waits for item-by-item approval; after your confirmation it copies your reply into the checklist as evidence (an excerpt suffices; the format is machine-checked) — only then the first source edit; green, one closing command, all green, one commit and archive — not one step outside the gates.
+
+![Task delivery lifecycle: 1 Propose → Approval 1 (direction; unchecked HC blocks source edits) → 2 Apply red→green → 3 Deliver one closing command → Approval 2 (acceptance; you re-run and diff) → 4 Archive; failure loops: rejected back to propose, not-green re-run narrowly then deliver again, disagreed back to apply or back to propose](assets/diagrams/lifecycle-en.png)
 
 Why this shape — three reasons:
 

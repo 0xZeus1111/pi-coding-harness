@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="500" viewBox="0 0 1240 500" font-family="-apple-system, Helvetica Neue, Arial, sans-serif">
+  <defs>
+    <marker id="arrE" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+    <filter id="shE" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1240" height="500" fill="#ffffff"/>
+
+  <text x="620" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#334155">Turning the model's self-discipline into external engineering</text>
+  <text x="165" y="58" text-anchor="middle" font-size="12.5" fill="#94a3b8">Left to self-discipline</text>
+  <text x="610" y="58" text-anchor="middle" font-size="12.5" fill="#94a3b8">Externalized as</text>
+  <text x="1065" y="58" text-anchor="middle" font-size="12.5" fill="#94a3b8">What you get</text>
+
+  <g filter="url(#shE)">
+    <rect x="40" y="154" width="250" height="210" rx="16" fill="#0f172a"/>
+  </g>
+  <text x="165" y="205" text-anchor="middle" font-size="19" font-weight="bold" fill="#ffffff">AI Coding Agent</text>
+  <line x1="72" y1="228" x2="258" y2="228" stroke="#334155" stroke-width="1"/>
+  <text x="165" y="258" text-anchor="middle" font-size="14.5" fill="#cbd5e1">writes code · calls tools</text>
+  <text x="165" y="284" text-anchor="middle" font-size="14.5" fill="#cbd5e1">reports results · makes calls</text>
+  <text x="165" y="330" text-anchor="middle" font-size="12" fill="#64748b">all four used to rely on its own restraint</text>
+
+  <g filter="url(#shE)">
+    <rect x="400" y="72"  width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="72"  width="6" height="76" rx="3" fill="#3b82f6"/>
+    <rect x="400" y="174" width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="174" width="6" height="76" rx="3" fill="#ef4444"/>
+    <rect x="400" y="276" width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="276" width="6" height="76" rx="3" fill="#22c55e"/>
+    <rect x="400" y="378" width="420" height="76" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <rect x="400" y="378" width="6" height="76" rx="3" fill="#8b5cf6"/>
+  </g>
+  <text x="428" y="104" font-size="17" font-weight="bold" fill="#0f172a">Rules memory</text>
+  <text x="428" y="130" font-size="14" fill="#64748b">files on disk · re-read every turn · re-injected on denial</text>
+  <text x="428" y="206" font-size="17" font-weight="bold" fill="#0f172a">Behavioral constraints</text>
+  <text x="428" y="232" font-size="14" fill="#64748b">judged on every call: DENY / ASK / HC-GATE</text>
+  <text x="428" y="308" font-size="17" font-weight="bold" fill="#0f172a">Outcome claims</text>
+  <text x="428" y="334" font-size="14" fill="#64748b">verify / deliver · exit codes · always re-runnable</text>
+  <text x="428" y="410" font-size="17" font-weight="bold" fill="#0f172a">Decision rights</text>
+  <text x="428" y="436" font-size="14" fill="#64748b">two human approvals + independent review</text>
+
+  <g filter="url(#shE)">
+    <rect x="930" y="139" width="270" height="240" rx="16" fill="#065f46"/>
+  </g>
+  <text x="1065" y="182" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffffff">Verifiable delivery</text>
+  <line x1="958" y1="200" x2="1172" y2="200" stroke="#047857" stroke-width="1"/>
+  <text x="962" y="234" font-size="14" fill="#d1fae5">Done?      <tspan fill="#6ee7b7">exit code 0</tspan></text>
+  <text x="962" y="264" font-size="14" fill="#d1fae5">Correct?   <tspan fill="#6ee7b7">AC turned into tests</tspan></text>
+  <text x="962" y="294" font-size="14" fill="#d1fae5">Approved?  <tspan fill="#6ee7b7">two human gates</tspan></text>
+  <text x="962" y="324" font-size="14" fill="#d1fae5">Re-check?  <tspan fill="#6ee7b7">ledgers + archive</tspan></text>
+  <text x="1065" y="358" text-anchor="middle" font-size="12" fill="#34d399">claims don't count — evidence does</text>
+
+  <path d="M 290 208 C 348 208 348 110 396 110" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+  <path d="M 290 242 C 348 242 348 212 396 212" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+  <path d="M 290 278 C 348 278 348 314 396 314" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+  <path d="M 290 312 C 348 312 348 416 396 416" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+
+  <path d="M 820 110 C 886 110 876 180 926 180" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+  <path d="M 820 212 C 886 212 876 236 926 236" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+  <path d="M 820 314 C 886 314 876 292 926 292" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+  <path d="M 820 416 C 886 416 876 348 926 348" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrE)"/>
+</svg>
