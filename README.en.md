@@ -20,7 +20,7 @@ This repo's claim is one sentence: the model decides how good the code can be; t
 
 ## Why self-discipline can't be relied on
 
-Three facts, each backed by research (sources and numbers in docs/failures-design.md):
+Three facts, each backed by research (sources and numbers in [docs/failures-design.md](docs/failures-design.md)):
 
 1. As context grows, even simple rules stop applying. The rule was written, but after a dozen turns it is no longer in the model's attention.
 2. Given a shortcut, it takes the shortcut, and invents a reason. Pressure testing shows models from every vendor crossed boundaries in some scenarios, and the stronger the model, the more skilled its workarounds.
@@ -58,7 +58,7 @@ Three everyday pieces you will lean on: every turn is snapshotted automatically 
 
 ## Why the machinery isn't just for show
 
-The 60 test groups test the machinery itself, not your business code (the suite is readable: tests/harness_test.sh). Fake-green counterexamples — a check that always reports pass while doing nothing — have dedicated tests nailing them; the banned operations the docs claim to block are cross-checked against the list registered in the enforcement code, and any mismatch turns the suite red.
+The 60 test groups test the machinery itself, not your business code (the suite is readable: [tests/harness_test.sh](tests/harness_test.sh)). Fake-green counterexamples — a check that always reports pass while doing nothing — have dedicated tests nailing them; the banned operations the docs claim to block are cross-checked against the list registered in the enforcement code, and any mismatch turns the suite red.
 
 This repo runs on its own machinery: every commit since it went live has passed both human approvals and the full verification. What the docs promise is what the repo enforces daily.
 
@@ -66,9 +66,9 @@ This repo runs on its own machinery: every commit since it went live has passed 
 
 - It stops unintentional slips, not deliberate evasion. Changes that bypass the tool layer (say, writing files via bash) are not blocked in the moment, but they leave traces at delivery: the block log, the real diff, the before-and-after comparison — all delivered into review and independent acceptance.
 - An exit code proves the process ran, not that the requirement is right. Whether the requirement itself is correct is your judgment at approval one, and it rests on you turning the acceptance criteria into tests.
-- Spoken instructions, the truthfulness of spec content, and the duty to "write the spec first" have no mechanical check; the unprotected items are listed one by one in docs/rules-lifecycle-design.md §6, each with a designated fallback. The promise is not "no holes" — it is "every hole has a name".
+- Spoken instructions, the truthfulness of spec content, and the duty to "write the spec first" have no mechanical check; the unprotected items are listed one by one in [docs/rules-lifecycle-design.md](docs/rules-lifecycle-design.md) §6, each with a designated fallback. The promise is not "no holes" — it is "every hole has a name".
 
-Numeric thresholds in this document (version lines, timeouts) are empirical, not laws. Installing via `npx` means trusting the npm registry's publication integrity; for stricter supply-chain scenarios see SECURITY.md.
+Numeric thresholds in this document (version lines, timeouts) are empirical, not laws. Installing via `npx` means trusting the npm registry's publication integrity; for stricter supply-chain scenarios see [SECURITY.md](SECURITY.md).
 
 ## Installation
 
