@@ -23,9 +23,9 @@ description: 实现功能（Dev + TDD 角色）。当用户说"实现 / 加个�
 
 1. 读 `.harness/tasks/current.md`（任务规格：Task/Scope/Constraints/Acceptance Criteria）
 2. 读 `.harness/architecture.md`（架构规约）+ `.harness/checks.tsv`（验证矩阵）
-3. `bash scripts/baseline.sh snap`（改代码前先拍基线快照，交付时据此对比有没有新增失败）
+3. `bash scripts/baseline.sh snap`（改代码前先拍基线快照，交付时据此对比有没有新增失败；**snap 必须早于首次源码编辑**——改完再拍，交付的"无新增失败"就是恒真式）
 4. **TDD 红→绿→重构**：
-   - 先写失败测试（红）——行为变更时把验收测试路径登记进 `.harness/required-files.txt`（缺这个文件 deliver 直接拦）
+   - 先写失败测试（红）——行为变更时把验收测试路径登记进 `.harness/required-files.txt`（缺这个文件 deliver 直接拦）；红证据（失败测试名 + 报错摘要一行）写进交付总结——**无证据=未验证过红**，评审按存疑处理
    - **断言数值先实测再写死**：计数/金额/周期/舍入等预期值，先写临时探针打印实测值再固定进断言，禁止凭推理预填→反复改红重试（每轮编译+跑都是分钟级成本）；库/类型语义陷阱（小数精度 scale、比较规则、默认值）以实测为准
    - 实现（绿）；改判定值/常量收尾前对全部调用点与分支 grep 同步；**诊断面声明随实现落地**：current.md Diagnostics 节承诺要留的观测点，要真的写进代码——评审人按 task-template 的标准核对承诺与实际是否一致（deliver.sh 只检查那节填没填）
    - 重构（保持测试通过）

@@ -22,7 +22,7 @@ description: AI 开发任务方案起草（需求分析 BA + 架构设计 SA + �
 
 0. **旧任务归档（防覆盖 = 防审批丢失 / 绕过 HC 闸门）**：
    - `.harness/tasks/current.md` 已存在且**有未勾选的 `- [ ]`** → **先停下来问用户**（放弃旧任务 or 继续旧任务）；**绝不静默覆盖**——覆盖等于把未完成的审批记录清掉，deliver.sh 的 HC 机械校验会被绕过。
-   - **无未勾选** → 归档到 `.harness/tasks/archive/YYYY-MM-DD-<任务slug>.md`，再写新规格（归档后旧审批状态可追溯）。
+   - **无未勾选** → 归档到 `.harness/tasks/archive/YYYY-MM-DD-<任务slug>.md`，再写新规格（归档后旧审批状态可追溯）。写 current.md 必须留痕：同轮输出出现「已归档至 archive/<文件>」（问过用户的继续/放弃也算）——**无归档动作也无用户回复的覆盖 = 违规**，否则审批记录被无声销毁，HC-GATE 的事后拦截失去对象。
 1. 需求没说清 → 先问关键问题（目标/边界/验收），不要猜
 2. 读 `.harness/architecture.md`（架构规约）+ `.harness/checks.tsv`（验证矩阵）——方案必须符合项目约束
 3. 写规格到 `.harness/tasks/current.md`——成稿后过 `tech-plain-output` 三查（结构归模板、可读性归门禁：自造词首次出现带人话注释；验收标准要让不熟悉内情的读者也能转述）

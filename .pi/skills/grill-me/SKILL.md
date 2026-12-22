@@ -21,7 +21,7 @@ description: 结构化的设计访谈，解决后果性/不可逆决策，不纠
 
 敲定后写到 propose 规格（`.harness/tasks/current.md`），三节：
 
-- **Settled Decisions（已敲定的决策）**：不可逆、后果性的结论
+- **Settled Decisions（已敲定的决策）**：不可逆、后果性的结论——每条尾部附 `| 用户回复：<摘要>`（与 propose HC 勾选同格式）；无回复证据的只能进 Explicit Assumptions，不得标 Settled
 - **Explicit Assumptions（显式假设）**：用户拍板接受的假设
 - **Non-Goals（非目标）**：明确不做的事
 
