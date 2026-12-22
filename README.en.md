@@ -16,7 +16,7 @@ The agent understands requirements and writes the code; the harness constrains e
 
 The agent can't declare itself done: reporting "tests passed" without running them, or reaching for the test file when tests turn red — these are its two most common mistakes. A stronger model isn't mistake-proof; it just makes them more subtly. So the rule is: pass delivery verification first, then human acceptance.
 
-One command installs it into your git repo ([jump to Install](#install)) · 58 test groups verify one thing: the gates actually block what they claim to block · this repo ships itself with these same gates daily · zero third-party runtime dependencies (the optional independent-acceptance layer excepted)
+One command installs it into your git repo ([jump to Install](#install)) · 60 test groups verify one thing: the gates actually block what they claim to block · this repo ships itself with these same gates daily · zero third-party runtime dependencies (the optional independent-acceptance layer excepted)
 
 **[▶ Watch the terminal session recording · MP4, 46s](https://cdn.jsdelivr.net/gh/0xZeus1111/pi-coding-harness@main/assets/demo.mp4)** — the GIF preview autoplays; click it to open the 1080p master.
 
@@ -96,7 +96,7 @@ Note: the harness instruction files (skills/agents) are currently written in Chi
 
 ## Why trust these gates
 
-- **58 test groups** test the gates themselves, not your business code (the suite is readable: [tests/harness_test.sh](tests/harness_test.sh)): a fake-green counterexample — a check that always reports pass while doing nothing — has a dedicated test nailing it; the banned shapes claimed in the docs and the shapes registered in the interception code are cross-checked both ways, and any mismatch turns the suite red. All-green gates mean the process ran correctly, not that your business logic is right — whether the requirement is correct rests on turning acceptance criteria into tests, plus your approval 2.
+- **60 test groups** test the gates themselves, not your business code (the suite is readable: [tests/harness_test.sh](tests/harness_test.sh)): a fake-green counterexample — a check that always reports pass while doing nothing — has a dedicated test nailing it; the banned shapes claimed in the docs and the shapes registered in the interception code are cross-checked both ways, and any mismatch turns the suite red. All-green gates mean the process ran correctly, not that your business logic is right — whether the requirement is correct rests on turning acceptance criteria into tests, plus your approval 2.
 - **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh` — what the README promises is what the repo enforces daily.
 - For the full "why": the free companion book (Chinese), [*The Truth About AI Coding: It's Not the Model, It's the Missing Process*](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei) — the same machinery through one real trading-bot project; chapter 13 maps what it cannot guarantee.
 

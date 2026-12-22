@@ -134,12 +134,12 @@ export default function (pi: ExtensionAPI) {
           logGate("guard-hc-gate", "E_GUARD_HC_GATE", path, "block");
           const offenders = hc.detail
             .split(/\r?\n/)
-            .filter((l) => l && !/^pending=\d+$/.test(l) && !/^noreply=\d+$/.test(l))
+            .filter((l) => l && !/^pending=\d+$/.test(l) && !/^noreply=\d+$/.test(l) && !/^settled=\d+$/.test(l))
             .slice(0, 5)
             .join("\n");
           return {
             block: true,
-            reason: `harness HC-GATE：.harness/tasks/current.md 审批未完整（存在未勾选项，或勾选行缺「用户回复：<摘要>」证据；判定单源 scripts/tasklist.sh --audit）——禁止修改源码文件 ${path}。请等用户逐项回复 HC 清单、勾选并附回复摘要后重试（见 AGENTS.md 三段式流程；禁止按“建议值”自勾开工）。${offenders ? "\n未通过条目：\n" + offenders : ""}`,
+            reason: `harness HC-GATE：.harness/tasks/current.md 审批未完整（存在未勾选项，或勾选行缺「用户回复：<摘要>」证据，或 Settled Decisions 节条目无回复证据；判定单源 scripts/tasklist.sh --audit）——禁止修改源码文件 ${path}。请等用户逐项回复 HC 清单、勾选并附回复摘要（Settled 节同款证据格式）后重试（见 AGENTS.md 三段式流程；禁止按“建议值”自勾开工）。${offenders ? "\n未通过条目：\n" + offenders : ""}`,
           };
         }
       }

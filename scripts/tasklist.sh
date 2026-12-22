@@ -7,8 +7,14 @@
 #   条目判定全仓单源（本文件唯一实现，调用方禁复刻——fingerprint.sh 同款判例）：
 #     `- [ ]` 全局计入；HC 节内 `- [x]` 且无「用户回复：<非空>」证据计入；非 HC 节 [x] 不计（执行自勾）
 #   --audit [FILE]  判定模式（deliver 1/6 与 harness-guard HC-GATE 调用）：
-#     输出 pending=<未勾数> / noreply=<无证据数> / 逐条违规原行；
-#     exit 0=审批完整，exit 1=审批未完成（fail-visible 由调用方呈报文案）；无文件=pending=0/noreply=0/exit 0
+#     输出 pending=<未勾数> / noreply=<无证据数> / settled=<Settled节无证据数> / 逐条违规原行
+#     （Settled 违规行前缀 [settled] ，消费方按缀区分）；
+#     exit 0=审批完整，exit 1=审批未完成（fail-visible 由调用方呈报文案）；无文件=pending=0/noreply=0/settled=0/exit 0
+#     Settled 判定：节名 ASCII 大小写不敏感同 HC（M003 同款）；节内顶层列表行（`- ` 开头）须含
+#     「用户回复：<非空>」证据（`- [ ]` 行归 pending 计不重复）；无节/空节 settled=0（存量零破坏）；
+#     节序无关：Settled 节在 HC 节之前时，进入任一节即清另一节状态，两节判定互不串染；
+#     拦无意非安全边界——编辑不拦（propose 段可写草案），交付/开工判定面拦，口径同 confgate；
+#     默认展示模式 pending 不含 settled（T18 契约：判定面与展示面分离）
 #   --confirm <needle> [FILE]  点名证据判定模式（confgate.sh 调用）：HC 节内存在
 #     已勾选 + 证据齐全（同 audit 口径）且含 needle 字串的条目 → exit 0；否则/无文件 → exit 1（fail-closed）
 #   判定边界：未勾行匹配 `^- \[ \]` 不要求行内空格（畸形行 `- [ ]x` 同样计入，展示与判定同一口径，
@@ -27,16 +33,19 @@ MAX="${TASKLIST_MAX:-12}"
 LINE_MAX="${TASKLIST_LINE_MAX:-120}"
 if [ ! -f "$FILE" ]; then
   [ -n "$CONFIRM" ] && exit 1   # 点名证据判定 fail-closed：无审批链即无证据
-  if [ "$AUDIT" -eq 1 ]; then printf 'pending=0\nnoreply=0\n'; exit 0; fi
+  if [ "$AUDIT" -eq 1 ]; then printf 'pending=0\nnoreply=0\nsettled=0\n'; exit 0; fi
   exit 0
 fi
 
 nUn=0
 nNo=0
+nSD=0
 shown=0
 buf=""
 norep=""
+sdv=""
 inHC=0
+inSD=0
 conf_ok=0
 
 emit() {  # 单条过长截断（注入长度有界）
@@ -55,15 +64,32 @@ while IFS= read -r line || [ -n "$line" ]; do
   # 仅标题行起 grep 子进程（热行零 fork——audit 每 tool_call 同步跑，2026-12-11 实测 220ms→<50ms）
   case "$line" in
     \#*)
-      if printf '%s' "$line" | grep -qiE '^#{1,3}[[:space:]]*Human Confirmation'; then inHC=1; continue; fi
-      inHC=0 ;;
+      # 两类节名一次匹配（未命中标题只起 1 个 fork，命中行再区分——均为低频行）；
+      # 进入任一节前互斥清零两个状态——节序（如 Settled 在 HC 之前）不会让上一节状态串染本节判定
+      if printf '%s' "$line" | grep -qiE '^#{1,3}[[:space:]]*(Human Confirmation|Settled Decisions)'; then
+        if printf '%s' "$line" | grep -qiE '^#{1,3}[[:space:]]*Human Confirmation'; then inHC=1; inSD=0; else inSD=1; inHC=0; fi
+        continue
+      fi
+      inHC=0; inSD=0 ;;
   esac
   case "$line" in
     '- [ ]'*)
       nUn=$((nUn + 1))
       [ "$AUDIT" -eq 0 ] && emit "$line" ;;
     '- [x]'*|'- [X]'*)
-      if [ "$inHC" = 1 ]; then
+      if [ "$inSD" = 1 ]; then
+        # SD 节内勾选形态与无框列表行同判据（无「用户回复：<非空>」= settled 违规）
+        case "$line" in
+          *"用户回复："*) rsd=${line#*用户回复：} ;;
+          *"用户回复:"*)  rsd=${line#*用户回复:} ;;
+          *)             rsd="" ;;
+        esac
+        if [ -z "${rsd//[[:space:]]/}" ]; then
+          nSD=$((nSD + 1))
+          if [ "$AUDIT" -eq 1 ]; then sdv="${sdv}[settled] ${line}
+"; fi
+        fi
+      elif [ "$inHC" = 1 ]; then
         case "$line" in
           *"用户回复："*) rest=${line#*用户回复：} ;;
           *"用户回复:"*)  rest=${line#*用户回复:} ;;
@@ -81,6 +107,21 @@ while IFS= read -r line || [ -n "$line" ]; do
           esac
         fi
       fi ;;
+    '- '*)
+      # Settled Decisions 节内顶层列表行（无勾选框形态；`- [ ]`/`- [x]` 已在前分支落网）：
+      # 无「用户回复：<非空>」证据 = 无痕自称敲定（grill-me 交接工件判定，证据抽取与 HC 同款）
+      if [ "$inSD" = 1 ]; then
+        case "$line" in
+          *"用户回复："*) rsd=${line#*用户回复：} ;;
+          *"用户回复:"*)  rsd=${line#*用户回复:} ;;
+          *)             rsd="" ;;
+        esac
+        if [ -z "${rsd//[[:space:]]/}" ]; then
+          nSD=$((nSD + 1))
+          if [ "$AUDIT" -eq 1 ]; then sdv="${sdv}[settled] ${line}
+"; fi
+        fi
+      fi ;;
   esac
 done < "$FILE"
 
@@ -88,9 +129,10 @@ if [ -n "$CONFIRM" ]; then
   if [ "$conf_ok" -eq 1 ]; then exit 0; else exit 1; fi
 fi
 if [ "$AUDIT" -eq 1 ]; then
-  printf 'pending=%s\nnoreply=%s\n' "$nUn" "$nNo"
+  printf 'pending=%s\nnoreply=%s\nsettled=%s\n' "$nUn" "$nNo" "$nSD"
   printf '%s' "$norep"
-  if [ "$nUn" -eq 0 ] && [ "$nNo" -eq 0 ]; then exit 0; else exit 1; fi
+  printf '%s' "$sdv"
+  if [ "$nUn" -eq 0 ] && [ "$nNo" -eq 0 ] && [ "$nSD" -eq 0 ]; then exit 0; else exit 1; fi
 fi
 n=$((nUn + nNo))
 printf 'pending=%s\n' "$n"

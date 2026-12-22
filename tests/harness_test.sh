@@ -2580,5 +2580,90 @@ done
 grep -qF "with-lease" "$guard58" && echo "$row58" | grep -qF "force-with-lease" || { echo "  ❌ FAIL force-with-lease 豁免未双向落字"; exit 1; }
 echo "  ✅ PASS T58 AGENTS↔guard 形态清单双向对账"
 
+echo "== T59: Settled Decisions 回复证据判定（tasklist --audit settled 计数，grill-me 交接工件）=="
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo
+# Human Confirmation
+- [x] 假设 | 用户回复：同意
+## Handover Artifact
+### Settled Decisions
+- 用方案B | 用户回复：拍板B
+- 孤儿决策无证据
+### Non-Goals
+- 不做X
+EOF
+rc=0; out=$(bash scripts/tasklist.sh --audit 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL Settled 条目缺回复证据时 --audit 应 exit 1"; exit 1; }
+printf '%s\n' "$out" | grep -qx 'settled=1' || { echo "  ❌ FAIL settled 计数应为1，实际: $(printf '%s\n' "$out" | tr '\n' '|')"; exit 1; }
+printf '%s\n' "$out" | grep -q '孤儿决策无证据' || { echo "  ❌ FAIL 应逐条列出 Settled 违规行"; exit 1; }
+rc2=0; out2=$(bash scripts/tasklist.sh 2>&1) || rc2=$?
+printf '%s\n' "$out2" | grep -qx 'pending=0' || { echo "  ❌ FAIL 默认展示模式 pending 不计 settled（T18 契约不动），实际: $out2"; exit 1; }
+printf '# Task\ndemo\n# Human Confirmation\n- [x] a | 用户回复：同意\n### settled decisions\n- 小写节名匹配 | 用户回复：拍板\n' > .harness/tasks/current.md
+rc3=0; out3=$(bash scripts/tasklist.sh --audit 2>&1) || rc3=$?
+[ "$rc3" = 0 ] && printf '%s\n' "$out3" | grep -qx 'settled=0' || { echo "  ❌ FAIL 节名大小写不敏感+证据齐全应放行（期望 exit 0/settled=0，实际 rc=${rc3}）"; exit 1; }
+printf '# Task\ndemo\n# Human Confirmation\n- [x] a | 用户回复：同意\n' > .harness/tasks/current.md
+bash scripts/tasklist.sh --audit | grep -qx 'settled=0' || { echo "  ❌ FAIL 无 Settled 节应输出 settled=0（存量消费方零破坏）"; exit 1; }
+# 反置节序（Settled 在 HC 之前，grill-me 交接工件常见形态）：HC 节判定不得被上一节状态串染
+cat > .harness/tasks/current.md <<'EOF'
+# Task
+demo
+## Settled Decisions
+- 用方案B | 用户回复：拍板
+# Human Confirmation
+- [x] 假设1 无回复证据
+EOF
+rc4=0; out4=$(bash scripts/tasklist.sh --audit 2>&1) || rc4=$?
+[ "$rc4" = 1 ] || { echo "  ❌ FAIL 反置节序下 HC 无回复勾选仍应阻塞"; exit 1; }
+printf '%s\n' "$out4" | grep -qx 'noreply=1' || { echo "  ❌ FAIL 反置节序 HC 勾选应计 noreply（不串 settled），实际: $(printf '%s\n' "$out4" | tr '\n' '|')"; exit 1; }
+printf '%s\n' "$out4" | grep -qx 'settled=0' || { echo "  ❌ FAIL 反置节序证据齐全的 Settled 条目不应误计"; exit 1; }
+rm -f .harness/tasks/current.md
+echo "  ✅ PASS T59 Settled 回复证据判定（计数/违规行/展示面零渗透/存量兼容/反置节序不串染）"
+
+echo "== T60: 覆盖归档对账（HEAD 未勾项 + 任务被替换 + 本批无归档痕迹 → deliver 阻塞）=="
+git init -q . >/dev/null 2>&1 || true   # 组级过滤模式不含 T2 的仓根 init（line 100），自带仓保证独立可跑
+git rev-parse --git-dir >/dev/null 2>&1 || { echo "  ❌ FAIL T60 沙箱 git 初始化失败"; exit 1; }
+git config user.email t@t && git config user.name t
+printf 'smoke\ttrue\n' > .harness/checks.tsv
+: > .harness/append-only.txt   # 沙箱无 CHANGELOG.md 等声明面文件，清掉避免本组断言混入无关失败
+bash scripts/baseline.sh snap >/dev/null
+git add -A >/dev/null 2>&1 && git commit -qm t60-base >/dev/null 2>&1
+printf '# Task\n任务甲：加闸门用例\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [ ] 假设1未确认\n' > .harness/tasks/current.md
+git add .harness/tasks/current.md && git commit -qm t60-head >/dev/null 2>&1
+# 攻击形态：换新任务且新规格自带完整回复证据（HC-GATE 查不出伪造的批准文字；归档缺失是可机验的缺口）
+printf '# Task\n任务乙：改README\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [x] 假设1 | 用户回复：同意\n' > .harness/tasks/current.md
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 静默覆盖未完成任务应阻塞（rc=${rc}，末三行: $(printf '%s' "$out" | tail -3 | tr '\n' '|')）"; exit 1; }
+printf '%s' "$out" | grep -q '覆盖未归档' || { echo "  ❌ FAIL 阻塞输出应点名覆盖未归档（E_OVERWRITE_UNARCHIVED）"; exit 1; }
+grep -q 'E_OVERWRITE_UNARCHIVED' .harness/gate-log.tsv || { echo "  ❌ FAIL 拦截应落 gate-log 账本（观测面单源）"; exit 1; }
+mkdir -p .harness/tasks/archive
+printf '已归档\n' > .harness/tasks/archive/2026-12-22-t60-任务甲.md
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 补归档痕迹后应放行"; exit 1; }
+rm -f .harness/tasks/archive/2026-12-22-t60-任务甲.md
+# 同任务续作（描述行未变）：不触发对账
+printf '# Task\n任务甲：加闸门用例\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [x] 假设1 | 用户回复：同意\n' > .harness/tasks/current.md
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL 同任务标题续作不应误伤（假设1）"; exit 1; }
+# 新规格连 # Task 标题都没有（仅 # Scope 即可过规格正文判定）：与整行替换同判，堵标题旁路
+printf '# Scope\n改文档\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [x] 假设1 | 用户回复：同意\n' > .harness/tasks/current.md
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL 无 Task 标题的新规格覆盖未完成任务也应拦（rc=${rc}）"; exit 1; }
+printf '%s' "$out" | grep -q '覆盖未归档' || { echo "  ❌ FAIL 无 Task 标题覆盖应点名覆盖未归档"; exit 1; }
+printf '# Task\n任务甲：加闸门用例\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [x] 假设1 | 用户回复：同意\n' > .harness/tasks/current.md
+# HEAD 全勾（已完结）后换任务：不对账（假设2，git 有原件损害低）
+git add .harness/tasks/current.md && git commit -qm t60-checked >/dev/null 2>&1
+printf '# Task\n任务丙：文档同步\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [x] 假设1 | 用户回复：同意\n' > .harness/tasks/current.md
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" = 0 ] || { echo "  ❌ FAIL HEAD 全勾时不做覆盖对账（假设2），rc=${rc}"; exit 1; }
+# deliver 1/6 消费 settled 计数（与 --audit 同源）：Settled 无证据 → E_SETTLED_NOREPLY 阻塞；补证据 → 放行
+printf '# Task\n任务丁：settled 交付拦\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [x] 假设1 | 用户回复：同意\n## Settled Decisions\n- 孤儿决策无证据\n' > .harness/tasks/current.md
+rc=0; out=$(bash scripts/deliver.sh 2>&1) || rc=$?
+[ "$rc" = 1 ] || { echo "  ❌ FAIL Settled 无证据条目 deliver 应阻塞（rc=${rc}）"; exit 1; }
+printf '%s' "$out" | grep -q 'Settled Decisions 节存在无用户回复证据' || { echo "  ❌ FAIL 阻塞输出应点名 Settled 证据缺失"; exit 1; }
+grep -q 'E_SETTLED_NOREPLY' .harness/gate-log.tsv || { echo "  ❌ FAIL settled 拦截应落 gate-log 账本（观测面单源）"; exit 1; }
+printf '# Task\n任务丁：settled 交付拦\n# Diagnostics\n- 复现命令：x\n# Human Confirmation\n- [x] 假设1 | 用户回复：同意\n## Settled Decisions\n- 孤儿决策无证据 | 用户回复：确认\n' > .harness/tasks/current.md
+bash scripts/deliver.sh >/dev/null 2>&1 || { echo "  ❌ FAIL Settled 证据补齐后 deliver 应放行"; exit 1; }
+rm -f .harness/tasks/current.md
+echo "  ✅ PASS T60 覆盖归档对账（攻击拦/归档放/续作放/无标题拦/已完结豁免）+ settled 交付拦放"
+
 echo
 echo "== 全部测试通过 =="

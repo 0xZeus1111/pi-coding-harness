@@ -2,7 +2,7 @@
 # harness deliver —— 一条命令收尾
 #
 # 流程（按消费侧实测重写；实测依据见各段注释）：
-#   审批/合规秒级前置 fail-fast（HC 机械校验含 Diagnostics 声明 + append-only）→ 构建面（可选钩子）→
+#   审批/合规秒级前置 fail-fast（HC 机械校验含 Diagnostics 声明 + Settled 证据 + 覆盖归档对账 + append-only）→ 构建面（可选钩子）→
 #   verify 单次全量（状态文件复用给回归对比）→ baseline check → 变更摘要 + 验证指纹缓存 → 退出码
 #   0 = 可交付；1 = 阻塞（不声称完成）。闸门集合与判定语义与旧版完全一致，只改顺序与构建面。
 # VERIFY-CACHE：全绿后记录工作区内容指纹（格式与读写单源 scripts/verify-cache.sh，内容算法单源
@@ -31,6 +31,7 @@ if [ -f "$HC_FILE" ]; then
   if [ "$ARC" -ne 0 ]; then
     pend=$(printf '%s\n' "$AUDIT" | awk -F= '$1=="pending"{print $2}')
     norep=$(printf '%s\n' "$AUDIT" | awk -F= '$1=="noreply"{print $2}')
+    spd=$(printf '%s\n' "$AUDIT" | awk -F= '$1=="settled"{print $2}')
     # ① 未勾选确认项 → 阻塞（审批未完成）
     if [ "${pend:-0}" -gt 0 ]; then
       echo "❌ .harness/tasks/current.md 存在未勾选的确认项（- [ ]）——审批未完成，不可交付。"
@@ -40,11 +41,18 @@ if [ -f "$HC_FILE" ]; then
     # ② HC 节内已勾选但无「用户回复：」证据 → 阻塞（防“按建议值无痕自勾”；harness-guard HC-GATE 同源）
     if [ "${norep:-0}" -gt 0 ]; then
       echo "❌ 存在无用户回复证据的勾选项（- [x] 行需含「用户回复：<摘要>」）——自勾不算审批。"
-      printf '%s\n' "$AUDIT" | grep -vE '^(pending|noreply)=' | sed 's/^/   /'
-      gate_block hc-noreply E_HC_NOREPLY "$(printf '%s\n' "$AUDIT" | grep -vE '^(pending|noreply)=' | head -5 | tr '\n' ' ')"
+      printf '%s\n' "$AUDIT" | grep -vE '^(pending|noreply|settled)=|^\[settled\]' | sed 's/^/   /'
+      gate_block hc-noreply E_HC_NOREPLY "$(printf '%s\n' "$AUDIT" | grep -vE '^(pending|noreply|settled)=|^\[settled\]' | head -5 | tr '\n' ' ')"
+    fi
+    # ②b Settled Decisions 节条目无「用户回复：」证据 → 阻塞（grill-me 交接工件："已敲定"须有人拍板痕迹；
+    #   与 --audit 同源计数，deliver/开工拦截（guard exit 1）同一判定面）
+    if [ "${spd:-0}" -gt 0 ]; then
+      echo "❌ Settled Decisions 节存在无用户回复证据的条目——未经拍板的决策不得标 Settled（应降为 Explicit Assumptions 进 HC 确认）。"
+      printf '%s\n' "$AUDIT" | grep '^\[settled\]' | sed 's/^/   /'
+      gate_block hc-settled E_SETTLED_NOREPLY "$(printf '%s\n' "$AUDIT" | grep '^\[settled\]' | head -5 | tr '\n' ' ')"
     fi
     # audit 报阻塞但两计数均零：判定面自身异常，fail-visible 阻塞不猜
-    echo "❌ HC 判定异常（tasklist.sh --audit exit=1 但 pending/noreply 均为 0）——先修判定面再交付（HC_AUDIT_UNAVAILABLE）。"
+    echo "❌ HC 判定异常（tasklist.sh --audit exit=1 但 pending/noreply/settled 均为 0）——先修判定面再交付（HC_AUDIT_UNAVAILABLE）。"
     gate_block hc-audit E_HC_AUDIT_UNAVAILABLE "scripts/tasklist.sh"
   fi
   # ③ 只有勾选框、无任务规格正文 → 阻塞（审批查内容，不只查勾选）
@@ -65,7 +73,31 @@ if [ -f "$HC_FILE" ]; then
     echo "❌ Diagnostics 节为空——按 task-template Diagnostics 节填写，或列表行「- 豁免：无行为变更：<理由>」（判定限节内，节外提及不算）。"
     gate_block diag-empty E_DIAG_EMPTY "$HC_FILE"
   fi
-  echo "  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + 有规格正文 + Diagnostics 声明）"
+  # ⑤ 覆盖归档对账（propose 流程 0「绝不静默覆盖」的机械下沉，2026-12-22）：
+  #   HEAD 的 current.md 有未勾项 + 任务描述行被替换或缺失 + 本批 archive/ 零新增 → 阻塞。
+  #   理由：未完成任务被覆盖 = 无声销毁"审批未完成"的证据链，HC-GATE 失去拦截对象；
+  #   伪造的完整勾选证据 HC 校验查不出（只验格式），归档缺失是可机验缺口。
+  #   git 面判定（mtime 不随 checkout 保留，不可信）；交付时拦不拦编辑（confgate「拦无意非安全边界」同款口径）。
+  #   豁免：HEAD 无未勾项（已完结，git 有原件）；任务描述行未变（同任务续作，正常编辑不误伤）。
+  #   新规格连 # Task 标题都没有（# Scope 等任一标题即可过规格正文判定）与整行替换同判——堵标题旁路；
+  #   HEAD 侧提不出任务描述行（oldtask 空）则无法建立身份对照，不判（宁漏不误伤存量异格式规格）。
+  #   归档面只认新增（??/A），仅改动或删除既有归档文件不算补了痕迹——名实相副「零新增」；
+  #   先暂存新增、工作区又删掉归档（status 码 AD）的刻意形态不在拦面——拦无意口径内维持现状不加硬判。
+  if git rev-parse --verify HEAD >/dev/null 2>&1 && git cat-file -e "HEAD:$HC_FILE" 2>/dev/null \
+     && git show "HEAD:$HC_FILE" 2>/dev/null | grep -q '^- \[ \]'; then
+    TASK_HEAD_AWK='/^#[[:space:]]*Task[[:space:]]*$/{t=1;next} /^#/{t=0} t&&NF{print;exit}'
+    oldtask=$(git show "HEAD:$HC_FILE" 2>/dev/null | awk "$TASK_HEAD_AWK")
+    newtask=$(awk "$TASK_HEAD_AWK" "$HC_FILE")
+    if [ -n "$oldtask" ] && { [ -z "$newtask" ] || [ "$oldtask" != "$newtask" ]; }; then
+      newarc="$(git status --porcelain --untracked-files=all -- .harness/tasks/archive 2>/dev/null | grep -E '^(\?\?|A)'; git diff --name-only --diff-filter=A HEAD -- .harness/tasks/archive 2>/dev/null)"
+      if [ -z "$newarc" ]; then
+        echo "❌ 覆盖未归档：HEAD 的 current.md 尚有未勾选确认项，任务描述行已被替换或删除，而本批 .harness/tasks/archive/ 无任何新增文件——静默覆盖 = 销毁未走完的审批记录。"
+        echo "   补救：先把旧规格归档为 .harness/tasks/archive/YYYY-MM-DD-<任务slug>.md（含未勾项原样留档），或由用户回复「继续旧任务」后恢复原规格。"
+        gate_block overwrite-trace E_OVERWRITE_UNARCHIVED "$HC_FILE"
+      fi
+    fi
+  fi
+  echo "  ✅ 审批完整（无未勾选项 + 勾选均有用户回复证据 + Settled 证据在位 + 覆盖归档对账 + 有规格正文 + Diagnostics 声明）"
 else
   echo "  ✅ 无 current.md（Direct 模式或无需审批）"
 fi
