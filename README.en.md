@@ -10,7 +10,7 @@
 [![pi ≥1.5.2](https://img.shields.io/badge/pi--ver-%E2%89%A51.5.2-blue)](https://pi.dev)
 [![3rd-party deps: 0](https://img.shields.io/badge/deps-0-brightgreen)](#install)
 
-**The model gives capability; the harness gives the floor.** An outer delivery-quality-control layer for coding agents.
+**The model gives capability; the harness gives the floor.** An outer delivery-quality-control layer bolted onto the pi coding agent.
 
 The agent forgets rules, dodges boundaries, fakes completion, and makes calls unasked — reporting tests passed without running them, reaching for the test file when tests stay red; a stronger model isn't immune, it just fails more subtly. This harness bets nothing on self-discipline: **rules live on disk and are re-read every turn, boundaries are enforced by code on every call, "done" means `deliver.sh` exit code 0, and direction plus acceptance belong to two human approvals.** Words don't count; evidence does.
 
@@ -26,11 +26,22 @@ Real model calls, real gate execution — re-recording yields different content.
 
 The emerging abstraction (not a strict definition) is **agent = model + harness** — everything outside the model: the loop, the context, the tools, the controls (the definition used by [an arXiv source study of 11 coding agents](https://arxiv.org/abs/2609.00006)). By this equation there are two layers: the **inner harness** ships with the product and decides whether the agent can work; the **outer harness** is the extra layer users add on top for their own scenarios — the term [Martin Fowler's site](https://martinfowler.com/articles/harness-engineering.html) uses for it. **This repo is that outer layer** — it changes neither the model nor the pi runtime, and decides whether the agent's work can be trusted as a delivery: done-or-not, done-right-or-not, approved-by-whom, all machine-checkable and auditable after the fact.
 
+One-line split: **Pi makes the agent able to work; this repo makes its work safe to ship.**
+
 Three clarifications:
 
 - **Not a sandbox**: it stops unintentional drift and makes willful evasion costly, but it can't seal off an adversary — a speed bump, not a wall.
 - **The exit code certifies process, not premise**: it proves the gates passed; whether the requirement itself is right is still yours to rule on at approval.
 - **A perfect model still waits for approvals**: decision authority isn't a reliability question — sign-off was never the executor's to hold.
+
+Why not assemble your own? A rules file alone can't enforce execution; test scripts alone can't cover direction and approvals — the three pieces each leave a gap, and this repo binds them onto one shared task state:
+
+| Approach | Solves | Missing |
+|---|---|---|
+| AGENTS.md only | Tells the agent what to follow | Whether it follows stays the model's call |
+| Test scripts only | Whether code passes existing checks | No direction control, no interception, no approvals |
+| Event hooks only | Run an action at a given moment | Point fixes — rules, blocks, and verdicts never see each other |
+| This harness | The three bound onto one shared task state — one traceable delivery loop | Channels outside coverage still aren't guaranteed (see Honest limits) |
 
 ## Mechanism overview: four self-disciplines, all externalized, run across the task lifecycle
 
@@ -41,13 +52,13 @@ Whether a model behaves is a probability problem; whether a mechanism blocks is 
 | No longer left to the model | Externalized as | What you gain |
 |---|---|---|
 | Rules it remembers | Files on disk, re-read every turn | Forgetting loses its grip — verdicts don't depend on who still remembers |
-| Boundaries it self-enforces | Judgment code executed on every call | Overreach goes from "shouldn't" to "can't" |
+| Boundaries it self-enforces | Judgment code executed on every call | Overreach within coverage goes from "shouldn't" to "can't" |
 | Claims it makes | Machine-re-runnable evidence (exit codes, files, a ledger of every block) | Faking goes from free to — within gate coverage — exposed by one rerun of deliver.sh |
 | Decisions it makes | Two appearances of the human | Irreversible decisions get a signatory |
 
 One-line decode: **artifacts govern remembering, constraints govern acting, verdicts govern claiming, approvals govern deciding.** Six failure classes, one by one (what → why it happens → how the harness catches it): [docs/failures-design.md](docs/failures-design.md); the four targets' rationale and the residual faces no mechanism seals: [docs/targets-design.md](docs/targets-design.md) · [docs/rules-lifecycle-design.md](docs/rules-lifecycle-design.md).
 
-Then run the four externalizations across a task's life — the human appears exactly twice, at the two most expensive judgment points:
+Then run the four externalizations across a task's life — the human appears exactly twice for **formal sign-off**, at the two most expensive judgment points (routine discussion and clarifications can involve you anywhere; signatures live only at these two):
 
 ![Delivery lifecycle: 1 Propose → Approval 1 rules on direction (HC-GATE blocks source until checked off) → 2 Apply: reproduce red, turn green → 3 Deliver: one command closes → Approval 2 rules on acceptance → 4 Archive; fallbacks: rejected direction returns to propose, a red deliver reruns narrow checks, a rejected acceptance returns to implementation or requirements](assets/diagrams/lifecycle-en.png)
 
@@ -83,7 +94,7 @@ Note: the harness instruction files (skills/agents) are currently written in Chi
 
 ## Why trust these gates
 
-- **58 test groups** pin each gate's blocking behavior — including a dedicated counterexample test for "always-green fake passes". Gates passing doesn't certify your business logic (that's AC-as-tests and your approval 2).
+- **58 test groups** pin each gate's blocking behavior (the suite is readable: [tests/harness_test.sh](tests/harness_test.sh)) — including a dedicated counterexample test for "always-green fake passes". Gates passing doesn't certify your business logic (that's AC-as-tests and your approval 2).
 - **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh` — what the README promises is what the repo enforces daily.
 - For the full "why": the free companion book (Chinese), [*The Truth About AI Coding: It's Not the Model, It's the Missing Process*](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei) — the same machinery through one real trading-bot project; chapter 13 maps what it cannot guarantee.
 
@@ -95,14 +106,14 @@ Three-way split: **machines guarantee** gate execution and re-runs within covera
 
 | You want to know | Read |
 |---|---|
-| How to use it: checks matrix, per-file customization | [USAGE.md](USAGE.md) (Chinese) |
-| Why this architecture: defects → defenses map | [docs/harness-design.md](docs/harness-design.md) |
-| The four targets: which part of the model each mechanism fixes | [docs/targets-design.md](docs/targets-design.md) |
-| Threat model: what it blocks, what it doesn't guarantee | [docs/rules-lifecycle-design.md](docs/rules-lifecycle-design.md) §6 |
-| Six failure classes, one by one | [docs/failures-design.md](docs/failures-design.md) |
-| Why the spec has these six sections | [docs/spec-design.md](docs/spec-design.md) |
-| What makes an exit code mean "done" | [docs/checks-design.md](docs/checks-design.md) · [docs/deliver-design.md](docs/deliver-design.md) |
-| Baseline / required-files / memory / diagnostics gates | [baseline](docs/baseline-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md) · [diagnostics](docs/diagnostics-design.md) |
+| How do I install and use it? | [USAGE.md](USAGE.md) (Chinese) |
+| Why this design? defects → defenses map | [docs/harness-design.md](docs/harness-design.md) |
+| Which part of the model does each mechanism fix? | [docs/targets-design.md](docs/targets-design.md) |
+| What does it block, and what slips through? | [docs/rules-lifecycle-design.md](docs/rules-lifecycle-design.md) §6 |
+| How do agents fail, one by one? | [docs/failures-design.md](docs/failures-design.md) |
+| Why these six spec sections? | [docs/spec-design.md](docs/spec-design.md) |
+| Why can an exit code mean "done"? | [docs/checks-design.md](docs/checks-design.md) · [docs/deliver-design.md](docs/deliver-design.md) |
+| How do I customize baseline / TDD gate / incident log / diagnostics? | [baseline](docs/baseline-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md) · [diagnostics](docs/diagnostics-design.md) |
 
 ## Project status / Contributing
 
