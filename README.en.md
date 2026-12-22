@@ -16,7 +16,7 @@ The agent forgets rules, dodges boundaries, fakes completion, and makes calls un
 
 The agent saying "done" doesn't count — **`deliver.sh` exit code 0 is the only definition of delivery**: words don't count, evidence does. The exit code proves the gates passed; whether the requirement itself is right is still yours to rule on at approval 2.
 
-One command installs it into your git repo · 58 test groups pin exactly the blocking behaviors · this repo ships itself with these same gates daily · zero third-party runtime dependencies (the optional cross-check layer excepted)
+One command installs it into your git repo ([jump to Install](#install)) · 58 test groups pin exactly the blocking behaviors · this repo ships itself with these same gates daily · zero third-party runtime dependencies (the optional independent-acceptance layer excepted)
 
 **[▶ Watch the terminal session recording · MP4, 46s](https://cdn.jsdelivr.net/gh/0xZeus1111/pi-coding-harness@main/assets/demo.mp4)** — the GIF preview autoplays; click it to open the 1080p master, replayed character by character (same session, same content).
 
@@ -82,7 +82,7 @@ One-line decoding: **artifacts govern what gets remembered, constraints govern w
 - **Gate discipline on itself**: the denial surface stays deliberately narrow — only rules passing three gates (high violation cost × recognizable shape × tolerable false positives, plus word-boundary and exemption tuning) earn a global veto; a wider net pushes the agent toward workarounds.
 - **Refusals land in a ledger**: every bump is appended to the local `.harness/gate-log.tsv` — blocked or not, by which rule, auditable within the local window; that log is itself part of state III's re-runnable evidence.
 
-**What it blocks**: within covered tool calls and command shapes — unintentional violations stop at the gate, and knowing-and-evading loses its execution channel.
+**What it blocks**: within covered tool calls and command shapes — unintentional violations stop at the gate, and knowing-and-evading loses its execution channel. Deep dive: [harness-design](docs/harness-design.md) (defect → defense map) · [failures-design](docs/failures-design.md) (per-failure long-form).
 
 **What it doesn't guarantee**: channels with no recognizable command shape (console-click deploys, manual credential edits) and routes through gaps the matrix doesn't cover are outside this layer — they fall back on state III's baseline diff and state IV's real-diff review (itemized under "Residual claims").
 
@@ -101,7 +101,7 @@ One-line decoding: **artifacts govern what gets remembered, constraints govern w
 - **deliver.sh closes in one command**: full verification + baseline reconciliation + approval-chain check + diagnostics check, and its exit code is the only definition of "done" — it judges gate shape, not requirement truth (that part is yours, state IV).
 - **Reports keep a fixed four sections**: what got done / which files changed / verification evidence / what went unverified — unverified items must be stated; silent skips are forbidden.
 
-**What it blocks**: a false claim can't survive a re-run — run `bash scripts/deliver.sh` yourself anytime (it embeds the full verify); the exit code settles it.
+**What it blocks**: a false claim can't survive a re-run — run `bash scripts/deliver.sh` yourself anytime (it embeds the full verify); the exit code settles it. Deep dive: [checks-design](docs/checks-design.md) (the verification matrix) · [deliver-design](docs/deliver-design.md) (closing semantics).
 
 **What it doesn't guarantee**: scripts judge shape, not fidelity — whether the AC quietly shrank in transcription, or whether a checked summary reflects your real reply, is invisible to any exit code; that goes to the second-party review and your approval 2.
 
@@ -118,7 +118,7 @@ One-line decoding: **artifacts govern what gets remembered, constraints govern w
 - **High-risk actions ask a human first**: push / DB / terraform-class commands wait in the interception layer, timeout = refused; deploy paths beyond terraform (console clicks) and credential edits have no recognizable command shape, covered by a mandatory pre-action confirmation (state II's matrix judges shapes, and not everything has one).
 - **Second-party cross-check**: `qa` / `code-reviewer` are read-only subagents (no edit/write in their toolset) — they re-run the verifications claimed and audit the real diff line by line; any mismatch fails acceptance, and high-risk deliveries require it: **the exam-taker doesn't grade**.
 
-**What it blocks**: act-first-report-later can't get through the approval chain — the producer never signs its own scorecard; the wheel ends up in human hands.
+**What it blocks**: act-first-report-later can't get through the approval chain — the producer never signs its own scorecard; the wheel ends up in human hands. Deep dive: [spec-design](docs/spec-design.md) (HC and the approval chain).
 
 **What it doesn't guarantee**: the exit code is a necessary condition for approval 2, not a sufficient one — ruling on requirement correctness still needs your eyes on the real diff; channels that never pop a confirmation (see the high-risk bullet above) rest on the mandatory pre-action confirmation rule.
 
@@ -137,7 +137,7 @@ One picture — happy path and failure paths (every loop is a real gate, not dec
 Why this shape — three reasons:
 
 - **The propose/apply split is the checkpoint where the human keeps control.** Directional mistakes (the requirement itself is wrong) are only visible on a trip back to propose; once implementation bleeds into apply, "changing the requirement" disguises itself as "fixing a bug". Measured on a real consumer project (logged as M001 in this repo's `.harness/memory.tsv`): an agent self-checked the "suggested values" without waiting for replies, the direction got overturned, 25 files rolled back and ~40 minutes discarded.
-- **The human appears exactly twice, both at the most expensive judgments**: approval 1 rules on direction, approval 2 rules on acceptance; everything in between runs on gates, so your attention isn't consumed by ping-pong.
+- **The human appears exactly twice, both at the most expensive judgments**: approval 1 rules on direction, approval 2 rules on acceptance — **the first decides what to build, the second whether it was built to standard**; everything in between runs on gates, so your attention isn't consumed by ping-pong.
 - **The pipeline lives in one file, not in chat history**: `.harness/tasks/current.md` is simultaneously a promise to you, the agent's work order, and input to the gates. **HC guards against wrong direction** — tests are written from the requirement, and a requirement cannot verify itself; all-green is exactly the most dangerous disguise of a wrong direction. **AC guards against wrong quality** — every acceptance criterion is transcribed into a test, so "what counts as done" is pinned before code is written. **Diagnostics covers the after-the-fact** — "when it breaks, look here, run this" is fixed down before code lands; deliver checks the section exists and is non-empty, missing blocks. In the [Stack Overflow 2025 survey](https://survey.stackoverflow.co/2025/) (49,000+ developers), 45% say debugging AI-generated code takes more time than expected — triage logic lives only in the session that wrote the code; if it isn't written down now, the next engineer can only excavate.
 
 Writing the spec is not essay-writing; it's configuring gate input: of the six sections, AC is executed directly by scripts, HC and Diagnostics are checked for shape (checked boxes with reply evidence; section exists and non-empty) — machines never judge truth, that's yours; the remaining three sections (scope, inputs, constraints) have only the second-party review and you, against the real diff. Per-section rationale and lifecycle: [docs/spec-design.md](docs/spec-design.md).
@@ -148,7 +148,7 @@ Writing the spec is not essay-writing; it's configuring gate input: of the six s
 - **Recoverable after the fact**: per-turn snapshots with `/restore` back to any turn; verification fingerprints (signatures recorded when verify passes, invalidated by edits) + task archives keep the full evidence trail, so audits aren't git archaeology
 - **Investigable when it breaks**: the Diagnostics section writes "look where, run what" before the code; deliver mechanically checks the section exists and is non-empty, and the commands stay archived with the task
 - **Language-agnostic**: the verification matrix accepts only "command + exit code"; a dedicated `lang-neutral` gate watches the engine scripts and fails on any toolchain command from its list (cargo / npm / pytest / mvn etc., full list in checks.tsv) — the engine is language-blind: swap in your own checks and Go, Node.js, Python run the same machinery
-- **Cheap to adopt**: one command, zero third-party dependencies in the harness itself (the optional cross-check layer excepted — see Install), idempotent, never overwrites your existing files (.gitignore only gains missing lines); MIT
+- **Cheap to adopt**: one command, zero third-party dependencies in the harness itself (the optional independent-acceptance layer excepted — see Install), idempotent, never overwrites your existing files (.gitignore only gains missing lines); MIT
 
 Deep dives: full architecture map (defect → defense mapping): [docs/harness-design.md](docs/harness-design.md); the complete arguments behind each section above: [positioning & four targets](docs/targets-design.md) · [thesis & rule lifecycle](docs/rules-lifecycle-design.md) · [pipeline & spec](docs/spec-design.md) · [per-failure long-form](docs/failures-design.md) (Chinese); the three verdict sources: [checks](docs/checks-design.md) · [required-files](docs/required-files-design.md) · [memory](docs/memory-design.md); why the exit code earns the word "done": [deliver semantics](docs/deliver-design.md).
 
@@ -170,7 +170,7 @@ Restart the pi session afterwards — everything from there is conversation: fil
 
 ### Quick Start
 
-Paste a real small bug as your first prompt (triggers the fix-bug loop: reproduce → regression test → fix → verified delivery):
+**You don't need to understand every mechanism before installing** — hand it one real small bug and you'll run the full loop (fix-bug pipeline: reproduce → regression test → fix → verified delivery):
 
 > Fix the crash in the ××× endpoint when a parameter is empty. Write a failing test that reproduces it first, then deliver the fix.
 
@@ -190,14 +190,14 @@ The five-layer workflow (spec → breakdown → orchestration → verification �
 
 ## Why trust these gates
 
-- **58 test groups** pin each gate's blocking behavior, and the anti-fake-green counterexample is itself pinned by a dedicated test (see the silent bullet in state III)
+- **58 test groups** pin each gate's blocking behavior — what they pin is the gates themselves, not a guarantee that your business logic is right (that's the AC-as-tests and your approval 2); the anti-fake-green counterexample is itself pinned by a dedicated test (see the silent bullet in state III)
 - **The repo runs on its own machinery**: every commit passes two human approvals and a green `deliver.sh`; CI is a single command that runs the same full gate set. What the README promises is what the repo enforces daily
 
 Want the full "why": the free companion book (Chinese), [*The Truth About AI Coding: It's Not the Model, It's the Missing Process*](https://gcc2ge.gitbook.io/ai-bian-ma-de-zhen-xiang-bu-shi-mo-xing-bu-gou-qiang-shi-liu-cheng-que-le-wei) — the same machinery explained through one real trading-bot project, with chapter 13 honestly mapping what the process cannot guarantee.
 
 ## Honest limits
 
-This defends against unintentional drift, not an adversary holding a shell: interception is a speed bump, not a sandbox — exit codes and independent review are the backstop. The four faces with no mechanical protection are listed one by one in the Residual claims above and in [docs/rules-lifecycle-design.md](docs/rules-lifecycle-design.md) §6 — the framework's promise is that every hole has a name, a verdict point, and an owner, not that there are no holes. Numeric thresholds are empirical, not laws. The `npx` line means trusting npm's published-artifact integrity (fetch equals run); for stricter supply-chain auditing, use the clone fallback and read the script before running. Details in [SECURITY.md](SECURITY.md).
+**Three-way split**: machines guarantee — gate execution and re-runs within coverage; humans guarantee — requirement direction, the real diff, acceptance sign-off; nothing guarantees — adversarial evasion and uncovered channels. This defends against unintentional drift, not an adversary holding a shell: interception is a speed bump, not a sandbox — exit codes and independent review are the backstop. The four faces with no mechanical protection are listed one by one in the Residual claims above and in [docs/rules-lifecycle-design.md](docs/rules-lifecycle-design.md) §6 — the framework's promise is that every hole has a name, a verdict point, and an owner, not that there are no holes. Numeric thresholds are empirical, not laws. The `npx` line means trusting npm's published-artifact integrity (fetch equals run); for stricter supply-chain auditing, use the clone fallback and read the script before running. Details in [SECURITY.md](SECURITY.md).
 
 ## Project status
 

@@ -24,7 +24,8 @@
   <line x1="72" y1="228" x2="258" y2="228" stroke="#334155" stroke-width="1"/>
   <text x="165" y="258" text-anchor="middle" font-size="14.5" fill="#cbd5e1">生成代码 · 调用工具</text>
   <text x="165" y="284" text-anchor="middle" font-size="14.5" fill="#cbd5e1">汇报结果 · 提出决策</text>
-  <text x="165" y="330" text-anchor="middle" font-size="12" fill="#64748b">这四种输出，过去全凭它自觉</text>
+  <text x="165" y="322" text-anchor="middle" font-size="12" fill="#64748b">过去全凭它自觉：</text>
+  <text x="165" y="344" text-anchor="middle" font-size="12.5" fill="#94a3b8">记得住 · 守得住 · 说得实 · 判得准</text>
 
   <!-- lane cards -->
   <g filter="url(#sh)">
