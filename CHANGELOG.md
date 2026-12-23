@@ -4,6 +4,9 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
+## 0.2.18 - 2026-12-23
+- 版本 0.2.17 → **0.2.18**：对外文档整体重写——README（中英）以文章体重写（事故开头→四件外移→任务流程→可信→边界→安装），docs/ 11 篇设计文档按同一口径重写（只动措辞层：压缩句改完整因果句、装饰性破折号清理、加粗轰炸清理），README 正文引用补超链接。判定逻辑、脚本、验收套件零变化（60 组不变）。消费者同步要点：`docs/harness-design.md`、`USAGE.md` 属装机同步文件——未定制过的仓升级自动到达新版，定制过的保留己版、新版落对照副本自行合并；其余 docs 为模板仓参考面，不下发；无判定面断点。
+
 ## 0.2.17 - 2026-12-22
 - 版本 0.2.16 → **0.2.17**：审批链完整性下沉两道——deliver 覆盖归档对账（E_OVERWRITE_UNARCHIVED）+ Settled 决策回复证据判定（E_SETTLED_NOREPLY，tasklist/deliver/harness-guard 同源），验收套件 58→60。以下为明细条目（原 Unreleased 整段切节，逐条保留）。另：本轮评审修复反置节序误分类（Settled 节写在 HC 节之前时 HC 勾选被错计为 settled）与无 `# Task` 标题的覆盖旁路。
 - 审批链完整性下沉两道（驱动：skills 跳步防治审计轮——skill 文本层「绝不静默覆盖」与「Settled 须有拍板痕迹」两条规则获得机械判定）：① deliver 1/6 新增覆盖归档对账——HEAD 的 current.md 有未勾项、任务描述行被替换或缺失、本批 `.harness/tasks/archive/` 零新增 → E_OVERWRITE_UNARCHIVED 阻塞（git 面判定不用 mtime；同任务续作/已完结豁免，拦无意非安全边界口径同 confgate）；② `tasklist.sh --audit` 新增 settled 计数 + deliver/harness-guard 消费 E_SETTLED_NOREPLY——Settled Decisions 节条目无「用户回复：」证据即拦（默认展示模式 pending 不变，T18 契约零破坏）。验收套件 +2 组（58→60，T59/T60）。消费者同步要点：老仓 current.md 无 Settled 节零影响；有该节且条目无证据的仓升级后交付会被拦（降为显式假设或补拍板痕迹即过）；伪造批准记录的覆盖形态现需真实归档痕迹，propose 流程 0 从软约束变硬闸。
