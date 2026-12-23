@@ -52,6 +52,8 @@ if [ -f "$TABLE" ]; then
     c="${row#*$'\t'}"
     case "$g" in *[![:space:]]*) ;; *) badlines="${badlines:+$badlines,}$ln_no"; continue ;; esac
     case "$c" in *[![:space:]]*) ;; *) badlines="${badlines:+$badlines,}$ln_no"; continue ;; esac
+    # SC2053 豁免：$g 是 diag.tsv 首列 glob（如 *.go），右侧不加引号正是表语义（模式匹配），非笔误
+    # shellcheck disable=SC2053
     if [ -z "$matched_cmd" ] && [[ $f == $g ]]; then
       matched_cmd="$c"
     fi

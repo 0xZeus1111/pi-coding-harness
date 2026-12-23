@@ -39,6 +39,9 @@
 
 # ── 本仓库自检闸门（harness 模板仓库自身，check-in 前跑；行序 = 快→慢，见上方顺序纪律）──
 syntax-bash	sh -c 'for f in scripts/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'	silent
+# shellcheck 静态闸门：判 warning 及以上；未安装 shellcheck = 点名判红（fail-visible，不静默豁免）
+# 基准版本：shellcheck 0.12.0 判绿为准（检集随版本变，0.12 新增 SC2336；滚代后 verify --no-cache 强制跑一次——版本不进缓存键）
+shellcheck	sh -c 'command -v shellcheck >/dev/null || { echo "shellcheck 未安装：macOS 用 brew install shellcheck，ubuntu CI runner 自带"; exit 1; }; shellcheck -S warning scripts/*.sh tools/*.sh tests/*.sh .harness/build-step.sh'	silent
 skill-dir-layout	sh -c 'test -z "$(ls .pi/skills/*.md 2>/dev/null)"'	silent
 skill-has-skillmd	sh -c 'for d in .pi/skills/*/; do [ -f "$d/SKILL.md" ] || { echo "缺 $d/SKILL.md"; exit 1; }; done'	silent
 agents-nonempty	sh -c 'for f in .pi/agents/*.md; do [ -s "$f" ] || { echo "空文件 $f"; exit 1; }; done'	silent

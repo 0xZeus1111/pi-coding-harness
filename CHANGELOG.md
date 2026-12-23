@@ -4,6 +4,10 @@
 > 纪律：新条目追加在上方（按日期倒序），禁止改写/删除历史条目——本文件已入 `.harness/append-only.txt`，deliver 1/6 机械判定。
 > 切节纪律（升级断点提示消费本文件编号节）：发布 commit 时 MUST 把对应 `## Unreleased` 条目改切为 `## x.y.z` 编号节（纯插入行不违 append-only）；编号节缺失时安装器升级会提示"区间内无编号节请通读"而非静默空转。
 
+## Unreleased
+- 新增 `shellcheck` 配置闸门（checks.tsv 12→13 行，全量 verify 29→30 项，`docs/deliver-design.md` 钉数同步）：判据取 warning 及以上；未安装 shellcheck = 点名判红（fail-visible，不静默豁免）。warning+ 命中 18 处全部清零：8 处 `cd` 缺 `|| exit`；deliver.sh 一条失效指令注释（directive 后同行自由文本触发 SC1125，改为说明与 directive 分行，此坑同型于本次新写的三处豁免注释）；SC2034/SC2053 两处误报改带因豁免（memory.tsv schema 占位列；diag.tsv glob 列右侧加引号会破坏表语义）。验收套件两处语义修正：A0 的 gate-log 目标字段样例未加引号被 IFS 拆成三参，「字段含 TAB/换行被清洗」路径从未被真实执行（断言恰而测试面错位，壳内假绿形态），加引号后断言不变语义还原；T21 场景 C1TREE 赋值后从未消费（set -eu 下失败会无名牌退出），补真实断言。信息层（SC2015/SC2016/SC2086/SC2094/SC2295）未入本期判据，逐项归因留待后续票。另：README 中英新增 Tested-on 声明（CI ubuntu-latest 全量 / macOS 本地日常 / Windows 未测列已知缺口）与「和沙箱/隔离/内置 hooks 的差别」对比节；`.harness/build-step.sh` 首行补 `# shellcheck shell=bash` 指令（纯注释，启用条件「任何非注释行」零变化，消费者升级无感）。判定面零变化。
+- shellcheck 0.12.0 复验补修（评审轮发现，HC 经用户确认「1、2 都确认」2026-12-24）：上条「18 处清零」口径为 0.10.0 warning 级计数（另有 error 级 4 处同轮清零）；0.12 新增命中 SC2336（`cp -r` 行为 implementation-defined）三处——tools/record-demo.sh 两处、tests/harness_test.sh 布景一处，统一改 `cp -R`（等价递归复制，行为零变化）；checks.tsv 注释钉基准版本（0.12.0 判绿为准，滚代后 --no-cache 强制跑一次）。另修 README 中英「拦截账本与验证矩阵当场对账」失实句为代码真实语义（申报与证据对账、账本供事后审计）。判定面零变化。
+
 ## 0.2.18 - 2026-12-23
 - 版本 0.2.17 → **0.2.18**：对外文档整体重写——README（中英）以文章体重写（事故开头→四件外移→任务流程→可信→边界→安装），docs/ 11 篇设计文档按同一口径重写（只动措辞层：压缩句改完整因果句、装饰性破折号清理、加粗轰炸清理），README 正文引用补超链接。判定逻辑、脚本、验收套件零变化（60 组不变）。消费者同步要点：`docs/harness-design.md`、`USAGE.md` 属装机同步文件——未定制过的仓升级自动到达新版，定制过的保留己版、新版落对照副本自行合并；其余 docs 为模板仓参考面，不下发；无判定面断点。
 

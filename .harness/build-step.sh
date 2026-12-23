@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # harness build-step —— 构建面声明钩子（可选，模板默认未启用）
 #
 # 用途：消费者项目把「重构建/预热命令」填进本文件（任何非注释行即启用）。

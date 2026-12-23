@@ -8,7 +8,7 @@
 #   memory.sh list
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 MEM=".harness/memory.tsv"
 mkdir -p "$(dirname "$MEM")"
 [ -f "$MEM" ] || : > "$MEM"

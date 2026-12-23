@@ -35,7 +35,9 @@ So: whether a model behaves is a probability problem; whether a mechanism blocks
 - Outcome claims: every "passed" must map to a command that can be re-run. A delivery counts as complete when `bash scripts/verify.sh` exits 0 — anyone can re-run it to check.
 - Decision authority: the human formally appears twice. Approval one rules on direction (what to build, by what standard); approval two rules on acceptance (do I take this delivery). Reversible day-to-day work the agent handles on its own; irreversible decisions get a signatory.
 
-Each of the four has an off-the-shelf approach: rules in a prompt file, checks as test scripts, actions as event hooks. Each one alone leaves a gap: a prompt file can't enforce execution, test scripts don't cover direction and approvals, and hooks each watch one moment without seeing the others. The difference is binding all four onto one task record — and that record is the current.md the next section is about.
+The first three have off-the-shelf approaches: rules in a prompt file, checks as test scripts, actions and approvals hung as event hooks or permission prompts. Each one alone leaves a gap: a prompt file can't enforce execution, test scripts don't cover direction and approvals, and hooks and prompts each watch one moment without seeing the others. Installed together they still answer neither of two questions: was this delivery verified end to end, and is every approval traceable to evidence.
+
+The difference is binding all four onto one task record: at delivery time claims are reconciled against evidence on the spot. The block log, the sign-off traces of the two approvals inside the task file, and the per-check pass records (the verification matrix, the checks list documented in [docs/checks-design.md](docs/checks-design.md)) are all on the table, and any mismatch turns the run red. That is what meshes the four into one machine, and that record is the current.md the next section is about. The built-in pieces are not the competitor of this machine — they are its raw material; the missing step is exactly this binding.
 
 ![Four outputs of the agent, each handed to an external mechanism: rule memory to disk files re-read every turn, behavioral constraints to pre-call judgment code, outcome claims to re-runnable commands, decisions to two human approvals — converging into verifiable delivery](assets/diagrams/four-states-en.png)
 
@@ -62,6 +64,10 @@ The 60 test groups test the machinery itself, not your business code (the suite 
 
 This repo runs on its own machinery: every commit since it went live has passed both human approvals and the full verification. What the docs promise is what the repo enforces daily.
 
+## What this is different from: sandboxes
+
+The question this kind of tool invites: why not just run the agent in a sandbox? Because the two answer different questions. A sandbox bounds what an agent *can* do: if the process cannot touch your filesystem or network, the damage has a ceiling. This layer bounds whether what it *did* is acceptable: were the tests actually run, who approved the change, do the claimed results match what happened. A sandboxed agent can still report "all tests passed" without running a single one, and when a test goes red, its first move is still to rewrite the expectation to match current behavior — the two incidents from the top are exactly what isolation cannot stop, because they are claim problems, not permission problems. So keep the sandbox for untrusted code; the sandbox still leaves this process layer undone. In one line: a sandbox answers "how bad can it get if it runs wild"; this layer answers "did it happen, was it done right, who signed off".
+
 ## What it won't stop
 
 - It stops unintentional slips, not deliberate evasion. Changes that bypass the tool layer (say, writing files via bash) are not blocked in the moment, but they leave traces at delivery: the block log, the real diff, the before-and-after comparison — all delivered into review and independent acceptance.
@@ -73,6 +79,8 @@ Numeric thresholds in this document (version lines, timeouts) are empirical, not
 ## Installation
 
 Prerequisites: the target project is a git repository; pi ≥1.5.2; node ≥22.6.
+
+Platform note: CI runs the full verification on GitHub-hosted Ubuntu runners; day-to-day development happens on macOS (Apple Silicon, Homebrew toolchain), where the 60-group acceptance suite has been measured green under both the system bash 3.2.57 and Homebrew bash. Other platforms (Linux distros, Windows via WSL/Git Bash) are untested — treat compatibility reports as bugs.
 
 ```bash
 npx -y pi-coding-harness@latest /path/to/your/project

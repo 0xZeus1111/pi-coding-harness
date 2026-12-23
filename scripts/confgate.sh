@@ -16,7 +16,7 @@
 # 非 git 仓 / 无 HEAD：静默 exit 0（无 diff 概念即过，不假红不假绿，同 hygiene 口径）。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 git rev-parse --verify HEAD >/dev/null 2>&1 || exit 0
 

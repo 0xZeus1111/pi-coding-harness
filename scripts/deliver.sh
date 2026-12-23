@@ -10,7 +10,7 @@
 #   verify。v2 格式含 head/at 审计锚（验证↔提交绑定）；旧格式存量视为无缓存（强制重跑一次）。只写成功结果；失败不刷新，缓存永不绕闸门。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 TMP=$(mktemp); BUILD_LOG=""; VC_ERR=$(mktemp)   # VC_ERR：5/6 缓存拒写明细收存，入 trap 防 SIGKILL 外异常路径泄漏
 
 # 阻塞出口统一归口：先落拦截账本再 exit 1（格式/容错单源 scripts/gate-log.sh，fail-open：
@@ -132,7 +132,8 @@ if [ -f "$APPEND_ONLY" ]; then
     files="$files $f"
   done < "$APPEND_ONLY"
   if [ -n "$files" ]; then
-    # shellcheck disable=SC2086 —— 有意分词：append-only.txt 每行一个文件路径
+    # 有意分词：append-only.txt 每行一个文件路径（分词即测试目的，勿加引号）
+    # shellcheck disable=SC2086
     if ! bash "$ROOT/scripts/compliance.sh" $files; then
       gate_block append-only E_APPEND_ONLY "${files}（声明面）"
     fi

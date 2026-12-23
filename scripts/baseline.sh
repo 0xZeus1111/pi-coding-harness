@@ -5,7 +5,7 @@
 #   check  改完后对比：新增 FAIL 项（快照通过、现在失败）= 回归，阻塞交付
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 B=".harness/baseline"
 
 case "${1:-}" in

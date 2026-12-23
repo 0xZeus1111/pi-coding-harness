@@ -24,7 +24,7 @@
 #   按不走缓存处理）/ 2=目录声明非法。路径以空格分隔，禁 glob 字符（调用方负责关 glob 展开）。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 git rev-parse --git-dir >/dev/null 2>&1 || exit 1  # 非 git 仓库 → 无指纹（调用方按"不走缓存"处理）
 

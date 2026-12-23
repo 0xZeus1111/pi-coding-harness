@@ -22,7 +22,7 @@
 #   VERIFY_TIMING=1 …               逐项计时输出 stderr（慢要先量化，不要猜）
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 QUIET=0; STATE=0; NOCACHE=0; TEST=""; FAST=0
 GUARD_FOCUS=""   # --test guardrail:ID 聚焦模式：非空=只在踩坑记忆段找该编号（窄重跑通道）
@@ -228,6 +228,8 @@ fi
 # 3) 踩坑记忆 Guardrail（Detection 自动注册为闸门；不允许 cache——guardrail 应恒为毫秒级快查）
 #    --test 不带前缀仍整段跳过（旧语义）；带 guardrail: 前缀则只执行命中编号那一条
 if { [ -z "$TEST" ] || [ -n "$GUARD_FOCUS" ]; } && [ -f .harness/memory.tsv ]; then
+  # 中间三列是 memory.tsv 的 schema 占位（对齐到 det），非本段消费面
+  # shellcheck disable=SC2034
   while IFS=$'\t' read -r id sym rc fx gr det; do
     [ -z "$id" ] && continue
     case "$id" in \#*) continue ;; esac

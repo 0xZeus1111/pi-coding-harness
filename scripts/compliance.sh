@@ -8,7 +8,7 @@
 # 阈值：环境变量 COMPLIANCE_DELETE_THRESHOLD（默认 3）
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 threshold="${COMPLIANCE_DELETE_THRESHOLD:-3}"
 [ $# -eq 0 ] && { echo "用法: compliance.sh <文件...>"; exit 2; }

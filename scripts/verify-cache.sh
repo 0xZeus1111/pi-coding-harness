@@ -19,7 +19,7 @@
 #     req=full 仅 tier=full（或缺 tier 的存量 v2）命中——快档绿永不满足全量要求（结论隔离机械化）。
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 CACHE=".harness/verify-cache"
 
 case "${1:-}" in

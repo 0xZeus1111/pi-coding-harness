@@ -36,7 +36,7 @@ fi
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
-cp -r "$ROOT/scripts" "$ROOT/.harness" "$T/"
+cp -R "$ROOT/scripts" "$ROOT/.harness" "$T/"
 mkdir -p "$T/tests" "$T/tools" "$T/.pi/extensions"   # 内置回退域集（hygiene.tsv 缺失/全注释时引擎默认扫描面）
 # 声明域对齐：ROOT hygiene.tsv 显式声明且 ROOT 实际存在的目录，沙箱必须预建——消费者仓声明域
 #   （如 src/ config/）不在沙箱时，T8+ deliver 的 hygiene 闸门必吃 E_HYGIENE_CONFIG 假红
@@ -708,7 +708,8 @@ printf '%s' "$out" | grep -q '降级' || { echo "  ❌ FAIL 降级路径必须�
 # AC② 撞号自增避让：revs 手删后重 snap 不得覆盖旧 ref（合法恢复动作→保旧让新）
 printf 'x1\n' > col.txt
 out=$(bash scripts/checkpoint.sh snap c1); C1T=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
-C1TREE=$(git rev-parse "refs/harness-checkpoint/$C1T^{tree}")
+C1TREE=$(git rev-parse "refs/harness-checkpoint/$C1T^{tree}") || { echo "  ❌ FAIL c1 快照 ref 应可解析（撞号避让的前提是旧 ref 存活）"; exit 1; }
+[ -n "$C1TREE" ] || { echo "  ❌ FAIL c1 快照 tree 哈希为空"; exit 1; }
 printf 'x2\n' > col.txt
 out=$(bash scripts/checkpoint.sh snap c2); C2T=$(printf '%s' "$out" | sed -n 's/.*turn=\([0-9]*\).*/\1/p')
 rm -f .harness/checkpoints/revs.tsv
@@ -2268,7 +2269,8 @@ D52=$(mktemp -d)
   git add -A && git commit -qm base >/dev/null
   bash scripts/baseline.sh snap >/dev/null
   # A0 原语单元：五参落 6 列；对象字段含 TAB/换行被清洗（列数恒 6 是格式硬契约）
-  bash scripts/gate-log.sh deliver verify E_VERIFY_FAIL $(printf 'x\ty\nz\n') block
+  # 钉：目标字段必须加引号整段入栈——不加引号会被 IFS 拆成三参，测的就不是「字段含 TAB/换行被清洗」而是普通入参（2026-12-23 shellcheck 轮发现）
+  bash scripts/gate-log.sh deliver verify E_VERIFY_FAIL "$(printf 'x\ty\nz\n')" block
   last=$(tail -1 .harness/gate-log.tsv)
   [ "$(printf '%s' "$last" | awk -F'\t' '{print NF}')" = 6 ] || { echo A0b-列数必须恒为6; exit 11; }
   printf '%s\n' "$last" | grep -qE "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$(printf '\t')" || { echo A0c-UTC秒级时间戳; exit 11; }
@@ -2347,11 +2349,13 @@ D52=$(mktemp -d)
   # B7 confgate 红形对象列：改无点名证据的配置件 → 账本必须列出文件名（防「静默空列」——比指针串更糟）
   cp scripts/verify.sh scripts/verify.sh.b6 && cp "$ROOT/scripts/verify.sh" scripts/verify.sh
   printf 'b7-required\n' >> .harness/required-files.txt
+  # 捕获即弃：防输出污染套件 stdout，断言走 rc52 与账本行
+  # shellcheck disable=SC2034
   out52=$(bash scripts/deliver.sh 2>&1); rc52=$?
   [ "$rc52" -ne 0 ] || { echo B7a-无点名配置面改动应阻塞; exit 11; }
   l52=$(tail -1 .harness/gate-log.tsv)
   [ "$(printf '%s' "$l52" | cut -f3)" = confgate ] || { echo B7b-门名实际[$l52]; exit 11; }
-  printf '%s' "$l52" | cut -f5 | grep -q 'required-files.txt' || { echo B7c-对象列必须点名涉事件文件实际[$(printf '%s' "$l52" | cut -f5)]; exit 11; }
+  printf '%s' "$l52" | cut -f5 | grep -q 'required-files.txt' || { echo "B7c-对象列必须点名涉事件文件实际[$(printf '%s' "$l52" | cut -f5)]"; exit 11; }
   git checkout -- .harness/required-files.txt 2>/dev/null || printf '' > .harness/required-files.txt
 ) || { echo "  ❌ FAIL gate-log-accounts 运行面（探针码见行尾）"; chmod 755 "$D52/.harness" 2>/dev/null; rm -rf "$D52"; exit 1; }
 rm -rf "$D52"

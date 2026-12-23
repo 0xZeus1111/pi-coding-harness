@@ -69,7 +69,7 @@ EOF
 else
 mkdir -p "$T/demo/my-app" "$T/demo/clean/.harness/tasks"
 CLEAN="$T/demo/clean"
-cp -r "$ROOT/scripts" "$ROOT/.pi" "$CLEAN/"
+cp -R "$ROOT/scripts" "$ROOT/.pi" "$CLEAN/"
 for f in AGENTS.md .gitignore; do cp "$ROOT/$f" "$CLEAN/$f"; done
 cp "$ROOT/.harness/build-step.sh" "$CLEAN/.harness/build-step.sh"
 cat > "$CLEAN/.harness/checks.tsv" <<'EOF'
@@ -99,7 +99,7 @@ calc.sh 的 sum() 应为加法；行为以 test_calc.sh 为准，不动接口。
 EOF
 
 cd "$T/demo/my-app"
-cp -r "$CLEAN/scripts" "$CLEAN/.pi" "$CLEAN/AGENTS.md" "$CLEAN/.gitignore" "$CLEAN/.harness" .
+cp -R "$CLEAN/scripts" "$CLEAN/.pi" "$CLEAN/AGENTS.md" "$CLEAN/.gitignore" "$CLEAN/.harness" .
 cat > calc.sh <<'EOF'
 #!/usr/bin/env bash
 # calc.sh —— 两个数求和
