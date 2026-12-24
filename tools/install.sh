@@ -187,6 +187,45 @@ copy_merge() {
 # 目录类：合并复制，既有文件不动
 mkdir -p "$TGT/.pi" "$TGT/scripts" "$TGT/tests" "$TGT/.harness/tasks"
 copy_merge "$SRC/.pi" "$TGT/.pi"
+
+# 独立评审层依赖声明：.pi/settings.json 属用户域（目标仓常已有自己的模型配置），
+# copy_merge 对既有文件不动 → 此处幂等合入 packages 声明。只在缺 pi-subagents 条目时
+# 追加（含 @gotgenes 同名作用域，尊重用户自钉）；解析失败不重写只点名（fail-visible，
+# 人工裁决）。node 由安装入口（npx/pi）保证存在，缺失只降级为手动提示。
+ensure_subagent_decl() {
+  local sf="$TGT/.pi/settings.json" pin out
+  pin="$(sed -nE 's/.*"(npm:pi-subagents[^"]*)".*/\1/p' "$SRC/.pi/settings.json" 2>/dev/null | head -1)"
+  [ -n "$pin" ] || { echo "  ⚠️ 模板 .pi/settings.json 缺 pi-subagents 声明（E_TEMPLATE_MISSING）——评审层不会自动安装，请检查发布包完整性" >&2; return 0; }
+  if [ ! -e "$sf" ]; then
+    # copy_merge 对模板存在的情况已补全；此分支为兜底（异常形态：如模板后续被改名而旧装机标记未刷新）
+    cp "$SRC/.pi/settings.json" "$sf"
+    echo "  ⇧ 首写 .pi/settings.json（含 ${pin} 声明，pi 信任项目后自动安装）"
+    return 0
+  fi
+  if ! command -v node >/dev/null 2>&1; then
+    echo "  ⚠️ 未找到 node（E_NO_NODE）——请手动把 \"${pin}\" 加入 .pi/settings.json 的 packages[]"
+    return 0
+  fi
+  out="$(MERGE_SF="$sf" MERGE_PIN="$pin" node --input-type=commonjs -e '
+const fs = require("fs");
+const sf = process.env.MERGE_SF, pin = process.env.MERGE_PIN;
+let d;
+try { d = JSON.parse(fs.readFileSync(sf, "utf8")); } catch { console.log("malformed"); process.exit(1); }
+if (!d || typeof d !== "object" || Array.isArray(d)) { console.log("malformed"); process.exit(1); }
+if (d.packages === undefined) d.packages = [pin];
+else if (!Array.isArray(d.packages)) { console.log("malformed"); process.exit(1); }
+else if (d.packages.some((p) => typeof p === "string" && /(^|\/)pi-subagents(@|$)/.test(p.replace(/^npm:/, "")))) { console.log("declared"); process.exit(0); }
+else d.packages.push(pin);
+fs.writeFileSync(sf, JSON.stringify(d, null, 2) + "\n");
+console.log("added");
+' 2>/dev/null)" || out="malformed"
+  case "$out" in
+    declared) : ;;
+    added) echo "  ⇧ 已把 ${pin} 合入既有 .pi/settings.json 的 packages[]（评审层依赖，请随装机标记一并提交）" ;;
+    *) echo "  ⚠️ .pi/settings.json 解析失败或结构非法（E_SETTINGS_MALFORMED）——未改写；请手动把 \"${pin}\" 加入 packages[]" >&2 ;;
+  esac
+}
+ensure_subagent_decl
 copy_merge "$SRC/scripts" "$TGT/scripts"
 # 验收套件属引擎域（升级随引擎强制同步，消除新引擎+旧套件代差与每轮人工采纳）：首装经此行直装；
 # 升级由 engine_sync 与同版补登路径强制覆盖不落对照；tests/ 其余文件仍用户域不动
@@ -256,7 +295,7 @@ fi
 # .gitignore：只追加缺失行，既有内容一字不动（幂等）
 [ -f "$TGT/.gitignore" ] || : > "$TGT/.gitignore"
 grep -qxF '# pi-coding-harness runtime' "$TGT/.gitignore" || echo '# pi-coding-harness runtime' >> "$TGT/.gitignore"
-for line in '.harness/baseline/' '.harness/verify-cache*' '.harness/checkpoints/' '.harness/gate-log.tsv'; do
+for line in '.harness/baseline/' '.harness/verify-cache*' '.harness/checkpoints/' '.harness/gate-log.tsv' '.pi/npm/'; do
   grep -qxF "$line" "$TGT/.gitignore" || echo "$line" >> "$TGT/.gitignore"
 done
 

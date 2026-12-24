@@ -86,7 +86,7 @@ Platform note: CI runs the full verification on GitHub-hosted Ubuntu runners; da
 npx -y pi-coding-harness@latest /path/to/your/project
 ```
 
-One command, idempotent; upgrading means rerunning the same command. The core has zero third-party dependencies. Want the optional independent-review layer (the two read-only reviewer roles, qa and code-reviewer)? Add `pi install npm:pi-subagents`; without it, everything else still works.
+One command, idempotent; upgrading means rerunning the same command. The core has zero third-party dependencies. The `pi-subagents` package behind the independent-review layer (the two read-only reviewer roles, qa and code-reviewer) is declared in `.pi/settings.json` (version-pinned) and installed automatically once you trust the project — **no manual `pi install` needed** (if the target already has its own settings.json, the installer merges the declaration idempotently and leaves other fields untouched). Offline or failed installs: pi warns, skips, and the review layer temporarily degrades to in-skill self-review.
 
 Your existing files are never overwritten: `AGENTS.md`, `.harness/checks.tsv` and the like stay exactly as they are. Installed machinery files get one of two treatments: untouched ones sync to the new version automatically; ones you modified keep your version, and the new version is saved as a side-by-side reference copy for you to merge by hand. Cross-version upgrades print notes about behavior changes.
 

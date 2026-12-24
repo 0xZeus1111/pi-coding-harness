@@ -1002,6 +1002,33 @@ bash "$ROOT/tools/install.sh" "$NG" >/dev/null 2>&1 && { echo "  ❌ FAIL 非 gi
 # 幂等重跑：rc 0 且 ignore 行不翻倍
 bash "$ROOT/tools/install.sh" "$FAKE" >/dev/null || { echo "  ❌ FAIL 重跑应幂等成功"; rm -rf "$FAKE" "$NG"; exit 1; }
 [ "$(grep -c 'verify-cache' "$FAKE/.gitignore")" = 1 ] || { echo "  ❌ FAIL 重跑不得重复追加"; rm -rf "$FAKE" "$NG"; exit 1; }
+# 评审层依赖随包声明：fresh 装机模板 settings.json 落位且含钉版；重跑后恰一条（已声明不重复追加）
+[ -f "$FAKE/.pi/settings.json" ] || { echo "  ❌ FAIL 装机缺 .pi/settings.json（评审层依赖声明模板）"; rm -rf "$FAKE" "$NG"; exit 1; }
+grep -q '"npm:pi-subagents@' "$FAKE/.pi/settings.json" || { echo "  ❌ FAIL settings.json 缺 npm:pi-subagents 钉版条目"; rm -rf "$FAKE" "$NG"; exit 1; }
+[ "$(grep -c 'pi-subagents@' "$FAKE/.pi/settings.json")" = 1 ] || { echo "  ❌ FAIL 重跑不得重复追加 packages 条目"; rm -rf "$FAKE" "$NG"; exit 1; }
+# 第三方包自动装落目标 .pi/npm/，必为未跟踪噪声 → 运行态 ignore 行恰一条（幂等，同上口径）
+[ "$(grep -cxF '.pi/npm/' "$FAKE/.gitignore")" = 1 ] || { echo "  ❌ FAIL .gitignore 应含且仅含一行 .pi/npm/ 运行态 ignore"; rm -rf "$FAKE" "$NG"; exit 1; }
+# 既有自定义 settings.json：合入钉版且其余字段原样保留（用户域文件禁毁字段）
+SM=$(mktemp -d); git -C "$SM" init -q
+mkdir -p "$SM/.pi" && printf '{\n  "model": "KEEP-MODEL",\n  "packages": ["npm:other-pkg"]\n}\n' > "$SM/.pi/settings.json"
+bash "$ROOT/tools/install.sh" "$SM" >/dev/null || { echo "  ❌ FAIL 既有 settings.json 消费者应安装成功"; rm -rf "$FAKE" "$NG" "$SM"; exit 1; }
+grep -q KEEP-MODEL "$SM/.pi/settings.json" || { echo "  ❌ FAIL 合并不得丢自定义字段"; rm -rf "$FAKE" "$NG" "$SM"; exit 1; }
+grep -q 'npm:other-pkg' "$SM/.pi/settings.json" || { echo "  ❌ FAIL 既有 packages 条目应保留"; rm -rf "$FAKE" "$NG" "$SM"; exit 1; }
+grep -q '"npm:pi-subagents@' "$SM/.pi/settings.json" || { echo "  ❌ FAIL 钉版声明应合入既有 packages"; rm -rf "$FAKE" "$NG" "$SM"; exit 1; }
+# 已声明同名作用域（@gotgenes/pi-subagents）：视同已声明，文件字节不变（尊重用户自钉）
+GD=$(mktemp -d); git -C "$GD" init -q
+mkdir -p "$GD/.pi" && printf '{"packages": ["@gotgenes/pi-subagents"]}\n' > "$GD/.pi/settings.json"
+cp "$GD/.pi/settings.json" "$GD/.orig.json"
+bash "$ROOT/tools/install.sh" "$GD" >/dev/null || { echo "  ❌ FAIL 已声明作用域消费者应安装成功"; rm -rf "$FAKE" "$NG" "$SM" "$GD"; exit 1; }
+cmp -s "$GD/.pi/settings.json" "$GD/.orig.json" || { echo "  ❌ FAIL 已声明条目应跳过改写（不重复追加）"; rm -rf "$FAKE" "$NG" "$SM" "$GD"; exit 1; }
+# 非法 JSON：不改写不毁文件，装机成功但点名 E_SETTINGS_MALFORMED（fail-visible，人工裁决）
+BD=$(mktemp -d); git -C "$BD" init -q
+mkdir -p "$BD/.pi" && printf '{ oops not json\n' > "$BD/.pi/settings.json"
+cp "$BD/.pi/settings.json" "$BD/.orig.json"
+BD_OUT=$(bash "$ROOT/tools/install.sh" "$BD" 2>&1) || { echo "  ❌ FAIL 非法 settings.json 应降级提示而非阻断装机"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD"; exit 1; }
+echo "$BD_OUT" | grep -q E_SETTINGS_MALFORMED || { echo "  ❌ FAIL 非法 settings.json 应点名 E_SETTINGS_MALFORMED"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD"; exit 1; }
+cmp -s "$BD/.pi/settings.json" "$BD/.orig.json" || { echo "  ❌ FAIL 非法 settings.json 禁止改写"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD"; exit 1; }
+rm -rf "$SM" "$GD" "$BD"
 # 装完开箱 verify 全绿（通用闸门+空 memory，零红起步；套件自身全绿由显式格另钉，
 # 此处临时注释 harness-test 避免每组装机场景嵌套全量——考卷默认启用面由 T37 钉）
 ( cd "$FAKE" && sed -E -i.bak 's/^harness-test/# harness-test/' .harness/checks.tsv && rm -f .harness/checks.tsv.bak )

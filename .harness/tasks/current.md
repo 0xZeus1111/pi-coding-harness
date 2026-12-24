@@ -1,35 +1,41 @@
 # Task
-删除 `.harness/checks.tsv` 中的 `arch-no-claude-residue` 闸门行（用户裁决：该规则没有必要存在）。
+修复评审变更集的三处 P1：① `.pi/settings.json` 模板纳入 git；② T27 补 settings.json 合并逻辑回归断言；③ 撤销随包的 `.pi/npm/.gitignore` hack，改为安装器向目标 `.gitignore` 追加 `.pi/npm/` 运行态 ignore 行（本仓根 `.gitignore` 同步加行）。搭车：install.sh 注释错字「兑底」→「兜底」。
 
 # Scope
 允许修改：
-- `.harness/checks.tsv`（删除该行及其注释半句）
-- `docs/deliver-design.md`（验证项计数同步）
-- `CHANGELOG.md`（Unreleased 新增条目，纯插入）
+- tests/harness_test.sh（T27 块内新增断言）
+- tools/install.sh（运行态 ignore 行 + 注释错字）
+- .gitignore（本仓根，加 `.pi/npm/`）
+- .pi/npm/.gitignore（删除）；.pi/settings.json（git add 纳入版本控制）
+- CHANGELOG.md（Unreleased 纯插入）
 
 不允许修改：
-- 其余六件配置（checks.tsv 其他行、required-files.txt、forbidden.txt、append-only.txt、memory.tsv、hygiene.tsv）
-- 被评审的未提交变更（install.sh/README×2/USAGE/harness-design.md 的 P1 修复另行处理）
+- 六件 `.harness/` 配置；README×2/USAGE/docs/harness-design.md 本次评审文本（无口径变化）
 
 # Context / Inputs
-- 触发：变更集「评审层依赖声明式自动装」使 pi 必然把第三方包装入目标仓 `.pi/npm/`，vendor 包自带文档含模型名 → 该闸门在每个消费者仓结构性假红（本仓 verify 已实测复现）
-- 排除方案（`--exclude-dir=npm`）已提出，用户裁决为整行删除
+- 来源：2026-12-24 code review 结论（P1×3），用户在列出三处 P1 后回复「修」
+- 相关文件：tools/install.sh（ensure_subagent_decl、运行态 ignore 循环）、tests/harness_test.sh（T27）
 
 # Constraints
+- TDD：先加断言跑红（`.pi/npm/` ignore 行断言对现行 install.sh 必红），再实现转绿
 - append-only：CHANGELOG 只插行
-- 单源无漂移：计数只在 deliver-design.md 一处钉，本票同步
+- 消费者既有 `.pi/npm/.gitignore`（若有手放）不删除、只停止随包分发；追加行与旧 hack 共存无害
 
 # Acceptance Criteria
-- Given checks.tsv 删除该行，When `bash scripts/verify.sh`，Then exit 0（29 项全绿）
-- Given 同批变更，When `bash scripts/confgate.sh`，Then exit 0（HC 证据点名该文件）
-- docs/deliver-design.md 计数与实际矩阵一致（13→12、30→29）
+- Given 目标仓 `.gitignore` 无 `.pi/npm/`，When 安装器运行两次，Then 该行恰出现一次（幂等）
+- Given 消费者既有 `.pi/settings.json` 含自定义字段而无 pi-subagents，When 安装，Then 自定义字段保留且 packages 含钉版条目
+- Given 既有 packages 已含 `@gotgenes/pi-subagents`，When 安装，Then 文件字节不变（不重复追加）
+- Given 既有 settings.json 非法 JSON，When 安装，Then 文件未被改写、rc=0、输出含 E_SETTINGS_MALFORMED
+- Given fresh 消费者无 settings.json，When 安装，Then 模板副本落位且含 npm:pi-subagents 钉版
+- `bash scripts/deliver.sh` → exit 0；`.pi/settings.json` 在 git index 中
 
 # Diagnostics（诊断面）
-- 豁免：无行为变更——纯闸门删除（判定面收窄一项），无新增决策点/失败路径；红→绿本身由 verify 退出码即可定位
+- 豁免：无行为变更——②为纯测试补位；①为版本控制入册；③的判定语义与旧 hack 等价（目标都是 .pi/npm 不进 git），失败路径输出沿用既有 reason code（E_SETTINGS_MALFORMED/E_NO_NODE/E_TEMPLATE_MISSING），无新增决策点
 
 # Human Confirmation
-- [x] 删除 `.harness/checks.tsv` 的 arch-no-claude-residue 闸门行 | 用户回复：「arch-no-claude-residue 这个规则没有必要存在」（2026-12-24 本会话，人工介入轮）
+- [x] 本票范围=评审 P1×3 + 注释错字搭车，不含 P2/P3 余项 | 用户回复：「修」（2026-12-24，对三处 P1 明细清单的批复）
+- [x] 假设：`.pi/npm/` 处理采用推荐方案（安装器追加运行态 ignore 行 + 停发随包 hack），而非保留模板 hack 文件 | 用户回复：「按建议」「修」（2026-12-24，建议原文明确含该推荐）
 
 # Verification
-- bash scripts/verify.sh → exit 0
-- bash scripts/baseline.sh check → 无新增 FAIL
+- bash tests/harness_test.sh → exit 0（开发期聚焦）
+- bash scripts/deliver.sh → exit 0（收口单命令）

@@ -4,7 +4,7 @@
 
 > 一句话核心：模型决定 AI 干活的上限，这套 harness 决定下限——把大项目拆成的每一步都留下**机器能判定的工件**（规格、勾选项、测试文件、退出码），错在哪一步，哪一步就当场变红，而不是等最后整体翻车。
 >
-> 本文讲**怎么用它做大型项目**：五层工序 + 完整时间线 + 边界。装法一条命令 `npx -y pi-coding-harness /path/to/你的项目`（git 仓库 + pi ≥1.5.2，细节见 README）；装完重启会话，每轮开头出现状态块（矩阵几项、基线时间、任务未勾数）；独立验收层需 `pi install npm:pi-subagents`，不装则 qa/code-reviewer 只是文档。排障不再单列成表——verify/deliver 的失败输出自带 reason code 与处置建议；定制面以各配置文件头注释为唯一出处（`.harness/checks.tsv`、`.harness/diag.tsv`、`scripts/gate-log.sh`）。
+> 本文讲**怎么用它做大型项目**：五层工序 + 完整时间线 + 边界。装法一条命令 `npx -y pi-coding-harness /path/to/你的项目`（git 仓库 + pi ≥1.5.2，细节见 README）；装完重启会话，每轮开头出现状态块（矩阵几项、基线时间、任务未勾数）；独立验收层依赖 `pi-subagents`（已声明在 `.pi/settings.json`，信任项目后 pi 自动安装，无需手动 `pi install`），装不上则 qa/code-reviewer 暂时退化为 skill 自审。排障不再单列成表——verify/deliver 的失败输出自带 reason code 与处置建议；定制面以各配置文件头注释为唯一出处（`.harness/checks.tsv`、`.harness/diag.tsv`、`scripts/gate-log.sh`）。
 
 ## 开工前唯一要做的事：配考卷
 

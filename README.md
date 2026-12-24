@@ -84,7 +84,7 @@ Agent 在你项目里改完代码，汇报："测试全部通过。"你翻会话
 npx -y pi-coding-harness@latest /path/to/你的项目
 ```
 
-一行命令，幂等，升级就是重跑。本体零第三方依赖；想要可选的独立评审层（qa、code-reviewer 两个只读评审角色），再加 `pi install npm:pi-subagents`；不装，其余功能不受影响。
+一行命令，幂等，升级就是重跑。本体零第三方依赖；独立评审层（qa、code-reviewer 两个只读评审角色）所依赖的 `pi-subagents` 已声明在 `.pi/settings.json`（钉版本），pi 首次打开项目并信任后自动安装，**无需手动 `pi install`**（目标仓已有自己的 settings.json 时安装器会幂等合入声明，不动其余字段）。离线或安装失败时 pi 警告并跳过，评审层临时退化为 skill 自审。
 
 你已有的文件不会被覆盖：`AGENTS.md`、`.harness/checks.tsv` 原样保留。机制文件分两种情况：没改过的自动同步新版；改过的保留你的版本，新版另存对照副本供手动合并。跨版本升级会打印行为断点提示。
 
