@@ -1001,6 +1001,9 @@ NG=$(mktemp -d)
 bash "$ROOT/tools/install.sh" "$NG" >/dev/null 2>&1 && { echo "  ❌ FAIL 非 git 仓应拒绝安装"; rm -rf "$FAKE" "$NG"; exit 1; }
 # 幂等重跑：rc 0 且 ignore 行不翻倍
 bash "$ROOT/tools/install.sh" "$FAKE" >/dev/null || { echo "  ❌ FAIL 重跑应幂等成功"; rm -rf "$FAKE" "$NG"; exit 1; }
+# 同版钉幂等重跑：零提示噪声（E_PIN_MISMATCH 只在版本不一致时出）
+FAKE2_OUT=$(bash "$ROOT/tools/install.sh" "$FAKE" 2>&1)
+echo "$FAKE2_OUT" | grep -q E_PIN_MISMATCH && { echo "  ❌ FAIL 同版钉重跑不应提示 E_PIN_MISMATCH"; rm -rf "$FAKE" "$NG"; exit 1; }
 [ "$(grep -c 'verify-cache' "$FAKE/.gitignore")" = 1 ] || { echo "  ❌ FAIL 重跑不得重复追加"; rm -rf "$FAKE" "$NG"; exit 1; }
 # 评审层依赖随包声明：fresh 装机模板 settings.json 落位且含钉版；重跑后恰一条（已声明不重复追加）
 [ -f "$FAKE/.pi/settings.json" ] || { echo "  ❌ FAIL 装机缺 .pi/settings.json（评审层依赖声明模板）"; rm -rf "$FAKE" "$NG"; exit 1; }
@@ -1019,16 +1022,29 @@ grep -q '"npm:pi-subagents@' "$SM/.pi/settings.json" || { echo "  ❌ FAIL 钉�
 GD=$(mktemp -d); git -C "$GD" init -q
 mkdir -p "$GD/.pi" && printf '{"packages": ["@gotgenes/pi-subagents"]}\n' > "$GD/.pi/settings.json"
 cp "$GD/.pi/settings.json" "$GD/.orig.json"
-bash "$ROOT/tools/install.sh" "$GD" >/dev/null || { echo "  ❌ FAIL 已声明作用域消费者应安装成功"; rm -rf "$FAKE" "$NG" "$SM" "$GD"; exit 1; }
+GD_OUT=$(bash "$ROOT/tools/install.sh" "$GD" 2>&1) || { echo "  ❌ FAIL 已声明作用域消费者应安装成功"; rm -rf "$FAKE" "$NG" "$SM" "$GD"; exit 1; }
 cmp -s "$GD/.pi/settings.json" "$GD/.orig.json" || { echo "  ❌ FAIL 已声明条目应跳过改写（不重复追加）"; rm -rf "$FAKE" "$NG" "$SM" "$GD"; exit 1; }
+echo "$GD_OUT" | grep -q E_PIN_MISMATCH || { echo "  ❌ FAIL 作用域条目与模板钉版不一致应点名 E_PIN_MISMATCH"; rm -rf "$FAKE" "$NG" "$SM" "$GD"; exit 1; }
+# 异版自钉（npm:pi-subagents@0.80.0 ≠ 模板 0.91.0）：提示不静默、不改写、条目数不变
+MP=$(mktemp -d); git -C "$MP" init -q
+mkdir -p "$MP/.pi" && printf '{"packages": ["npm:pi-subagents@0.80.0"]}\n' > "$MP/.pi/settings.json"
+cp "$MP/.pi/settings.json" "$MP/.orig.json"
+MP_OUT=$(bash "$ROOT/tools/install.sh" "$MP" 2>&1) || { echo "  ❌ FAIL 异版自钉消费者应安装成功"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$MP"; exit 1; }
+cmp -s "$MP/.pi/settings.json" "$MP/.orig.json" || { echo "  ❌ FAIL 异版自钉应尊重用户不改写"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$MP"; exit 1; }
+[ "$(grep -c 'pi-subagents@' "$MP/.pi/settings.json")" = 1 ] || { echo "  ❌ FAIL 异版自钉不得追加第二条"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$MP"; exit 1; }
+echo "$MP_OUT" | grep -q E_PIN_MISMATCH || { echo "  ❌ FAIL 异版自钉应点名 E_PIN_MISMATCH"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$MP"; exit 1; }
+# 钉版提取正则收紧：无版本裸名不得被提取（防 npm:pi-subagents-* 前缀误中）
+PIN_PROBE=$(printf '{"packages": ["npm:pi-subagents-extra@1.0", "npm:pi-subagents"]}\n' | sed -nE 's/.*"(npm:pi-subagents@[^"]*)".*/\1/p' | head -1)
+[ -z "$PIN_PROBE" ] || { echo "  ❌ FAIL 钉版提取应仅匹配带 @版本 条目（误提取: ${PIN_PROBE}）"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$MP"; exit 1; }
 # 非法 JSON：不改写不毁文件，装机成功但点名 E_SETTINGS_MALFORMED（fail-visible，人工裁决）
 BD=$(mktemp -d); git -C "$BD" init -q
 mkdir -p "$BD/.pi" && printf '{ oops not json\n' > "$BD/.pi/settings.json"
 cp "$BD/.pi/settings.json" "$BD/.orig.json"
-BD_OUT=$(bash "$ROOT/tools/install.sh" "$BD" 2>&1) || { echo "  ❌ FAIL 非法 settings.json 应降级提示而非阻断装机"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD"; exit 1; }
-echo "$BD_OUT" | grep -q E_SETTINGS_MALFORMED || { echo "  ❌ FAIL 非法 settings.json 应点名 E_SETTINGS_MALFORMED"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD"; exit 1; }
+BD_OUT=$(bash "$ROOT/tools/install.sh" "$BD" 2>&1) || { echo "  ❌ FAIL 非法 settings.json 应降级提示而非阻断装机"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD" "$MP"; exit 1; }
+echo "$BD_OUT" | grep -q E_SETTINGS_MALFORMED || { echo "  ❌ FAIL 非法 settings.json 应点名 E_SETTINGS_MALFORMED"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD" "$MP"; exit 1; }
+echo "$BD_OUT" | grep -q '严格 JSON' || { echo "  ❌ FAIL E_SETTINGS_MALFORMED 提示应说明需严格 JSON（处置可照做）"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD" "$MP"; exit 1; }
 cmp -s "$BD/.pi/settings.json" "$BD/.orig.json" || { echo "  ❌ FAIL 非法 settings.json 禁止改写"; rm -rf "$FAKE" "$NG" "$SM" "$GD" "$BD"; exit 1; }
-rm -rf "$SM" "$GD" "$BD"
+rm -rf "$SM" "$GD" "$MP" "$BD"
 # 装完开箱 verify 全绿（通用闸门+空 memory，零红起步；套件自身全绿由显式格另钉，
 # 此处临时注释 harness-test 避免每组装机场景嵌套全量——考卷默认启用面由 T37 钉）
 ( cd "$FAKE" && sed -E -i.bak 's/^harness-test/# harness-test/' .harness/checks.tsv && rm -f .harness/checks.tsv.bak )

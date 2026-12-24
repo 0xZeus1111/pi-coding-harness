@@ -1,41 +1,42 @@
 # Task
-修复评审变更集的三处 P1：① `.pi/settings.json` 模板纳入 git；② T27 补 settings.json 合并逻辑回归断言；③ 撤销随包的 `.pi/npm/.gitignore` hack，改为安装器向目标 `.gitignore` 追加 `.pi/npm/` 运行态 ignore 行（本仓根 `.gitignore` 同步加行）。搭车：install.sh 注释错字「兑底」→「兜底」。
+修复评审遗留 P2×1 + P3×3：① P2——settings.json 已有 pi-subagents 条目但版本≠模板钉版时，装机打印 E_PIN_MISMATCH 提示（尊重自钉不改写，但不再静默）；② P3——E_SETTINGS_MALFORMED 提示补"需严格 JSON"使处置可照做；③ P3——钉版提取 sed 收紧为必须带 `@版本`（防 `npm:pi-subagents-*` 前缀误提）；④ P3——`.wiki/pi-coding-harness.md` 旧口径更新为自动装事实。另：CHANGELOG「该包要求 Pi ≥1.2.0」经核实为真（pi-subagents README:21），免改。
 
 # Scope
 允许修改：
-- tests/harness_test.sh（T27 块内新增断言）
-- tools/install.sh（运行态 ignore 行 + 注释错字）
-- .gitignore（本仓根，加 `.pi/npm/`）
-- .pi/npm/.gitignore（删除）；.pi/settings.json（git add 纳入版本控制）
+- tools/install.sh（③④对应两处措辞/正则 + ①通知逻辑）
+- tests/harness_test.sh（T27 补 E_PIN_MISMATCH 断言）
 - CHANGELOG.md（Unreleased 纯插入）
+- .wiki/pi-coding-harness.md（本地 wiki 产物，不入 git）
 
 不允许修改：
-- 六件 `.harness/` 配置；README×2/USAGE/docs/harness-design.md 本次评审文本（无口径变化）
+- 六件 `.harness/` 配置；README×2/USAGE/harness-design.md（对外口径无变化——合并仍幂等、仍尊重自钉）
 
 # Context / Inputs
-- 来源：2026-12-24 code review 结论（P1×3），用户在列出三处 P1 后回复「修」
-- 相关文件：tools/install.sh（ensure_subagent_decl、运行态 ignore 循环）、tests/harness_test.sh（T27）
+- 来源：2026-12-24 code review 报告的 P2/P3 清单；用户回复「p2,p3 全修」
+- 相关文件：tools/install.sh ensure_subagent_decl、tests/harness_test.sh T27
 
 # Constraints
-- TDD：先加断言跑红（`.pi/npm/` ignore 行断言对现行 install.sh 必红），再实现转绿
-- append-only：CHANGELOG 只插行
-- 消费者既有 `.pi/npm/.gitignore`（若有手放）不删除、只停止随包分发；追加行与旧 hack 共存无害
+- E_PIN_MISMATCH 属信息提示非失败路径：装机 rc 仍 0、文件仍不改写；reason code 登记口径与 E_SETTINGS_MALFORMED 先例一致（current.md 列出 + 测试断言存在性，不新增对账闸门）
+- 钉版恰等时保持静默（幂等重跑零噪声）
+- TDD：先加断言跑红再实现
 
 # Acceptance Criteria
-- Given 目标仓 `.gitignore` 无 `.pi/npm/`，When 安装器运行两次，Then 该行恰出现一次（幂等）
-- Given 消费者既有 `.pi/settings.json` 含自定义字段而无 pi-subagents，When 安装，Then 自定义字段保留且 packages 含钉版条目
-- Given 既有 packages 已含 `@gotgenes/pi-subagents`，When 安装，Then 文件字节不变（不重复追加）
-- Given 既有 settings.json 非法 JSON，When 安装，Then 文件未被改写、rc=0、输出含 E_SETTINGS_MALFORMED
-- Given fresh 消费者无 settings.json，When 安装，Then 模板副本落位且含 npm:pi-subagents 钉版
-- `bash scripts/deliver.sh` → exit 0；`.pi/settings.json` 在 git index 中
+- Given 既有 packages 含 "npm:pi-subagents@0.80.0"，When 装机，Then 输出含 E_PIN_MISMATCH、文件字节不变、pi-subagents 条目数仍为 1
+- Given 既有 packages 含模板同版钉条目，When 装机（幂等重跑），Then 输出不含 E_PIN_MISMATCH、文件不变
+- Given 既有 packages 含 @gotgenes/pi-subagents，When 装机，Then 输出含 E_PIN_MISMATCH（同口径提示）、文件不变
+- Given 模板钉版行写成无版本形态（如 "npm:pi-subagents"），When 装机，Then 走 E_TEMPLATE_MISSING（收紧后不再误提取）
+- bash scripts/deliver.sh → exit 0
 
 # Diagnostics（诊断面）
-- 豁免：无行为变更——②为纯测试补位；①为版本控制入册；③的判定语义与旧 hack 等价（目标都是 .pi/npm 不进 git），失败路径输出沿用既有 reason code（E_SETTINGS_MALFORMED/E_NO_NODE/E_TEMPLATE_MISSING），无新增决策点
+- 决策点：ensure_subagent_decl 对既有 pi-subagents 条目按「恰等模板钉版→静默 declared / 不等→E_PIN_MISMATCH 提示（携带已声明条目与实际钉版）」自包含记录，输出行即证据，随装机日志可查
+- Reason code：E_PIN_MISMATCH（既有条目与模板钉版不一致，只提示不改写）——处置：用户自行决定是否把 packages 条目改成模板版
+- 复现命令：bash tests/harness_test.sh（T27 场景钉住三形态）；输入为测试内联样例，固定
+- 上线信号/关联键：不适用（装机期一次性输出，无运行时面）
 
 # Human Confirmation
-- [x] 本票范围=评审 P1×3 + 注释错字搭车，不含 P2/P3 余项 | 用户回复：「修」（2026-12-24，对三处 P1 明细清单的批复）
-- [x] 假设：`.pi/npm/` 处理采用推荐方案（安装器追加运行态 ignore 行 + 停发随包 hack），而非保留模板 hack 文件 | 用户回复：「按建议」「修」（2026-12-24，建议原文明确含该推荐）
+- [x] 本票范围=P2×1（E_PIN_MISMATCH 提示）+ P3×3（提示措辞/sed 收紧/wiki 口径），Pi≥1.2.0 经核实为真免改 | 用户回复：「p2,p3 全修」（2026-12-24，对上一条交付已知限制清单的批复）
+- [x] 假设：钉版不一致时仅提示不改写（尊重用户自钉语义不变，对外承诺零变化） | 用户回复：「p2,p3 全修」（推荐方案原文为"打一行 info 提示"）
 
 # Verification
 - bash tests/harness_test.sh → exit 0（开发期聚焦）
-- bash scripts/deliver.sh → exit 0（收口单命令）
+- bash scripts/deliver.sh → exit 0
