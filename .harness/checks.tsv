@@ -48,8 +48,8 @@ agents-nonempty	sh -c 'for f in .pi/agents/*.md; do [ -s "$f" ] || { echo "空�
 # §5.3 任务编号不出任务文档域（消费者项目实锤：propose 编号渗透文件名/标识符/注释/指标千余处）；本仓豁免=测试组历史标题
 task-id-leak	bash scripts/taskid-leak.sh	silent
 extensions-present	sh -c 'for f in .pi/extensions/harness-status.ts .pi/extensions/harness-guard.ts .pi/extensions/harness-stop.ts .pi/extensions/harness-diag.ts .pi/extensions/harness-checkpoint.ts; do [ -s "$f" ] || { echo "缺 $f"; exit 1; }; done'	silent
-# 架构自检（阶段 2④ 判据→闸门兑现）：术语纯净 + 文档引用路径存在性
-arch-no-claude-residue	sh -c '! grep -rni "claude" AGENTS.md README.md USAGE.md .pi/ scripts/ .harness/architecture.md'	silent
+# 架构自检（阶段 2④ 判据→闸门兑现）：文档引用路径存在性
+# （arch-no-claude-residue 于 2026-12-24 用户裁决整行删除：评审层依赖声明式自动装使 pi 必然把第三方包装入 .pi/npm/，vendor 包文档含模型名 → 该 grep 在每个消费者仓结构性假红，HC 证据见 current.md）
 arch-doc-refs-exist	sh -c 'for f in $(grep -hoE "\.(pi|harness)/[A-Za-z0-9_./-]+" AGENTS.md README.md USAGE.md 2>/dev/null | sort -u); do case "$f" in .harness/tasks/current.md|.harness/tasks/archive/|.harness/verify-cache*|.harness/gate-log.tsv) continue;; esac; [ -e "$f" ] || { echo "断链: $f"; exit 1; }; done'	silent
 # 计数漂移三处实锤（CI 注释 25→27 / USAGE 计数 / 本条 README×2）→ 编译成闸门：文档测试计数必须等于套件实际 T 组数（教训第三次上考卷）
 doc-test-count	sh -c 'n=$(grep -cE "^echo \"== T[0-9]+" tests/harness_test.sh); for f in README.md README.en.md USAGE.md; do m=$(grep -oE "[0-9]+ (组验收测试|组全绿|test groups)" "$f" | head -1 | grep -oE "[0-9]+"); [ -n "$m" ] && [ "$m" = "$n" ] || { echo "$f 测试计数 $m ≠ 套件实际 $n（改文档或改套件，勿删本闸门）"; exit 1; }; done'	silent
